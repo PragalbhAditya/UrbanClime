@@ -6,12 +6,30 @@ Local excess (per cell):  A = gamma * sum_i f_i * c_i * (Ts_i - Ta_ref),  c_i = 
 Horizontal mixing (TRD §6): Ta = Ta_ref + K (*) A, K a normalised Gaussian displaced one sigma DOWNWIND, so a hot
   cell warms its downwind neighbours. sigma = sigma0 * sqrt(u / 2 m s-1) * (1.5 when stable), clipped 100-1000 m.
   gamma and sigma0 are calibrated against airport/logger Ta when such data exist; otherwise defaults are used.
+Urban night term: + beta * N(h) * F, F = built-up fraction smoothed with a 500 m Gaussian, N(h) = 1 at night falling to
+  0 once shortwave exceeds 300 W m-2. It stands in for heat the skin-temperature physics cannot release into the air
+  (anthropogenic heat, canyon trapping, building storage): ERA5 has no city, and at Patna airport it runs ~2 K too cool
+  at night but only ~0.3 K by day. beta is fitted only against real Ta (training dates) and is 0 otherwise.
 This is a pragmatic footprint kernel, not a dispersion model.
 """
 from __future__ import annotations
 
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from scipy.signal import fftconvolve
+
+URBAN_SIGMA_CELLS = 5          # 500 m smoothing of the built-up fraction
+URBAN_RADIUS_CELLS = 15        # 3 sigma
+
+
+def night_weight(sw_hourly: np.ndarray) -> np.ndarray:
+    """(24,) 1 at night, 0 once shortwave exceeds 300 W m-2."""
+    return np.clip(1 - np.asarray(sw_hourly) / 300.0, 0, 1)
+
+
+def urban_field(built: np.ndarray, mode: str = "nearest") -> np.ndarray:
+    """Smoothed built-up fraction (ny, nx); mode 'constant' for what-if deltas (zero outside)."""
+    return gaussian_filter(built.astype(float), URBAN_SIGMA_CELLS, mode=mode)
 
 
 def kernel(u: float, v: float, stable: bool, sigma0: float, cell: float = 100.0) -> np.ndarray:

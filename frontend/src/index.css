@@ -12,7 +12,10 @@
   font-variant-numeric: tabular-nums;
 }
 html, body, #root { height: 100%; margin: 0; }
+/* Heat layer: crisp 100 m cells, and multiply-blended so streets, labels and the river on the base map stay
+   visible through the colours (a plain alpha overlay hides the map and makes cells impossible to place). */
 .uc-heat { image-rendering: pixelated; image-rendering: crisp-edges; }
+.leaflet-overlay-pane { mix-blend-mode: multiply; }   /* panes are stacking contexts: blend the pane with the tiles */
 .uc-greyscale { filter: grayscale(1) brightness(1.06) contrast(0.92); }
 .uc-drawing .leaflet-container, .uc-drawing { cursor: crosshair !important; }
 :focus-visible { outline: 3px solid #2F6690; outline-offset: 2px; }

@@ -58,7 +58,7 @@ def test_partial_rerun_equals_full_rerun(world):
     cov = coverage(st.grid, poly, 25)
     full_surf = st.surface()
     edited, _ = apply_edit(st.surface(cov.cells), cov.w, "trees", 0.6, prm)
-    for name in ("fr", "ndvi", "ndwi", "paved_sw", "roof_alpha", "roof_eps", "lowveg_ef"):
+    for name in ("fr", "ndvi", "ndwi", "ndmi", "paved_sw", "roof_alpha", "roof_eps", "lowveg_ef"):
         arr = getattr(full_surf, name)
         if arr.ndim == 2:
             arr[:, cov.cells] = getattr(edited, name)
@@ -171,3 +171,25 @@ def test_zone_ranking_and_risk(small_grid):
     flat = zone_table(z, np.full(n, 35.0), np.full(n, 33.0), pop, pop * 0, land)   # all zones equal: no NaN
     assert all(r["risk"] == 0 for r in flat)
     assert WATER == 5
+
+
+def test_cool_roofs_never_warm_the_surface(world):
+    """Regression: intervention deltas come from physics, so a reflective coating cannot warm the edited cells."""
+    st, f = world
+    prm = defaults()
+    base_ts, _ = _full(st, f, prm, st.surface())
+    ctx = _ctx(st, f, prm, (base_ts - 273.15).reshape(24, *st.grid.shape), [(3.0, 0.0, False)] * 24)
+    res = run(ctx, {"date": HOT_DAY["date"], "type": "cool_roof", "intensity": 0.8, "polygon": _poly(st.grid, 18, 0, 30, 40)})
+    assert res["delta_ts"].max() <= 1e-9
+
+
+def test_observed_water_extent_replaces_mapped_water():
+    """Pre-monsoon: mapped river water that has receded becomes bare sand; new water takes bare/low veg first."""
+    from model.params import BARE
+    from model.surface import apply_water
+    fr = np.array([[0.0, 0.1], [0.0, 0.2], [0.0, 0.1], [0.1, 0.3], [0.1, 0.3], [0.8, 0.0]])
+    out = apply_water(fr, np.array([0.3, 0.2]))
+    assert np.allclose(out.sum(0), 1)
+    assert out[WATER, 0] == pytest.approx(0.3) and out[BARE, 0] == pytest.approx(0.6)     # 0.5 receded -> sand
+    assert out[WATER, 1] == pytest.approx(0.2) and out[BARE, 1] == pytest.approx(0.1)     # new water from bare first
+    assert np.allclose(apply_water(fr, np.array([np.nan, np.nan])), fr)                   # NaN keeps the map

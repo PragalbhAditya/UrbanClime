@@ -66,8 +66,10 @@ def load_scene(cfg: dict, date: str):
     arr, _ = read_layer(cache_dir(cfg) / "scenes" / f"{date}.tif")
     b = arr.reshape(arr.shape[0], -1)
     lst, valid, ndvi, ndwi = b[0], b[1], b[2], b[3]
+    ndmi = b[5] if b.shape[0] > 5 else np.full(lst.shape, np.nan)
+    water = b[6] if b.shape[0] > 6 else np.full(lst.shape, np.nan)
     ok = np.isfinite(lst) & (np.nan_to_num(valid) >= 0.5)
-    return lst, ok, np.nan_to_num(ndvi), np.nan_to_num(ndwi)
+    return lst, ok, np.nan_to_num(ndvi), np.nan_to_num(ndwi), ndmi, water
 
 
 def build_sceneset(cfg: dict, st, scenes: list[dict], max_cells: int | None, seed: int) -> SceneSet:
@@ -75,8 +77,9 @@ def build_sceneset(cfg: dict, st, scenes: list[dict], max_cells: int | None, see
     rng = np.random.default_rng(seed)
     dom_all = np.argmax(st.fr, axis=0)
     sc_of, cell_of, lst_all, ndvi_all, ndwi_all, fs, snaps, winds, rhs = [], [], [], [], [], [], [], [], []
+    ndmi_all, water_all = [], []
     for k, s in enumerate(scenes):
-        lst, ok, ndvi, ndwi = load_scene(cfg, s["date"])
+        lst, ok, ndvi, ndwi, ndmi, water = load_scene(cfg, s["date"])
         cells = np.flatnonzero(ok)
         if max_cells and len(cells) > max_cells:            # stratified by dominant class
             per = []
@@ -98,11 +101,18 @@ def build_sceneset(cfg: dict, st, scenes: list[dict], max_cells: int | None, see
         lst_all.append(lst[cells])
         ndvi_all.append(ndvi[cells])
         ndwi_all.append(ndwi[cells])
+        ndmi_all.append(ndmi[cells])
+        water_all.append(water[cells])
     cell_of = np.concatenate(cell_of)
     surf = st.surface(cells=cell_of)
     surf.ndvi, surf.ndwi = np.concatenate(ndvi_all), np.concatenate(ndwi_all)
+    m = np.concatenate(ndmi_all)
+    surf.ndmi = np.where(np.isfinite(m), m, surf.ndmi)
+    from model.surface import apply_water
+    surf.fr = apply_water(surf.fr, np.concatenate(water_all))
+    dom_all = np.argmax(surf.fr, axis=0)
     return SceneSet([s["date"] for s in scenes], np.concatenate(sc_of), cell_of, np.concatenate(lst_all), surf,
-                    stack_forcings(fs), np.array(snaps), dom_all[cell_of], np.array(winds), np.array(rhs))
+                    stack_forcings(fs), np.array(snaps), dom_all, np.array(winds), np.array(rhs))
 
 
 def predict(ss: SceneSet, prm: P.Params, cols: seb.Columns | None = None, tile: np.ndarray | None = None):
@@ -118,7 +128,7 @@ def predict(ss: SceneSet, prm: P.Params, cols: seb.Columns | None = None, tile: 
 def affected_classes(name: str, ci: int | None) -> list[int]:
     if ci is not None:
         return [ci]
-    return [P.LOWVEG] if name == "b_ndvi" else [P.BARE]
+    return [P.LOWVEG] if name == "b_ndvi" else [P.LOWVEG, P.BARE]
 
 
 class Problem:
@@ -245,6 +255,84 @@ def robustness(cfg: dict, st, prm: P.Params, info: dict) -> dict:
             "top20_overlap": min(res.values()), "target": 0.8}
 
 
+def fit_air(cfg: dict, st, prm: P.Params, train_dates: list[str], hold_dates: list[str]) -> dict | None:
+    """Fit the 2 m air-temperature coupling gamma and mixing width sigma0 against Patna airport records
+    (TRD §6: kernel width calibrated against airport/logger Ta). Train on the calibration dates, report the
+    held-out dates. Ta = Ta_ref + gamma * K_sigma0 (*) excess + beta * urban night term: linear in (gamma, beta),
+    so each sigma0 is a bounded 2-parameter least-squares fit."""
+    import pandas as pd
+
+    from model import airtemp
+    from model.run import physics_day
+    from pipeline.airport import at_times, load
+    obs = load(cfg) if cfg["mode"] == "real" else None
+    if obs is None or obs.empty:
+        return None
+    r, c = (int(v) for v in st.grid.rowcol_lonlat(cfg["airport"]["lon"], cfg["airport"]["lat"]))
+    if not (0 <= r < st.grid.ny and 0 <= c < st.grid.nx):
+        return None
+    from scipy.optimize import lsq_linear
+    sigmas = [100.0, 200.0, 350.0, 500.0, 700.0, 1000.0]
+    p1 = prm.copy()
+    p1.ta_gamma, p1.ta_urban_beta = 1.0, 0.0
+    rows = []                                    # (split, hour, ta_ref, obs, U, [S_sigma ...])
+    ny, nx = st.grid.shape
+    cell = r * nx + c
+    for split, dates in (("train", train_dates), ("holdout", hold_dates)):
+        for d in dates:
+            try:
+                out = physics_day(cfg, d, st, p1)
+            except FileNotFoundError:
+                continue
+            day0 = pd.Timestamp(d, tz="Asia/Kolkata")
+            o = at_times(obs, [(day0 + pd.Timedelta(hours=h)).tz_convert("UTC") for h in range(24)])
+            ex = out["excess"].reshape(24, ny, nx)
+            for h in range(24):
+                if not np.isfinite(o[h]):
+                    continue
+                u, v, stable = out["winds"][h]
+                S = [float(airtemp.smooth(ex[h], airtemp.kernel(u, v, stable, sg, st.grid.cell))[r, c]) for sg in sigmas]
+                rows.append((split, h, float(out["ta_ref"][h, cell]) - 273.15, float(o[h]), float(out["urban"][h, cell]), S))
+    tr = [x for x in rows if x[0] == "train"]
+    ho = [x for x in rows if x[0] == "holdout"]
+    if len(tr) < 24:
+        return {"available": False, "note": f"only {len(tr)} airport hours overlap the training dates"}
+
+    def pred(rs, g, beta, k):
+        return np.array([ref + g * S[k] + beta * U for _, _, ref, _, U, S in rs])
+
+    def rmse(rs, g, beta, k):
+        return float(np.sqrt(np.mean((pred(rs, g, beta, k) - np.array([x[3] for x in rs])) ** 2))) if rs else None
+
+    def bias_by_hour(rs, g, beta, k):
+        if not rs:
+            return []
+        err = pred(rs, g, beta, k) - np.array([x[3] for x in rs])
+        hrs = np.array([x[1] for x in rs])
+        return [{"hour": h, "bias": round(float(err[hrs == h].mean()), 2)} for h in range(24) if (hrs == h).any()]
+
+    best = None
+    y = np.array([ob - ref for _, _, ref, ob, _, _ in tr])
+    for k, sg in enumerate(sigmas):
+        A = np.array([[S[k], U] for _, _, _, _, U, S in tr])
+        sol = lsq_linear(A, y, bounds=([0.0, 0.0], [3.0, 15.0]))
+        g, beta = (float(v) for v in sol.x)
+        e = rmse(tr, g, beta, k)
+        if best is None or e < best[0]:
+            best = (e, g, beta, sg, k)
+    _, g, beta, sg, k = best
+    k0 = sigmas.index(200.0)
+    prm.ta_gamma, prm.ta_urban_beta, prm.ta_sigma0 = g, beta, sg
+    return {"available": True, "gamma": g, "urban_beta_k": beta, "sigma0_m": sg, "train_hours": len(tr),
+            "holdout_hours": len(ho), "train_dates": train_dates, "holdout_dates": hold_dates,
+            "rmse_era5_only": {"train": rmse(tr, 0, 0, k), "holdout": rmse(ho, 0, 0, k)},
+            "rmse_default": {"train": rmse(tr, 1.0, 0, k0), "holdout": rmse(ho, 1.0, 0, k0)},
+            "rmse_fitted": {"train": rmse(tr, g, beta, k), "holdout": rmse(ho, g, beta, k)},
+            "bias_by_hour_holdout": bias_by_hour(ho, g, beta, k),
+            "note": "Coupling gamma, urban night term beta and mixing width sigma0 fitted on the calibration dates "
+                    "against Patna airport METAR; the held-out dates are reported as the independent check."}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mode", choices=["sample", "real"])
@@ -277,6 +365,9 @@ def main(argv=None):
               "fit": {k: v for k, v in info.items() if k not in ("se_u", "space")},
               "metrics": {"prior": {"train": evaluate(ss_train, prior)["all"], "holdout": evaluate(ss_hold, prior)["all"]},
                           "calibrated": {"train": evaluate(ss_train, prm), "holdout": evaluate(ss_hold, prm)}}}
+    from validation.landsat import pattern_metrics
+    report["pattern_holdout"] = {k: pattern_metrics(ss_hold.dates, ss_hold.scene_of, predict(ss_hold, p_)[0], ss_hold.lst)
+                                 for k, p_ in (("prior", prior), ("calibrated", prm))}
     if cfg["mode"] == "sample" and "truth" in idx:
         truth = P.Params.from_dict(idx["truth"])
         report["truth_comparison"] = [{"param": r["param"], "class": r["class"], "truth": P.get_value(
@@ -295,6 +386,16 @@ def main(argv=None):
         from ml.train import train_and_evaluate
         train_and_evaluate(cfg, st, prm, ss_train, ss_hold, report)
         write_json(out / "report.json", report)
+    with stage("calibrate_air"):
+        air = fit_air(cfg, st, prm, ss_train.dates, ss_hold.dates)
+    if air is not None:
+        report["air"] = air
+        write_json(out / "params.json", prm.to_dict())
+        write_json(out / "report.json", report)
+        if air.get("available"):
+            log.info(kv(stage="calibrate_air", gamma=round(air["gamma"], 2), beta=round(air["urban_beta_k"], 2),
+                        sigma0=air["sigma0_m"],
+                        holdout_rmse=round(air["rmse_fitted"]["holdout"] or -1, 2)))
 
 
 if __name__ == "__main__":

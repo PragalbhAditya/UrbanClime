@@ -1,6 +1,7 @@
 # UrbanClime configuration. Env overrides: URBANCLIME_MODE, URBANCLIME_READ_ONLY, EE_PROJECT.
 project: UrbanClime
-mode: sample            # sample (synthetic city, no credentials) | real (cached Earth Engine data)
+mode: sample            # sample (synthetic city, no credentials) | real (real Patna data)
+real_source: open       # real-mode inputs: open (public mirrors, no login needed) | gee (your Earth Engine project)
 
 aoi:                    # real-mode area of interest. CONFIRM before the first export (TRD open item).
   name: Patna

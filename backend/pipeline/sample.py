@@ -127,6 +127,8 @@ def make_city(grid: Grid, seed: int) -> dict[str, np.ndarray]:
     ndvi = np.tensordot(nd_c, fr, 1) + 0.03 * _noise(rng, (ny, nx), 1)
     ndwi = np.tensordot(ndwi_c, fr, 1) + 0.02 * _noise(rng, (ny, nx), 1)
     albedo = np.tensordot(alb_c, fr, 1) + 0.01 * _noise(rng, (ny, nx), 1)
+    ndmi_c = np.array([-0.10, -0.05, 0.30, 0.05, -0.15, 0.40])
+    ndmi = np.tensordot(ndmi_c, fr, 1) + 0.05 * _noise(rng, (ny, nx), 3)
 
     # --- DEM: flat Gangetic plain, river channel lower ---
     dem = 52 + 0.015 * ii - 5 * river + 0.4 * _noise(rng, (ny, nx), 3)
@@ -136,7 +138,7 @@ def make_city(grid: Grid, seed: int) -> dict[str, np.ndarray]:
     pop = dens / dens.sum() * 1.8e6 * (ny * nx) / (120 * 160)
     vshare = np.clip(0.13 + 0.02 * _noise(rng, (ny, nx), 4) + 0.02 * core, 0.08, 0.2)
     return {"fractions": fr.astype(np.float32), "height": height.astype(np.float32), "ndvi": ndvi.astype(np.float32),
-            "ndwi": ndwi.astype(np.float32), "albedo": albedo.astype(np.float32), "dem": dem.astype(np.float32),
+            "ndwi": ndwi.astype(np.float32), "albedo": albedo.astype(np.float32), "ndmi": ndmi.astype(np.float32), "dem": dem.astype(np.float32),
             "pop": pop.astype(np.float32), "vuln": (pop * vshare).astype(np.float32)}
 
 

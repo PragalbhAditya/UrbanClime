@@ -64,6 +64,15 @@ def load(cfg: dict) -> pd.DataFrame | None:
     return parse(p.read_text()) if p.exists() else None
 
 
+def at_times(df: pd.DataFrame, times, tolerance_min: int = 20) -> np.ndarray:
+    """Observed temperature at each requested UTC time: mean of reports within +-tolerance (NaN if none).
+    METARs come at :00 and :30 UTC; local IST whole hours fall at :30 UTC."""
+    t = pd.to_datetime(pd.Series(times), utc=True)
+    obs = df.set_index("time_utc").temp_c.sort_index()
+    tol = pd.Timedelta(minutes=tolerance_min)
+    return np.array([obs[(obs.index >= x - tol) & (obs.index <= x + tol)].mean() if len(obs) else np.nan for x in t])
+
+
 def hourly(df: pd.DataFrame) -> pd.DataFrame:
     """Average reports to the nearest UTC hour (METARs come every 30 min)."""
     d = df.copy()

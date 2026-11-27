@@ -83,3 +83,13 @@ def test_airport_parsers():
     psv = "STATION|DATE|temperature\nINI0000VEPT|2025-05-20T06:00:00|38.4\n"
     assert airport.parse(psv).temp_c.tolist() == [38.4]
     assert "station=VEPT" in airport.iem_url("VEPT", "2025-05-01", "2025-05-02")
+
+
+def test_airport_reports_match_local_whole_hours():
+    """IST whole hours fall at :30 UTC; METARs at :00/:30 must be matched within +-20 min, not rounded away."""
+    df = airport.parse("valid,tmpc\n2025-05-20 08:30,40\n2025-05-20 09:00,41\n2025-05-20 11:00,43\n")
+    t = pd.to_datetime(["2025-05-20T08:30:00Z", "2025-05-20T09:30:00Z", "2025-05-20T10:00:00Z"], utc=True)
+    out = airport.at_times(df, t)
+    assert out[0] == 40                     # exact :30 report
+    assert np.isnan(out[1])                 # 09:30: nearest reports are 30 min away -> no match
+    assert np.isnan(out[2])

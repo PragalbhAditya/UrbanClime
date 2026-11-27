@@ -49,16 +49,19 @@ class Static:
     lon: np.ndarray
     lat: np.ndarray
     versions: dict
+    ndmi: np.ndarray | None = None
 
     @property
     def n(self) -> int:
         return self.grid.size
 
-    def surface(self, cells=None, ndvi=None, ndwi=None) -> Surface:
+    def surface(self, cells=None, ndvi=None, ndwi=None, ndmi=None) -> Surface:
         idx = np.arange(self.n) if cells is None else np.asarray(cells)
+        m = ndmi if ndmi is not None else self.ndmi
         return Surface(self.fr[:, idx].astype(float), self.height[idx].astype(float),
                        (self.ndvi if ndvi is None else ndvi)[idx].astype(float),
-                       (self.ndwi if ndwi is None else ndwi)[idx].astype(float))
+                       (self.ndwi if ndwi is None else ndwi)[idx].astype(float),
+                       ndmi=None if m is None else np.asarray(m)[idx].astype(float))
 
 
 def load_static(cfg: dict) -> Static:
@@ -71,11 +74,23 @@ def load_static(cfg: dict) -> Static:
         arr, side = read_layer(d / f"{name}.tif")
         lay[name] = np.nan_to_num(arr.reshape(arr.shape[0], -1))
         ver[name] = side.get("created", "")
+    ndmi = None
+    if (d / "ndmi.tif").exists():
+        arr, side = read_layer(d / "ndmi.tif")
+        ndmi = arr.reshape(-1)
+        ver["ndmi"] = side.get("created", "")
     lon, lat = grid.lonlat
     fr = lay["fractions"]
     fr = fr / np.maximum(fr.sum(0, keepdims=True), 1e-6)
     return Static(grid, fr, lay["height"][0], lay["ndvi"][0], lay["ndwi"][0], lay["albedo"][0], lay["dem"][0],
-                  lay["population"][0], lay["population"][1], lon.ravel(), lat.ravel(), ver)
+                  lay["population"][0], lay["population"][1], lon.ravel(), lat.ravel(), ver,
+                  None if ndmi is None else _fill_ndmi(ndmi, fr))
+
+
+def _fill_ndmi(ndmi: np.ndarray, fr: np.ndarray) -> np.ndarray:
+    from model.surface import NDMI_REF
+    est = np.tensordot(NDMI_REF, fr, 1)
+    return np.where(np.isfinite(ndmi), ndmi, est)
 
 
 def forcing_for(cfg: dict, date: str, st: Static, cells=None) -> F.Forcing:
@@ -112,8 +127,11 @@ def physics_day(cfg: dict, date: str, st: Static, prm: P.Params, surf: Surface |
     w = winds(f, ts_cell[:24], ta_ref)
     ny, nx = st.grid.shape
     ta = airtemp.air_temperature(excess.reshape(24, ny, nx), ta_ref.reshape(24, ny, nx), w, prm.ta_sigma0, st.grid.cell)
+    urban = airtemp.night_weight(f.hourly("sw"))[:, None, None] * airtemp.urban_field(
+        (surf.fr[0] + surf.fr[1]).reshape(ny, nx))[None]
+    ta = ta + prm.ta_urban_beta * urban
     return {"tile": tile, "cols": cols, "ts": ts_cell[:24], "ts_overpass": ts_cell[24], "excess": excess,
-            "ta_ref": ta_ref, "ta": ta.reshape(24, -1), "winds": w, "forcing": f}
+            "ta_ref": ta_ref, "ta": ta.reshape(24, -1), "winds": w, "forcing": f, "urban": urban.reshape(24, -1)}
 
 
 def git_commit() -> str:
@@ -141,16 +159,34 @@ def load_ml(cfg: dict):
     return _ml_cached(str(p), p.stat().st_mtime)
 
 
+def day_surface(cfg: dict, date: str, st: Static) -> Surface:
+    """Static surface with that day's observed water extent (scene band) or the pre-monsoon composite."""
+    from model.surface import apply_water
+    surf = st.surface()
+    scene = cache_dir(cfg) / "scenes" / f"{date}.tif"
+    comp = cache_dir(cfg) / "static" / "water_frac.tif"
+    water = None
+    if scene.exists():
+        arr, _ = read_layer(scene)
+        water = arr[6].reshape(-1) if arr.shape[0] > 6 else None
+    if water is None and comp.exists():
+        water = read_layer(comp)[0].reshape(-1)
+    if water is not None:
+        surf.fr = apply_water(surf.fr, water)
+    return surf
+
+
 def run_date(cfg: dict, date: str, st: Static, prm: P.Params) -> dict:
     t0 = time.perf_counter()
-    out = physics_day(cfg, date, st, prm)
+    surf = day_surface(cfg, date, st)
+    out = physics_day(cfg, date, st, prm, surf)
     ts_phys = out["ts"] - 273.15
     ts = ts_phys.copy()
     ml = load_ml(cfg)
     ml_note = "physics only (no ML layer trained)"
     if ml is not None and ml.shipped:
         from ml.apply import correction_by_hour
-        corr = correction_by_hour(ml, cfg, st, out, st.surface())
+        corr = correction_by_hour(ml, cfg, st, out, surf)
         ts = ts + corr
         ml_note = "physics + ML residual correction (daylight hours, scaled by shortwave; none at night)"
     elif ml is not None:

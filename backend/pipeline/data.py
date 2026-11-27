@@ -1,7 +1,9 @@
 """`make data` — build the cached inputs for the configured mode.
 
 sample: synthetic city + synthetic weather (+ synthetic satellite scenes) in data/cache/sample. No credentials.
-real:   Earth Engine exports into data/cache/real/<cache key>/ (needs EE_PROJECT + `earthengine authenticate`).
+real:   real Patna inputs into data/cache/real/<cache key>/. Default source "open": public no-login mirrors
+        (Planetary Computer, Microsoft footprints, Meta HRSL, Open-Meteo ERA5/ERA5-Land, NASA POWER, IEM METAR).
+        Source "gee": Earth Engine exports (needs EE_PROJECT + `earthengine authenticate`).
         Cached layers are reused; --force re-downloads; --dry-run prints the planned requests only.
 """
 from __future__ import annotations
@@ -33,7 +35,7 @@ def build_sample(cfg: dict, force: bool = False) -> Path:
     with stage("sample_city", seed=seed):
         city = S.make_city(grid, seed)
         write_layer(out / "static/fractions.tif", grid, city["fractions"], meta, list(CLASSES))
-        for k in ("height", "ndvi", "ndwi", "albedo", "dem"):
+        for k in ("height", "ndvi", "ndwi", "albedo", "ndmi", "dem"):
             write_layer(out / f"static/{k}.tif", grid, city[k], meta, [k])
         write_layer(out / "static/population.tif", grid, np.stack([city["pop"], city["vuln"]]), meta, ["pop", "vuln"])
     lon, lat = grid.center_lonlat
@@ -55,9 +57,12 @@ def build_sample(cfg: dict, force: bool = False) -> Path:
     return out
 
 
-def build_real(cfg: dict, dry_run: bool = False, force: bool = False) -> Path:
+def build_real(cfg: dict, dry_run: bool = False, force: bool = False, source: str | None = None) -> Path:
     out = cache_dir(cfg)
     grid = grid_for(cfg)
+    if (source or cfg.get("real_source", "open")) == "open" and not dry_run:
+        from pipeline import opendata
+        return opendata.build(cfg, out, grid, force)
     ee = EE(cfg, grid, dry_run=dry_run)
     raw = out / "raw"
 
@@ -119,10 +124,11 @@ def main(argv=None):
     ap.add_argument("--mode", choices=["sample", "real"])
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--source", choices=["open", "gee"], help="real-mode input source (default: config real_source)")
     a = ap.parse_args(argv)
     cfg = config_for(a.mode)
     log.info(kv(stage="data", mode=cfg["mode"], data_source=data_source(cfg)))
-    out = build_sample(cfg, a.force) if cfg["mode"] == "sample" else build_real(cfg, a.dry_run, a.force)
+    out = build_sample(cfg, a.force) if cfg["mode"] == "sample" else build_real(cfg, a.dry_run, a.force, a.source)
     log.info(kv(stage="data", status="ok", out=out))
 
 

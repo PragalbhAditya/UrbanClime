@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from pipeline.airport import hourly, load
+from pipeline.airport import at_times, load
 from validation.metrics import diurnal_range_error, metrics
 
 
@@ -19,17 +19,17 @@ def compare(cfg: dict, grid, ta_by_date: dict) -> dict:
     r, c = (int(v) for v in grid.rowcol_lonlat(cfg["airport"]["lon"], cfg["airport"]["lat"]))
     if not (0 <= r < grid.ny and 0 <= c < grid.nx):
         return {"available": False, "note": "The airport lies outside the modelled area."}
-    h = hourly(obs).set_index("hour_utc").temp_c
     pairs, dranges = [], []
     for date, ta in ta_by_date.items():
         day0 = pd.Timestamp(date, tz="Asia/Kolkata")
+        times = [(day0 + pd.Timedelta(hours=hr)).tz_convert("UTC") for hr in range(24)]
+        o = at_times(obs, times)
         mod, ob = [], []
         for hr in range(24):
-            t = (day0 + pd.Timedelta(hours=hr)).tz_convert("UTC")
-            if t in h.index:
-                pairs.append((hr, float(ta[hr, r, c]), float(h[t])))
+            if np.isfinite(o[hr]):
+                pairs.append((hr, float(ta[hr, r, c]), float(o[hr])))
                 mod.append(float(ta[hr, r, c]))
-                ob.append(float(h[t]))
+                ob.append(float(o[hr]))
         e = diurnal_range_error(mod, ob)
         if e is not None:
             dranges.append(e)

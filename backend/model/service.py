@@ -28,6 +28,7 @@ class DayContext:
     ml: object
     overpass_hour: float
     manifest: dict
+    surface: object = None          # the day's Surface (observed water extent applied)
 
 
 @lru_cache(maxsize=2)
@@ -50,4 +51,7 @@ def day_context(mode: str, date: str) -> DayContext:
     ta_ref = np.stack([f.at(int(round(f.hour_index(h))))["ta"] for h in range(24)])
     w = winds(f, tsp.reshape(24, -1) + 273.15, ta_ref)
     manifest = json.loads((d / "manifest.json").read_text())
-    return DayContext(cfg, date, st, prm, f, ts, tsp, ta, w, load_ml(cfg), overpass_hour(cfg), manifest)
+    from model.run import day_surface
+    ctx = DayContext(cfg, date, st, prm, f, ts, tsp, ta, w, load_ml(cfg), overpass_hour(cfg), manifest)
+    ctx.surface = day_surface(cfg, date, st)
+    return ctx

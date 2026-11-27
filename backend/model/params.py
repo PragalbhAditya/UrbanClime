@@ -12,7 +12,9 @@ Sources for first guesses:
                         an *effective* inertia (mixing makes their heat store far larger than molecular).
   roughness z0m:        Grimmond & Oke (1999): urban z0 ~ 0.1 h (h = mean building height); class tables.
   kB^-1 = ln(z0m/z0h):  ~2 for natural surfaces (Garratt & Hicks 1973); larger (~7) for urban (Kanda et al. 2007).
-  EF:                   evaporative fraction, EF = a + b*NDVI form after Nishida et al. (2003).
+  EF:                   evaporative fraction, EF = a + b*NDVI form after Nishida et al. (2003), plus a moisture term in
+                        NDMI = (NIR - SWIR1) / (NIR + SWIR1) (Gao 1996), which tracks soil/canopy water far better than
+                        NDWI over Patna's pre-monsoon fields (corr. with observed LST about -0.7).
   c_G:                  daytime G/Rn ratio, used only to estimate the energy available for evaporation.
 """
 from __future__ import annotations
@@ -35,10 +37,10 @@ TABLE = {
     "tree":   ((0.16, 0.10, 0.22), (0.98, 0.96, 0.99), (1.0, 0.4, 2.5),     (800, 300, 1600),      (0.70, 0.40, 0.90)),
     "lowveg": ((0.20, 0.14, 0.28), (0.97, 0.94, 0.99), (0.05, 0.01, 0.25),  (1200, 600, 2200),     (0.40, 0.05, 0.80)),
     "bare":   ((0.25, 0.15, 0.40), (0.93, 0.88, 0.97), (0.01, 0.001, 0.05), (800, 500, 1600),      (0.08, 0.0, 0.30)),
-    "water":  ((0.07, 0.04, 0.12), (0.98, 0.97, 0.99), (5e-4, 1e-4, 2e-3),  (10000, 2000, 40000),  (0.80, 0.50, 0.95)),
+    "water":  ((0.07, 0.04, 0.12), (0.98, 0.97, 0.99), (5e-4, 1e-4, 2e-3),  (12000, 6000, 40000),  (0.80, 0.60, 0.95)),
 }
 PARAM_NAMES = ("alpha", "eps", "z0", "inertia", "ef0")
-GLOBALS = {"b_ndvi": (0.6, 0.0, 1.5), "b_ndwi": (0.5, 0.0, 1.5)}
+GLOBALS = {"b_ndvi": (0.6, 0.0, 4.0), "b_ndmi": (1.0, 0.0, 4.0)}
 
 KB_INV = np.array([7.0, 7.0, 2.3, 2.3, 2.0, 2.0])     # fixed, not calibrated
 C_G = np.array([0.35, 0.35, 0.10, 0.15, 0.30, 0.50])  # fixed daytime G/Rn for available energy
@@ -53,9 +55,10 @@ class Params:
     inertia: np.ndarray
     ef0: np.ndarray
     b_ndvi: float
-    b_ndwi: float
+    b_ndmi: float
     ta_gamma: float = 1.0       # 2 m air-temperature coupling multiplier (calibrated only against real Ta)
     ta_sigma0: float = 200.0    # mixing-kernel width at 2 m/s (m)
+    ta_urban_beta: float = 0.0  # K per unit (smoothed) built fraction at night; fitted only against real Ta
     meta: dict = field(default_factory=dict)
 
     def copy(self) -> "Params":
@@ -63,19 +66,21 @@ class Params:
 
     def to_dict(self) -> dict:
         d = {n: {c: float(getattr(self, n)[i]) for i, c in enumerate(CLASSES)} for n in PARAM_NAMES}
-        d.update(b_ndvi=self.b_ndvi, b_ndwi=self.b_ndwi, ta_gamma=self.ta_gamma, ta_sigma0=self.ta_sigma0, meta=self.meta)
+        d.update(b_ndvi=self.b_ndvi, b_ndmi=self.b_ndmi, ta_gamma=self.ta_gamma, ta_sigma0=self.ta_sigma0,
+                 ta_urban_beta=self.ta_urban_beta, meta=self.meta)
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "Params":
         arrs = {n: np.array([d[n][c] for c in CLASSES], dtype=float) for n in PARAM_NAMES}
-        return cls(**arrs, b_ndvi=d["b_ndvi"], b_ndwi=d["b_ndwi"], ta_gamma=d.get("ta_gamma", 1.0),
+        return cls(**arrs, b_ndvi=d["b_ndvi"], b_ndmi=d.get("b_ndmi", GLOBALS["b_ndmi"][0]), ta_gamma=d.get("ta_gamma", 1.0),
+                   ta_urban_beta=d.get("ta_urban_beta", 0.0),
                    ta_sigma0=d.get("ta_sigma0", 200.0), meta=d.get("meta", {}))
 
 
 def defaults() -> Params:
     arrs = {n: np.array([TABLE[c][k][0] for c in CLASSES], dtype=float) for k, n in enumerate(PARAM_NAMES)}
-    return Params(**arrs, b_ndvi=GLOBALS["b_ndvi"][0], b_ndwi=GLOBALS["b_ndwi"][0], meta={"source": "defaults"})
+    return Params(**arrs, b_ndvi=GLOBALS["b_ndvi"][0], b_ndmi=GLOBALS["b_ndmi"][0], meta={"source": "defaults"})
 
 
 def calibration_space() -> list[tuple[str, int | None, float, float, float]]:

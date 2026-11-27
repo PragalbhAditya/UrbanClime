@@ -3,7 +3,7 @@
 Per-tile parameters come from the class table (model/params.py), modulated by cell data:
   * roof/paved roughness: z0m = m * 0.1 * building height (Grimmond & Oke 1999), default height 6 m
   * low vegetation EF:   EF0 + b_ndvi * (NDVI_veg - 0.45), NDVI_veg unmixed from the cell NDVI
-  * bare soil EF:        EF0 + b_ndwi * (NDWI + 0.2)   (moist sandbars / wet ground evaporate more)
+  * low vegetation, bare soil EF: + b_ndmi * (NDMI - NDMI_class)   (moisture: Gao 1996 NDMI from NIR and SWIR1)
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from model.seb import Columns
 
 NDVI_REF = np.array([0.08, 0.10, 0.68, 0.34, 0.13, -0.15])    # per class, for unmixing and what-if updates
 NDWI_REF = np.array([-0.08, -0.05, -0.50, -0.38, -0.18, 0.35])
+NDMI_REF = np.array([-0.10, -0.05, 0.30, 0.05, -0.15, 0.40])      # typical pre-monsoon values per class
 MIN_FRAC = 1e-3
 
 
@@ -41,6 +42,7 @@ class Surface:
     roof_alpha: np.ndarray = None   # (n,) override (cool roofs), NaN = class value
     roof_eps: np.ndarray = None
     lowveg_ef: np.ndarray = None    # (n,) override (irrigated park grass), NaN = from NDVI
+    ndmi: np.ndarray = None         # (n,) moisture index; None -> class-mix estimate
     extra: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -50,6 +52,7 @@ class Surface:
         self.roof_alpha = nan.copy() if self.roof_alpha is None else self.roof_alpha
         self.roof_eps = nan.copy() if self.roof_eps is None else self.roof_eps
         self.lowveg_ef = nan.copy() if self.lowveg_ef is None else self.lowveg_ef
+        self.ndmi = np.tensordot(NDMI_REF, self.fr, 1) if self.ndmi is None else self.ndmi
 
     @property
     def n(self) -> int:
@@ -57,10 +60,37 @@ class Surface:
 
     def take(self, idx) -> "Surface":
         return Surface(self.fr[:, idx], self.height[idx], self.ndvi[idx], self.ndwi[idx], self.paved_sw[idx],
-                       self.roof_alpha[idx], self.roof_eps[idx], self.lowveg_ef[idx])
+                       self.roof_alpha[idx], self.roof_eps[idx], self.lowveg_ef[idx], self.ndmi[idx], dict(self.extra))
 
     def copy(self) -> "Surface":
         return self.take(np.arange(self.n))
+
+
+def apply_water(fr: np.ndarray, water: np.ndarray | None) -> np.ndarray:
+    """Replace the land-cover water fraction with the water observed on the day (NaN = keep). Water that has
+    receded becomes bare ground (exposed sand/mud); new water is taken from bare ground, then low vegetation, then
+    the remaining classes proportionally. Fractions still sum to 1."""
+    if water is None:
+        return fr
+    fr = fr.copy()
+    w_new = np.where(np.isfinite(water), np.clip(water, 0, 1), fr[WATER])
+    d = w_new - fr[WATER]
+    recede = np.clip(-d, 0, None)
+    fr[BARE] += recede
+    fr[WATER] -= recede
+    need = np.clip(d, 0, None)
+    for cls in (BARE, LOWVEG):
+        take = np.minimum(need, fr[cls])
+        fr[cls] -= take
+        fr[WATER] += take
+        need -= take
+    others = [c for c in range(6) if c != WATER]
+    avail = fr[others].sum(0)
+    share = np.where(avail > 0, np.minimum(need, avail) / np.maximum(avail, 1e-12), 0)
+    moved = fr[others] * share
+    fr[others] -= moved
+    fr[WATER] += moved.sum(0)
+    return fr / np.maximum(fr.sum(0, keepdims=True), 1e-12)
 
 
 def ndvi_veg(s: Surface) -> np.ndarray:
@@ -74,9 +104,10 @@ def ndvi_veg(s: Surface) -> np.ndarray:
 def tile_ef(s: Surface, p: Params) -> np.ndarray:
     """(6, n) evaporative fraction per tile."""
     ef = np.repeat(p.ef0[:, None], s.n, axis=1).astype(float)
-    ef[LOWVEG] = p.ef0[LOWVEG] + p.b_ndvi * (ndvi_veg(s) - 0.45)
+    moist = s.ndmi - np.tensordot(NDMI_REF, s.fr, 1)            # moisture anomaly vs the cell's class mix
+    ef[LOWVEG] = p.ef0[LOWVEG] + p.b_ndvi * (ndvi_veg(s) - 0.45) + p.b_ndmi * moist
     ef[LOWVEG] = np.where(np.isnan(s.lowveg_ef), ef[LOWVEG], s.lowveg_ef)
-    ef[BARE] = p.ef0[BARE] + p.b_ndwi * (s.ndwi + 0.2)
+    ef[BARE] = p.ef0[BARE] + p.b_ndmi * moist
     return np.clip(ef, 0.0, 0.95)
 
 

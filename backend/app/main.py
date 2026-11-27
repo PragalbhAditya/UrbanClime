@@ -319,10 +319,19 @@ def validation(source: str | None = Query(None, pattern="^(landsat|airport|logge
                 "holdout": {"physics": cal["holdout"]["all"],
                             **({"physics_ml": ml["holdout"]["physics_ml"]} if ml else {})},
                 "prior_holdout": rep["metrics"]["prior"]["holdout"], "by_class": cal["holdout"]["by_class"],
+                "pattern": (ml or {}).get("holdout_pattern"),
                 "scatter": rep.get("holdout_scatter", []), "fit_table": rep["fit"]["fit_table"],
                 "loss_curve": rep["fit"]["loss_curve"], "truth_comparison": rep.get("truth_comparison")}
     if source in (None, "airport"):
-        out["airport"] = airport_val.compare(c, static_for(c["mode"]).grid, S.ta_by_date(c))
+        ap = airport_val.compare(c, static_for(c["mode"]).grid, S.ta_by_date(c))
+        air = (rep or {}).get("air") or {}
+        if ap.get("available") and air.get("available"):
+            ap["note"] = (f"{ap['note']} Covers all modelled days. The air-temperature parameters were fitted on "
+                          f"{len(air['train_dates'])} calibration days; on the {len(air['holdout_dates'])} held-out days "
+                          f"the RMSE is {air['rmse_fitted']['holdout']:.2f} °C (ERA5 alone: "
+                          f"{air['rmse_era5_only']['holdout']:.2f} °C).")
+            ap["holdout"] = {k: air[k] for k in ("rmse_fitted", "rmse_era5_only", "bias_by_hour_holdout", "holdout_dates")}
+        out["airport"] = ap
     if source in (None, "loggers"):
         out["loggers"] = _loggers_block(c, date)
     if source is None:

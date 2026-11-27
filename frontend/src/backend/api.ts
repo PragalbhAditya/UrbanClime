@@ -137,6 +137,12 @@ export function mapValidation(v: any): ValidationReport {
     land.extra = [`${h.n_scenes.train} calibration scenes, ${h.n_scenes.holdout} held-out scenes (never used for fitting).`,
       `Held-out RMSE before calibration: ${h.prior_holdout.rmse.toFixed(2)} °C; physics after calibration: ${h.holdout.physics.rmse.toFixed(2)} °C` +
       (h.holdout.physics_ml ? `; physics + ML: ${h.holdout.physics_ml.rmse.toFixed(2)} °C.` : '.')]
+    const pat = h.pattern?.[v.ml?.shipped ? 'physics_ml' : 'physics']
+    if (pat?.anomaly_metrics) {
+      land.extra.push(`Spatial pattern on the held-out days (each day's overall offset removed): RMSE ${pat.anomaly_metrics.rmse.toFixed(2)} °C, ` +
+        `R² ${pat.anomaly_metrics.r2.toFixed(2)}, mean spatial correlation ${pat.mean_spatial_r.toFixed(2)}. ` +
+        `Daily offsets: ${pat.per_scene.map((x: any) => `${x.date} ${x.offset > 0 ? '+' : ''}${x.offset.toFixed(1)} °C`).join(', ')} — mostly from the weather inputs.`)
+    }
   }
   const loggers = block(v.loggers, b => b.overall)
   if (v.loggers?.items?.length) loggers.byHour = v.loggers.items[0].by_hour

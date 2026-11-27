@@ -1,8 +1,8 @@
 """ML features (TRD §7) for the residual model: LST - physics Ts.
 
-NDVI, NDWI, built-up fraction (roof+paved), building density (roof footprint fraction), building height proxy,
-distance to water, distance to green space, elevation, dominant land-cover class, physics Ts, local hour of the
-observation, and day-level weather (mean wind, mean RH).
+NDVI, NDWI, NDMI (moisture), observed broadband albedo, built-up fraction (roof+paved), building density (roof
+footprint fraction), building height proxy, distance to water, distance to green space, elevation, dominant land-cover
+class, physics Ts, local hour of the observation, and day-level weather (mean wind, mean RH).
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from scipy.ndimage import distance_transform_edt
 
 from model.params import LOWVEG, PAVED, ROOF, TREE, WATER
 
-FEATURES = ["ndvi", "ndwi", "built_frac", "bld_density", "height", "dist_water_m", "dist_green_m", "elevation",
+FEATURES = ["ndvi", "ndwi", "ndmi", "albedo", "built_frac", "bld_density", "height", "dist_water_m", "dist_green_m", "elevation",
             "landcover", "physics_ts", "hour", "mean_wind", "mean_rh"]
 CATEGORICAL = ["landcover"]
 
@@ -25,12 +25,12 @@ def distance_maps(fr: np.ndarray, shape: tuple[int, int], cell: float) -> tuple[
     return dw.ravel(), dg.ravel()
 
 
-def build(surf, height, dem, dist_water, dist_green, physics_ts_c, hour, mean_wind, mean_rh) -> np.ndarray:
+def build(surf, height, dem, dist_water, dist_green, physics_ts_c, hour, mean_wind, mean_rh, albedo) -> np.ndarray:
     """(n, len(FEATURES)) float matrix. surf: model.surface.Surface for the same n cells."""
     fr = surf.fr
     n = surf.n
     cols = {
-        "ndvi": surf.ndvi, "ndwi": surf.ndwi, "built_frac": fr[ROOF] + fr[PAVED], "bld_density": fr[ROOF],
+        "ndvi": surf.ndvi, "ndwi": surf.ndwi, "ndmi": surf.ndmi, "albedo": albedo, "built_frac": fr[ROOF] + fr[PAVED], "bld_density": fr[ROOF],
         "height": height, "dist_water_m": np.where(fr[WATER] > 0.5, 0.0, dist_water),
         "dist_green_m": np.where(fr[TREE] + fr[LOWVEG] >= 0.6, 0.0, dist_green), "elevation": dem,
         "landcover": np.argmax(fr, axis=0).astype(float), "physics_ts": physics_ts_c,

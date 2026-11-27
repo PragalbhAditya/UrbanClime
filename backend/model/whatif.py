@@ -10,7 +10,7 @@ Interventions (intensity I in [0, 1], cell coverage w in [0, 1]):
   park       w*I of the non-tree, non-water area (roof, paved, lowveg, bare) becomes park:
              50 % trees + 50 % irrigated grass (EF 0.6 (0.5-0.7), NDVI 0.7)
   water      w*I of the non-water area becomes open water (EF 0.8 (0.7-0.9))
-  cool_roof  roof albedo -> alpha + w*I*(0.65 (0.55-0.75) - alpha); roof emissivity -> 0.90
+  cool_roof  roof albedo -> alpha + w*I*(0.65 (0.55-0.75) - alpha); roof emissivity -> max(current, 0.90)
 Assumptions are returned with every result; low/high-effect assumption sets give a range.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from shapely.geometry import shape
 
 from model import airtemp, seb
 from model.params import BARE, LOWVEG, PAVED, ROOF, TREE, WATER, Params
-from model.surface import NDVI_REF, NDWI_REF, Surface, build_columns, coupling, tile_ef
+from model.surface import NDMI_REF, NDVI_REF, NDWI_REF, Surface, build_columns, coupling, tile_ef
 
 TYPES = ("trees", "park", "water", "cool_roof")
 VARIANTS = {  # central, low-effect, high-effect assumption values
@@ -150,14 +150,17 @@ def apply_edit(surf: Surface, w: np.ndarray, kind: str, intensity: float, prm: P
     elif kind == "cool_roof":
         a_cool = VARIANTS["cool_albedo"][variant]
         s.roof_alpha = prm.alpha[ROOF] + w * intensity * (a_cool - prm.alpha[ROOF])
-        s.roof_eps = prm.eps[ROOF] + w * intensity * (0.90 - prm.eps[ROOF])
+        eps_cool = max(prm.eps[ROOF], 0.90)          # cool coatings are high-emissivity: never lower it
+        s.roof_eps = prm.eps[ROOF] + w * intensity * (eps_cool - prm.eps[ROOF])
         notes = [f"roof albedo {prm.alpha[ROOF]:.2f} → up to {prm.alpha[ROOF] + intensity * (a_cool - prm.alpha[ROOF]):.2f} "
                  f"({intensity:.0%} of roofs coated with an aged cool coating, albedo {a_cool})",
-                 "roof emissivity → 0.90; roof fraction and other surfaces unchanged"]
+                 f"roof emissivity → {max(prm.eps[ROOF], 0.90):.2f} (coatings are high-emissivity); roof fraction and "
+                 "other surfaces unchanged"]
     dfr = fr - old
     s.fr = fr
     s.ndvi = s.ndvi + np.tensordot(NDVI_REF, dfr, 1) + (0.7 - NDVI_REF[LOWVEG]) * irrigated   # irrigated grass is greener
     s.ndwi = s.ndwi + np.tensordot(NDWI_REF, dfr, 1)
+    s.ndmi = s.ndmi + np.tensordot(NDMI_REF, dfr, 1) + (0.30 - NDMI_REF[LOWVEG]) * irrigated
     assert np.allclose(s.fr.sum(0), 1, atol=1e-6), "fractions must still sum to 1"
     return s, notes
 
@@ -181,7 +184,7 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
     grid, prm = ctx.st.grid, ctx.prm
     cov = coverage(grid, req["polygon"], max_km2)
     kind, intensity = req["type"], float(req["intensity"])
-    base = ctx.st.surface(cov.cells)
+    base = ctx.surface.take(cov.cells) if getattr(ctx, "surface", None) is not None else ctx.st.surface(cov.cells)
     edits = [apply_edit(base, cov.w, kind, intensity, prm, v) for v in (0, 1, 2)]
     surfaces = [base] + [e[0] for e in edits]
     f = ctx.forcing.subset(cov.cells)
@@ -201,15 +204,26 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
     d_a = [a - a_sets[0] for a in a_sets[1:]]
     ml_flag, ml_note = False, None
     if ctx.ml is not None and ctx.ml.shipped:
+        # The ML residual is held at its baseline value in edited cells: intervention effects come from the physics
+        # alone. The residual model learned observational correlations (in Patna, bright = dry = hot), which run
+        # the wrong way for causal edits: recomputing it made white cool roofs over fields WARM by ~0.2 deg C.
+        # It is still evaluated to flag edits that move features outside the conditions seen in calibration.
         from ml.apply import whatif_correction
         corr = [whatif_correction(ctx, cov.cells, s, ts[24]) for s, ts in zip(surfaces, ts_sets)]
-        for i in range(3):
-            d_ts[i] = d_ts[i] + np.vstack([corr[i + 1][0] - corr[0][0], np.zeros((1, k))])
-        ml_flag = any(c[1] for c in corr[1:])
-        ml_note = "ML residual correction recomputed from the edited features"
+        # flag only features the EDIT pushes outside the training range (not cells that were already outside)
+        from ml.features import FEATURES
+        moved = np.zeros(len(FEATURES), bool)
+        for c in corr[1:2]:
+            moved |= (c[1] & ~corr[0][1]).any(axis=0)
+        ml_flag = bool(moved.any())
+        ml_feats = [FEATURES[i].replace("_", " ") for i in np.flatnonzero(moved)]
+        ml_note = ("change computed by the physics model; the ML residual correction is held at its baseline "
+                   "in edited cells (it reflects observed correlations, not causes)")
     # window = edited bbox + kernel radius; delta_Ta = K (*) delta_A (exact, linear)
     rows, cols = np.divmod(cov.cells, grid.nx)
     rad = airtemp.kernel_radius(ctx.winds, prm.ta_sigma0, grid.cell)
+    if prm.ta_urban_beta > 0:
+        rad = max(rad, airtemp.URBAN_RADIUS_CELLS)
     r0, r1 = max(rows.min() - rad, 0), min(rows.max() + rad + 1, grid.ny)
     c0, c1 = max(cols.min() - rad, 0), min(cols.max() + rad + 1, grid.nx)
     shape_w = (r1 - r0, c1 - c0)
@@ -221,6 +235,12 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
         return out
 
     d_ta = [airtemp.delta_air(to_window(a), ctx.winds, prm.ta_sigma0, grid.cell) for a in d_a]
+    if prm.ta_urban_beta > 0:                       # built-up change -> urban night term (linear)
+        night = airtemp.night_weight(ctx.forcing.hourly("sw"))[:, None, None]
+        for i, s in enumerate(surfaces[1:]):
+            db = np.zeros(shape_w)
+            db[lr, lc] = (s.fr[0] + s.fr[1]) - (base.fr[0] + base.fr[1])
+            d_ta[i] = d_ta[i] + prm.ta_urban_beta * night * airtemp.urban_field(db, mode="constant")[None]
     d_ts_win = to_window(d_ts[0])
     base_ts = ctx.ts_c.reshape(24, -1)[:, cov.cells]
     peak_hour = int(np.argmax((base_ts * cov.w).sum(1) / cov.w.sum()))
@@ -245,7 +265,7 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
     if intensity > 0.6:
         reasons.append(f"intense edit (intensity {intensity:.0%} > 60 %)")
     if ml_flag:
-        reasons.append("edited features fall outside the ML training range")
+        reasons.append("the edit moves " + ", ".join(ml_feats) + " outside the conditions seen in Patna's calibration data")
     notes = edits[0][1] + ([ml_note] if ml_note else [])
     if summary["max_warming_c"]["ts"] > 0.2:
         notes.append(f"some hours warm by up to {summary['max_warming_c']['ts']:.1f} °C (e.g. water keeps heat at night) — "
@@ -259,6 +279,8 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
         "assumptions": notes, "low_confidence": {"flag": bool(reasons), "reasons": reasons},
         "uncertainty_note": ("Range = low/high-effect assumption sets (shade, irrigation, cool-roof albedo, water "
                              "evaporation). Model error itself is not included; treat results as neighbourhood-scale "
-                             "estimates, not guarantees."),
+                             "estimates, not guarantees. Daytime air-temperature changes are likely underestimated: the "
+                             "surface-to-air coupling was fitted at one open airport site, and street-level loggers are "
+                             "needed to constrain it."),
         "literature_range": LITERATURE[kind],
     }

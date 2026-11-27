@@ -181,19 +181,23 @@ def uncertainty(c: dict) -> dict:
             day = (f"pipeline test only: RMSE {hold['rmse']:.1f} °C vs {n} synthetic held-out scenes — "
                    "not a real accuracy")
         else:
-            day = f"±{hold['rmse']:.1f} °C (RMSE vs {n} held-out Landsat scenes, ~10:20 IST)"
+            pat = ((ml or {}).get("holdout_pattern") or {}).get("physics_ml" if (ml or {}).get("shipped") else "physics")
+            day = f"±{hold['rmse']:.1f} °C absolute (RMSE vs {n} held-out Landsat days, ~10:20 IST)"
+            if pat and pat.get("anomaly_metrics"):
+                day += (f"; spatial pattern ±{pat['anomaly_metrics']['rmse']:.1f} °C "
+                        f"(R² {pat['anomaly_metrics']['r2']:.2f}, after removing each day's offset)")
     night = "Modelled, not satellite-observed; not yet validated against ground data"
     ta = "Not yet validated against ground data (no airport or logger records)"
     if src == "real":
-        from validation import airport
-        try:
-            ap = airport.compare(c, static_for(c["mode"]).grid, ta_by_date(c))
-        except Exception:  # noqa: BLE001
-            ap = {"available": False}
-        if ap.get("available"):
-            ta = f"±{ap['metrics']['rmse']:.1f} °C (RMSE vs Patna airport, n={ap['metrics']['n']})"
-            if ap.get("night_bias") is not None:
-                night = f"Modelled, not satellite-observed; night Ta bias vs airport {ap['night_bias']:+.1f} °C"
+        air = (rep or {}).get("air") or {}
+        if air.get("available") and air["rmse_fitted"]["holdout"] is not None:
+            n_days = len(air.get("holdout_dates", []))
+            ta = (f"±{air['rmse_fitted']['holdout']:.1f} °C (RMSE vs Patna airport on {n_days} held-out days, "
+                  f"{air['holdout_hours']} hours)")
+            nb = [b["bias"] for b in air.get("bias_by_hour_holdout", []) if b["hour"] >= 20 or b["hour"] < 6]
+            if nb:
+                night = (f"Modelled, not satellite-observed; night air-temperature bias vs airport "
+                         f"{sum(nb) / len(nb):+.1f} °C on held-out days")
     elif src == "synthetic":
         ta = "Synthetic demo — not validated (real ground data cannot validate a synthetic city)"
         night = "Modelled, not satellite-observed (synthetic demo)"

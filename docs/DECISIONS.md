@@ -121,3 +121,38 @@ Decisions made while building UrbanClime without stopping to ask, with the reaso
 55. **The literature ranges in the what-if panel** are taken from the verified abstracts and labelled by metric, because surface (LST) and air-temperature cooling differ several-fold. The cool-roof figure is 0.1–0.33 K of air per 0.1 roof albedo (Santamouris 2014); 0.3 K average / 0.9 K peak applies to city-wide albedo increases.
 56. **The notebooks are optional** (`uv sync --extra notebooks`). They only read cached outputs, and they are not run in CI.
 57. **CSV exports quote fields per RFC 4180 and guard against formula injection**, since ward names can come from user-supplied GeoJSON.
+
+## Real data without credentials (after Phase 7)
+
+58. **A credential-free real-data path** (`real_source: open`, now the default) fetches the same kinds of data from public mirrors. No personal data is sent, and everything is cached and reused offline. The Earth Engine path stays available (`real_source: gee`).
+
+    | Input | Source |
+    |---|---|
+    | Landsat 8/9 C2 L2, WorldCover v200 and Copernicus DEM GLO-30 | Microsoft Planetary Computer (anonymous SAS tokens) |
+    | Roof fraction | Microsoft Global ML Building Footprints |
+    | Population plus under-5 and over-60 layers | Meta HRSL |
+    | Air temperature, dewpoint and soil temperature | ERA5-Land via the Open-Meteo archive |
+    | Shortwave, wind and pressure | ERA5 via the Open-Meteo archive |
+    | Downward longwave | NASA POWER (hourly; POWER stamps the hour start, which is shifted to the hour end) |
+    | Air-temperature validation | Patna airport METAR via IEM |
+
+    WorldPop's server could not serve byte ranges and its India file is 1.8 GB, so HRSL is used instead.
+59. **Landsat quality.** Scenes must be ≥ 70 % usable, where *usable* means clear in QA_PIXEL **and** ST_QA (per-pixel uncertainty) < 3 K. Masks are applied at 30 m before averaging to 100 m.
+    - Hazy pre-monsoon days often fail the uncertainty test even when cloud-free; they are rejected rather than used.
+    - 39 candidates (2021–2025, March–June) → 22 usable → the best 16 kept, one per date.
+    - Scale and offset come from each item's `raster:bands` metadata.
+60. **No building heights for India** in the Microsoft footprints (every height is −1). Height is a documented *proxy*: 3–15 m, rising with roof density. The roof/paved roughness multipliers are calibrated, which absorbs part of the proxy's error.
+61. **Moisture index NDMI**, (NIR − SWIR1)/(NIR + SWIR1) (Gao 1996), replaces NDWI in the evaporative fraction of low vegetation and bare soil. Diagnosis on real scenes: NDMI correlates with observed LST at r ≈ −0.70 to −0.74, against −0.3 to −0.5 for NDVI, and NDWI has the wrong sign. The first real calibration's residual correlated +0.5 with NDMI. NDMI and observed albedo were also added as ML features.
+62. **Nocturnal urban air-temperature term.** At Patna airport, ERA5-Land T2m is about 2 °C too cool at night but only about 0.3 °C too cool by day: a city ERA5 does not contain. The air-temperature model gains + β·N(h)·F, where:
+    - F = built-up fraction smoothed at 500 m;
+    - N(h) = night weight from incoming shortwave.
+
+    β is fitted jointly with the coupling γ and the mixing width σ₀ (bounded linear least squares per σ₀) on the **calibration days only**; the **held-out days** are the independent check. β = 0 wherever no real air-temperature data exist (sample mode). What-if edits change F, so the term follows built-up changes exactly.
+63. **Airport matching fix.** Local IST hours fall at :30 UTC. Rounding METARs to whole UTC hours meant date-matched comparisons silently found no pairs; reports are now matched within ±20 min.
+64. **Map overlay.** The heat layer was an opaque alpha overlay that hid the base map. It is now multiply-blended on Leaflet's overlay pane, so streets, labels and the river show through the colours. Blending on the image element itself had no effect, because each pane is its own stacking context.
+65. **What-if deltas come from the physics only. The ML residual is held at its baseline in edited cells**, a deliberate departure from TRD §7 ("recompute the correction from the edited features"). On real data, the residual model learned observational correlations: in Patna, bright = dry = hot. Recomputing it made white cool roofs over fields *warm* by about 0.2 °C, and roughly tripled the apparent cooling from trees. It is still evaluated to flag edits that move features outside the conditions seen in calibration. The flag now names only the features *the edit* moved out of range, not cells that were already outside it.
+66. **Cool roofs never lower emissivity**: roof ε becomes max(current, 0.90). Lowering ε made the edited surface keep heat at night (+0.02 °C). Real cool coatings are high-emissivity.
+67. **Each day's observed water extent replaces the mapped water.** Each scene's water fraction is MNDWI > 0 at 30 m (Xu 2006), averaged to 100 m. Model days and calibration use it; other days use the pre-monsoon composite.
+    - Receded water becomes bare sand. New water is taken from bare ground, then low vegetation.
+    - Why: WorldCover's "permanent water" cells along the Ganga read 38–45 °C at 10:20 in pre-monsoon scenes, because the river shrinks and exposes sandbars. Calibration then dragged the water class to an implausible thermal inertia (about 2,400).
+    - Water's inertia lower bound is now 6,000: even a 0.2 m mixed layer gives about 10⁴.

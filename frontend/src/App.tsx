@@ -32,7 +32,7 @@ export default function App() {
   const [dayError, setDayError] = useState<string | null>(null)
   const [hour, setHour] = useState(14)
   const [variable, setVariable] = useState<'ts' | 'ta'>('ts')
-  const [opacity, setOpacity] = useState(0.8)
+  const [opacity, setOpacity] = useState(0.85)
   const [playing, setPlaying] = useState(false)
   const [tab, setTab] = useState<Tab>('map')
   const [cell, setCell] = useState<number | null>(null)

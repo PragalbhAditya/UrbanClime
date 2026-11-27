@@ -52,7 +52,7 @@ def table(ss, ts_phys_c, st):
     dw, dg = distance_maps(st.fr, st.grid.shape, st.grid.cell)
     hours = np.array([float(_local_hour(ss, k)) for k in range(len(ss.dates))])
     X = build(ss.surf, st.height[ss.cell_of], st.dem[ss.cell_of], dw[ss.cell_of], dg[ss.cell_of], ts_phys_c,
-              hours[ss.scene_of], ss.wind[ss.scene_of], ss.rh[ss.scene_of])
+              hours[ss.scene_of], ss.wind[ss.scene_of], ss.rh[ss.scene_of], st.albedo[ss.cell_of])
     return X, ss.lst - ts_phys_c, spatial_blocks(ss.cell_of, st.grid.nx)
 
 
@@ -106,7 +106,10 @@ def train_and_evaluate(cfg, st, prm, ss_train, ss_hold, report: dict) -> dict:
     rng = np.random.default_rng(0)
     pick = rng.choice(len(yho), size=min(2000, len(yho)), replace=False)
     final = ts_ho + (corr_ho if shipped else 0)
-    info = {"shipped": shipped, "reason": reason, "features": FEATURES, "ranges": ranges, "config": best,
+    from validation.landsat import pattern_metrics
+    pattern = {"physics": pattern_metrics(ss_hold.dates, ss_hold.scene_of, ts_ho, ss_hold.lst),
+               "physics_ml": pattern_metrics(ss_hold.dates, ss_hold.scene_of, ts_ho + corr_ho, ss_hold.lst)}
+    info = {"shipped": shipped, "reason": reason, "holdout_pattern": pattern, "features": FEATURES, "ranges": ranges, "config": best,
             "clip_c": CLIP_C, "cv": {"physics": cv["physics"], "physics_ml": cv["physics_ml"]},
             "holdout": {"physics": hold_phys, "physics_ml": hold_ml}, "shap": shap, "train_rows": int(len(ytr)),
             "daytime_only": True, "data_source": report["data_source"]}

@@ -23,7 +23,7 @@ from model.params import LOWVEG, ROOF, TREE, WATER
 # Hidden "true" parameters for the synthetic world (calibration should move towards these).
 TRUTH = {("alpha", "paved"): 0.11, ("alpha", "roof"): 0.19, ("ef0", "lowveg"): 0.30, ("ef0", "bare"): 0.05,
          ("inertia", "paved"): 1800.0, ("ef0", "tree"): 0.76, ("inertia", "water"): 14000.0, ("alpha", "bare"): 0.28,
-         ("b_ndvi", None): 0.8}
+         ("b_ndvi", None): 0.8, ("b_ndmi", None): 1.4}
 
 
 def truth_params() -> P.Params:
@@ -73,10 +73,11 @@ def make_synthetic_scenes(cfg: dict, force: bool = False) -> list[dict]:
             thr = np.quantile(clouds, 1 - rng.uniform(0.03, 0.22))      # 3-22 % of the scene under cloud
             valid = (clouds < thr).ravel().astype(np.float32)
             lst = np.where(valid > 0, lst, np.nan)
-            bands = np.stack([lst, valid, ndvi, st.ndwi, st.albedo]).reshape(5, ny, nx)
+            ndmi = st.ndmi if st.ndmi is not None else surf.ndmi
+            bands = np.stack([lst, valid, ndvi, st.ndwi, st.albedo, ndmi]).reshape(6, ny, nx)
             write_layer(out_dir / f"scenes/{day['date']}.tif", st.grid, bands,
                         {"data_source": "synthetic", "source": "synthetic Landsat-like scene (physics truth + "
-                         "structured error + noise)", "date": day["date"]}, ["lst_c", "valid", "ndvi", "ndwi", "albedo"])
+                         "structured error + noise)", "date": day["date"]}, ["lst_c", "valid", "ndvi", "ndwi", "albedo", "ndmi"])
             t_utc = dt.datetime.fromisoformat(day["date"]) + dt.timedelta(hours=h_ov) - dt.timedelta(hours=5, minutes=30)
             scenes.append({"date": day["date"], "time_utc": t_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
                            "valid_fraction": round(float(valid.mean()), 3), "synthetic": True})

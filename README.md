@@ -65,7 +65,33 @@ docker compose up --build        # → http://localhost:8000 (UI + API, sample m
 
 The image builds the frontend, installs the backend on `python:3.11-slim`, and runs the sample pipeline at build time. Credentials are never copied in: `.env` and `data/` are excluded.
 
-## Real mode — Patna data from Google Earth Engine
+## Real mode — real Patna data, no login needed
+
+```bash
+make data MODE=real        # ~7 min first time: public mirrors -> data/cache/real/ (cached, then works offline)
+make calibrate MODE=real   # ~20 min: fit to 12 Landsat days, check on 4 held-out days, fit air temperature to the airport
+make model MODE=real       # ~70 s: 24 h maps for the 16 real clear-sky days
+make serve MODE=real       # app with the "Real data" badge
+cd backend && uv run python -m validation.report --mode real   # writes docs/RESULTS.md (computed, with run IDs)
+```
+
+The default real-mode source (`real_source: open` in `config.yaml`) needs **no account**:
+
+| Data | Source |
+|---|---|
+| Landsat 8/9 C2 L2, ESA WorldCover and Copernicus DEM | Microsoft Planetary Computer |
+| Buildings | Microsoft building footprints |
+| Population, under-5 and 60+ | Meta HRSL |
+| Weather | ERA5-Land / ERA5 via Open-Meteo, plus NASA POWER longwave |
+| Air-temperature validation | Patna airport METAR via Iowa Environmental Mesonet |
+
+Measured accuracy is in [`docs/RESULTS.md`](docs/RESULTS.md):
+- on held-out days the *pattern* of surface heat is right to about ±1.9 °C (R² 0.73), while the absolute daily level can be off by several °C because of weather-input errors;
+- 2 m air temperature is within ±1.7 °C of the airport on held-out days.
+
+### Optional: Earth Engine as the source instead
+
+Set `real_source: gee` in `config.yaml`, then:
 
 1. **Earth Engine access.** Create a Google Cloud project and enable the Earth Engine API. Register the project for **noncommercial** use at <https://console.cloud.google.com/earth-engine/configuration>; this must be re-verified every year. The default Community tier (150 EECU-hours a month) is far more than this pipeline needs.
 2. `cp .env.example .env`, then set `EE_PROJECT=<your project id>`.
@@ -87,11 +113,11 @@ ERA5-Land runs about 5–7 days behind real time; Landsat L2 runs a few days beh
 
 | Item | Sample mode / in-browser demo | Real mode |
 |---|---|---|
-| Land cover, buildings, population | Synthetic (seeded generator) | ESA WorldCover, Google Open Buildings, WorldPop |
-| Weather forcing | Synthetic clear-sky days | ERA5-Land hourly |
+| Land cover, buildings, population | Synthetic (seeded generator) | ESA WorldCover, Microsoft footprints (or Google Open Buildings), Meta HRSL (or WorldPop) |
+| Weather forcing | Synthetic clear-sky days | ERA5-Land / ERA5 hourly (+ NASA POWER longwave) |
 | "Satellite" LST for calibration | Synthetic: our own physics with hidden parameters, plus noise | Landsat 8/9 C2 L2 |
 | Validation metrics | **Pipeline tests only**, labelled as such | Held-out Landsat, airport, loggers |
-| Airport comparison | Disabled: real records cannot validate a synthetic city | Date-matched hourly vs VEPT |
+| Airport comparison | Disabled: real records cannot validate a synthetic city | Date-matched hourly vs VEPT (fitted on 12 days, checked on 4 held-out days) |
 | Physics, calibration, ML, what-if code | Same code in both modes | Same code in both modes |
 | In-browser demo (`make demo`) | Toy diurnal model, not the calibrated physics | n/a |
 
@@ -125,7 +151,7 @@ notebooks/ optional exploration of the cached inputs and the calibration report
 
 ## What you still need to do
 
-- Register Earth Engine for noncommercial use, set `EE_PROJECT`, authenticate, and run real mode.
+- Real mode already works without an account. Earth Engine is optional; it adds Open Buildings heights and Sentinel-2.
 - Confirm the AOI and, if you want ward rankings, a ward-boundary source. PMC has 75 wards, and no open, current GeoJSON was found.
 - Fetch the airport records and check their terms.
 - Buy and place 6–10 shielded loggers across at least four land-cover types for at least two weeks with clear days, then upload them.
