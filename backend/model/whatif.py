@@ -174,7 +174,7 @@ def scenario_id(req: dict) -> str:
     return "s-" + hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:10]
 
 
-def run(ctx, req: dict, max_km2: float = 25.0) -> dict:
+def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) -> dict:
     """ctx: a model.service.DayContext (static, params, forcing, baseline arrays, winds, ML)."""
     t0 = time.perf_counter()
     grid, prm = ctx.st.grid, ctx.prm
@@ -188,7 +188,7 @@ def run(ctx, req: dict, max_km2: float = 25.0) -> dict:
     colsets = [_columns(s, prm) for s in surfaces]
     big = seb.Columns(**{a: np.concatenate([getattr(c, a) for c in colsets]) for a in colsets[0].__dict__})
     hrs = list(range(24)) + [ctx.overpass_hour]
-    tile_all = seb.integrate(big, f, [f.hour_index(h) for h in hrs])["ts"]
+    tile_all = seb.integrate(big, f, [f.hour_index(h) for h in hrs], deadline=deadline)["ts"]
     ta_ref = np.stack([f.at(int(round(f.hour_index(h))))["ta"] for h in range(24)])     # (24, k)
     ts_sets, a_sets, start = [], [], 0
     for c in colsets:

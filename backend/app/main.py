@@ -9,10 +9,11 @@ import csv
 import datetime as dt
 import io
 import shutil
+import time
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, File, Form, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, Query, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -56,12 +57,45 @@ app.add_middleware(GZipMiddleware, minimum_size=2048)
 MAX_BODY = (_cfg0["api"]["upload_limit_mb"] + 1) * 1024 * 1024
 
 
-@app.middleware("http")
-async def limit_body(request: Request, call_next):
-    cl = request.headers.get("content-length")
-    if cl and cl.isdigit() and int(cl) > MAX_BODY:
-        return _err(413, "too_large", f"request body larger than {MAX_BODY // 2**20} MB")
-    return await call_next(request)
+class BodyLimit:
+    """Pure ASGI middleware: enforce the body limit on the bytes actually received (not just Content-Length)."""
+
+    def __init__(self, app_, limit: int):
+        self.app, self.limit = app_, limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = dict(scope.get("headers") or [])
+        cl = headers.get(b"content-length", b"")
+        if cl.isdigit() and int(cl) > self.limit:
+            return await _err(413, "too_large", f"request body larger than {self.limit // 2**20} MB")(scope, receive, send)
+        if scope.get("method") not in ("POST", "PUT", "PATCH"):
+            return await self.app(scope, receive, send)
+        chunks, seen, more = [], 0, True
+        while more:                                   # buffer (bounded by the limit), counting real bytes
+            msg = await receive()
+            if msg["type"] != "http.request":
+                return
+            chunks.append(msg.get("body", b""))
+            seen += len(chunks[-1])
+            more = msg.get("more_body", False)
+            if seen > self.limit:
+                return await _err(413, "too_large", f"request body larger than {self.limit // 2**20} MB")(scope, receive, send)
+        body, sent = b"".join(chunks), False
+
+        async def replay():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(BodyLimit, limit=MAX_BODY)
+WHATIF_SLOTS = asyncio.Semaphore(2)          # at most two what-if jobs at once
 
 
 def _err(status, code, message, detail=None):
@@ -209,11 +243,15 @@ async def whatif(req: WhatIfRequest):
         _writable(c)
     cx = S.ctx(req.date)
     body = req.model_dump()
+    limit = c["api"]["whatif_timeout_s"]
     try:
-        res = await asyncio.wait_for(run_in_threadpool(W.run, cx, body, c["api"]["polygon_limit_km2"]),
-                                     timeout=c["api"]["whatif_timeout_s"])
-    except asyncio.TimeoutError as e:
-        raise APIError(504, "timeout", f"what-if exceeded {c['api']['whatif_timeout_s']} s; draw a smaller area") from e
+        async with WHATIF_SLOTS:
+            # the solver checks this deadline itself, so a timed-out job stops instead of running on in its thread
+            deadline = time.monotonic() + limit
+            res = await asyncio.wait_for(run_in_threadpool(W.run, cx, body, c["api"]["polygon_limit_km2"], deadline),
+                                         timeout=limit + 2)
+    except (asyncio.TimeoutError, TimeoutError) as e:
+        raise APIError(504, "timeout", f"what-if exceeded {limit} s; draw a smaller area") from e
     S.store().remember(res)
     if req.save:
         S.store().save(c["mode"], res, body, req.name)

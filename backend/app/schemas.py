@@ -3,12 +3,20 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Polygon(BaseModel):
     type: Literal["Polygon"]
-    coordinates: list[list[list[float]]] = Field(..., description="GeoJSON ring(s) of [lon, lat] (EPSG:4326)")
+    coordinates: list[list[list[float]]] = Field(..., max_length=20,
+                                                 description="GeoJSON ring(s) of [lon, lat] (EPSG:4326)")
+
+    @field_validator("coordinates")
+    @classmethod
+    def _limit_vertices(cls, v):
+        if sum(len(r) for r in v) > 2000:
+            raise ValueError("polygon has more than 2000 vertices")
+        return v
 
 
 class WhatIfRequest(BaseModel):

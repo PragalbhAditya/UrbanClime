@@ -23,6 +23,7 @@ the new state close against the storage flux up to the Ts^4 linearisation error 
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -99,7 +100,7 @@ def fluxes(c: Columns, f: dict, ts: np.ndarray, ra: np.ndarray) -> dict:
     return {"rn": rn, "h": kh * (ts - f["ta"]), "kh": kh}
 
 
-def integrate(c: Columns, forcing, snap_idx: np.ndarray, diagnostics: bool = False) -> dict:
+def integrate(c: Columns, forcing, snap_idx: np.ndarray, diagnostics: bool = False, deadline: float | None = None) -> dict:
     """Integrate all columns over the forcing window.
 
     snap_idx: fractional substep indices at which to record Ts (linear interpolation between steps).
@@ -128,6 +129,8 @@ def integrate(c: Columns, forcing, snap_idx: np.ndarray, diagnostics: bool = Fal
         if s <= 0:
             out[i] = ts
     for k in range(1, forcing.n):
+        if deadline is not None and k % 36 == 0 and time.monotonic() > deadline:
+            raise TimeoutError("integration exceeded its deadline")
         f = col_forcing(k)                                   # forcing at the step end (backward Euler)
         ra = aero_resistance(f["u"], c.z0m, c.z0h, ts, f["ta"])
         fx = fluxes(c, f, ts, ra)

@@ -82,3 +82,14 @@ Decisions made while building UrbanClime without stopping to ask, with the reaso
     - Bad lines are skipped and reported with their 1-based line number. A file with a bad header or no valid rows gets a 422 with the first failing line. Files over 5 MB are rejected.
     - Comparison uses each logger's hour-of-day means against model Ta at the nearest cell. It is date-matched when a model day exists for the logger dates; otherwise it is a labelled composite against the selected day.
 38. **Airport validation** is date-matched hour by hour at the VEPT cell, and also reports bias by hour, night bias (20:00–06:00) and diurnal-range error. It is disabled in sample mode, because real airport records cannot validate a synthetic city and none are ever generated.
+
+## Phase 5 — API
+
+39. **Array envelope**: JSON `{shape, dtype, scale, nodata, data: base64}`. Temperatures are int16 centi-°C, compressed by gzip middleware. A request without `hour` returns all 24 hours, so the browser's hour slider never refetches (FR-11 / NFR-03). Every response carries `data_source` and `run_id`.
+40. **Scenario storage is split.** The frontend keeps saved scenarios as *requests* in localStorage and recomputes them on load (the frontend brief asks for this, and it keeps working against read-only demo servers). The API also offers `/scenarios`, backed by SQLite (stdlib) when `save: true`, plus an in-memory LRU of recent results, so `scenario_id` works in `/temperature`, `/hotspots` and `/export`.
+41. **Validation errors on `/whatif` map to 400.** The TRD wants 400 for a malformed polygon or unknown type, whereas FastAPI's default is 422. 422 is reserved for bad CSVs and carries the first failing line.
+42. **Security hardening** (from an automated review):
+    - The body limit is enforced on bytes actually received (a buffering ASGI middleware), not just `Content-Length`.
+    - Polygons are capped at 2,000 vertices.
+    - What-if jobs run under a semaphore (2 at once) with a cooperative solver deadline, so a timed-out job really stops.
+    - Uploads keep only id, location, time and temperature (NFR-15).

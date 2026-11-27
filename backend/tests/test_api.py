@@ -177,3 +177,21 @@ def test_read_only_mode_blocks_writes(client, grid, date, monkeypatch):
 def test_unknown_api_route_is_json_404(client):
     r = client.get(f"{API}/nope")
     assert r.status_code == 404 and r.json()["code"] == "not_found"
+
+
+def test_body_limit_counts_real_bytes_without_content_length(client):
+    def gen():
+        for _ in range(8):
+            yield b"x" * (1024 * 1024)
+    r = client.post(f"{API}/whatif", content=gen(), headers={"content-type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_whatif_deadline_stops_the_solver(client, grid, date):
+    import time
+
+    from app import state
+    from model import whatif
+    with pytest.raises(TimeoutError):
+        whatif.run(state.ctx(date), {"date": date, "type": "trees", "intensity": 0.5, "polygon": _poly(grid)},
+                   25, deadline=time.monotonic() - 1)
