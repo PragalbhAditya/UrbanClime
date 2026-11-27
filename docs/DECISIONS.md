@@ -67,3 +67,18 @@ Decisions made while building UrbanClime without stopping to ask, with the reaso
     - white and correlated noise;
     - cloud masks.
     Calibration metrics on them are labelled "pipeline test", and the report compares the fitted parameters with the hidden truth.
+
+## Phase 4 — ML correction and metrics
+
+31. **The residual layer is LightGBM on LST − calibrated physics Ts**, using the TRD §7 features. The categorical feature is dominant land cover. Hyperparameters come from **nested spatial CV**: outer GroupKFold(5) and inner GroupKFold(3) over 2 km blocks, searching 8 configurations of num_leaves {7, 15}, min_data_in_leaf {200, 500} and L2 {1, 10}. Seeds are fixed and LightGBM runs deterministic.
+32. **Ship rule.** The ML layer ships only if physics + ML (correction clipped to ±5 °C) beats physics-only on the **held-out scenes and** in spatial CV. Otherwise `ml_shipped: false` is recorded with the reason, and the UI says the output is physics-only. In sample mode it ships narrowly (holdout RMSE 0.80 → 0.76 °C on synthetic scenes). The top SHAP feature is distance to water, which correctly picks up the synthetic world's hidden river-breeze term.
+33. **Applying a daytime-only model to a whole day.** The correction is computed from the features at the overpass time (≈10:20 IST) and scaled to other daylight hours by SW(h)/SW(overpass). It is zero at night, so night output is physics-only and labelled as such. This scaling is an assumption, shown in the UI.
+34. **What-if recomputes the correction from the edited features.** If any feature falls outside the 1st–99th percentile range seen in training, the result carries a low-confidence flag.
+35. **SHAP values come from LightGBM's built-in TreeSHAP** (`pred_contrib=True`); the mean |SHAP| per feature goes to the About page.
+36. **The "hour of observation" feature is kept** because the TRD lists it, but every Landsat scene is near 10:20, so it carries almost no information. Its SHAP value shows this.
+37. **Logger CSVs.**
+    - Header: `logger_id,lat,lon,timestamp,temp_c`. Leading `# key=value` lines record height and shielding (TRD §10).
+    - Timestamps without a timezone are taken as IST.
+    - Bad lines are skipped and reported with their 1-based line number. A file with a bad header or no valid rows gets a 422 with the first failing line. Files over 5 MB are rejected.
+    - Comparison uses each logger's hour-of-day means against model Ta at the nearest cell. It is date-matched when a model day exists for the logger dates; otherwise it is a labelled composite against the selected day.
+38. **Airport validation** is date-matched hour by hour at the VEPT cell, and also reports bias by hour, night bias (20:00–06:00) and diurnal-range error. It is disabled in sample mode, because real airport records cannot validate a synthetic city and none are ever generated.
