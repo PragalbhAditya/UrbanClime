@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+!.env.example
+data
+**/node_modules
+**/.venv
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+.playwright-mcp
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+notebooks/.ipynb_checkpoints

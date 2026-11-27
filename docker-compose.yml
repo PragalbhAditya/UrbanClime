@@ -1,0 +1,21 @@
+# Demo stack. `docker compose up --build` -> http://localhost:8000 (sample mode, synthetic, baked into the image).
+# Real mode: run `make data calibrate model MODE=real` on the host first, then
+# `docker compose --profile real up urbanclime-real` to serve the cached real run read-only.
+services:
+  urbanclime:
+    build: .
+    image: urbanclime:latest
+    ports: ["8000:8000"]
+    environment:
+      URBANCLIME_MODE: sample
+      URBANCLIME_READ_ONLY: "0"
+
+  urbanclime-real:
+    profiles: ["real"]
+    image: urbanclime:latest
+    ports: ["8000:8000"]
+    environment:
+      URBANCLIME_MODE: real
+      URBANCLIME_READ_ONLY: "1"        # demo server: no uploads or scenario writes
+    volumes:
+      - ./data:/app/data

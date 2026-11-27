@@ -376,8 +376,11 @@ def export_zones(date: str, hour: int = Query(14, ge=0, le=23), scenario_id: str
     w.writerow(["rank", "zone_id", "name", "mean_ts_c", "peak_ts_c", "mean_ta_c", "population", "exposed_population",
                 "risk", "date", "hour", "scenario", "data_source"])
     src, scen = data_source(c), scenario_id or "baseline"
+
+    def safe(v):  # formula-injection guard for spreadsheet users (ward names come from user GeoJSON)
+        return f"'{v}" if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
     for r in rows:
-        w.writerow([r["rank"], r["zone_id"], r["name"], r["mean_ts"], r["peak_ts"], r["mean_ta"], r["population"],
+        w.writerow([r["rank"], r["zone_id"], safe(r["name"]), r["mean_ts"], r["peak_ts"], r["mean_ta"], r["population"],
                     r["exposed"], r["risk"], date, hour, scen, src])
     name = f"urbanclime_zones_{date}_{hour:02d}00_{scen}_{src}.csv"
     return Response(buf.getvalue(), media_type="text/csv",
