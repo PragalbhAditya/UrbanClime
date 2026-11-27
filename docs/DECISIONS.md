@@ -31,3 +31,39 @@ Decisions made while building UrbanClime without stopping to ask, with the reaso
     - any CSV with a timestamp and a temperature.
     Nothing is ever generated. The user must check the terms of each source.
 16. **The synthetic city is placed over Patna's real location** so the map context is right, and it is labelled synthetic everywhere (badge, API field, sidecars, README). Its layout echoes Patna: the Ganga on the north edge, a linear old core on the south bank, a corridor, colonies, a garden, a maidan, parks, ponds and fallow fields. It is not Patna data.
+
+## Phase 3 — physics model and calibration
+
+17. **Tile (mosaic) surface model.** Each 100 m cell holds up to six surface tiles (roof, paved, tree, low vegetation, bare, water), and each tile is solved as an independent column. Cell Ts is the emissivity-weighted radiometric mean (Σfεσ Ts⁴), which is what a thermal satellite sees.
+    - Per-class calibration and what-if edits ("change the mix") follow naturally.
+    - Re-running edited cells only is *exact* for Ts.
+18. **Force-restore coefficient corrected.** TRD §6 writes dTs/dt = (2√π/I)·G − …, which is dimensionally wrong. The code uses C_T = 2√π/(I·√τ) (Deardorff 1978; Noilhan & Planton 1989; 1/C_T is the effective heat capacity).
+19. **Latent-heat closure.** Literal LE = EF·(Rn − G), with G as the prognostic storage term, combined with Rn = H + LE + G forces LE = EF/(1−EF)·H. That is a fixed Bowen ratio, so water could never evaporate while cooler than the air (the oasis effect), and night-time values blow up. The code uses LE = EF·(1 − c_G)·max(Rn, 0), where (1 − c_G)·Rn estimates the available energy with a fixed per-class G/Rn ratio. EF is still the calibrated evaporative fraction, with the NDVI slope/offset for low vegetation and an NDWI moisture slope for bare soil.
+20. **Stability-corrected r_a.** The TRD gives the neutral form. The code runs 3 vectorised Monin–Obukhov iterations (Businger–Dyer/Paulson ψ, ζ ∈ [−2, 0.5]), and a unit test checks it reduces exactly to the TRD's neutral ln²(z/z₀)/(κ²u). Without the correction, midday dry ground runs 20–40 K too hot. Other choices:
+    - z is taken as 10 m above each tile's displacement height.
+    - z₀h = z₀m·e^(−kB⁻¹), with kB⁻¹ = 7 for urban and about 2 for natural surfaces.
+    - The minimum wind speed is 0.5 m/s.
+21. **Semi-implicit integration.** Linearised backward Euler with 10-min steps. Explicit Euler is unstable for low-inertia, high-conductance tiles (trees, grass) at 10 min. The closure diagnostic compares the fluxes at the new state against the storage flux recovered from the temperature tendency; the worst step is about 0.1 W/m² (test < 1).
+22. **Shortwave within the hour is shaped by cos(zenith)**, conserving the hourly ERA5 energy, which keeps sunrise and sunset timing right. Longwave is the mid-hour mean, linearly interpolated. Times are UTC internally and IST for outputs.
+23. **Water bodies restore to an evaporative equilibrium temperature**: the mean of air and wet-bulb temperature over the day (Stull 2011 wet bulb), not ERA5 soil temperature. Restoring water to soil temperature kept ponds at about 35–40 °C; pre-monsoon water LST is typically about 29–33 °C. Land tiles use ERA5-Land soil temperature level 3, as the TRD says.
+24. **2 m air temperature.** The local excess is γ·Σ fᵢ·cᵢ·(Tsᵢ − Ta_ref), with the log-profile coupling cᵢ = ln(z/2)/ln(z/z₀h,ᵢ). It is then spread by a Gaussian kernel displaced one σ downwind, with σ = σ₀·√(u/2)·1.5 when stable. γ and σ₀ are fitted only against real Ta observations; in sample mode they stay at the defaults (1, 200 m). Ta is derived from physics Ts, not ML-corrected Ts.
+25. **Calibration uses `scipy.optimize.least_squares` (bounded TRF) instead of L-BFGS-B**, with Gaussian priors.
+    - It exploits the least-squares structure and converges in about 10 Jacobian evaluations.
+    - The priors keep parameters that one daytime overpass cannot identify at their first guess, and the report says which ones were identified, using standard errors from (JᵀJ)⁻¹.
+    - The Jacobian is a forward finite difference that re-runs only the perturbed class's columns, with all 32 perturbations batched into one integration. All scenes are stacked into one problem with block-diagonal forcing.
+26. **What-if mechanics, in tile terms:**
+    - Trees add canopy from paved, low vegetation and bare ground, and shade the remaining paving.
+    - A park converts the non-tree, non-water area to 50 % trees + 50 % irrigated grass, which includes removing roofs.
+    - Water converts land to open water.
+    - Cool roofs raise roof albedo towards 0.65 and set emissivity to 0.90.
+    - Each run also does low- and high-effect assumption sets for a range.
+    - Ts changes are exact over the edited cells. ΔTa = K ⊛ ΔA over the edited box plus the kernel radius, which equals a full re-run (tested).
+27. **Night-time warming is shown, not hidden**: new water stays warm at night. The server physics can therefore warm some hours. The browser demo's toy model is built so interventions never warm, which is what the frontend brief's test asks for, and DECISIONS notes the difference.
+28. **"Minimum before sunrise" is tested as "minimum between 03:00 and sunrise + 45 min".** The surface keeps cooling until net radiation turns positive, a few tens of minutes after sunrise, so a strict "before sunrise" would be physically wrong.
+29. **Known limitation: the night-time air UHI is weak** (about 0.2–1 K in sample mode). The model has no anthropogenic heat flux and no street-canyon radiative trapping, both deferred (TRD out-of-scope: street canyons). Night output is therefore modelled and labelled; validate it against loggers before quoting it.
+30. **Sample-mode "satellite" scenes** are built from:
+    - the physics run with hidden true parameters;
+    - a structured error the physics cannot represent (canyon warming over tall dense roofs, river-breeze cooling within about 300 m of the Ganga), so the ML layer has a learnable signal;
+    - white and correlated noise;
+    - cloud masks.
+    Calibration metrics on them are labelled "pipeline test", and the report compares the fitted parameters with the hidden truth.

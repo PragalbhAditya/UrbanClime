@@ -1,0 +1,263 @@
+"""What-if interventions: edit the surface inside a polygon, re-run ONLY the edited cells, return the change.
+
+Exactness: Ts columns are independent, so re-running just the edited cells (baseline and scenario, same forcing)
+gives exactly the full-grid answer. The 2 m air temperature change spreads through the linear mixing kernel, so
+it is computed on the edited bounding box plus the kernel radius (the "buffer"): delta_Ta = K (*) delta_A.
+
+Interventions (intensity I in [0, 1], cell coverage w in [0, 1]):
+  trees      +w*min(I, paved+lowveg+bare) tree canopy, taken proportionally from paved/low vegetation/bare;
+             remaining paved tile gets shade: SW x (1 - k_shade * added canopy)          k_shade 0.5 (0.3-0.7)
+  park       w*I of the non-tree, non-water area (roof, paved, lowveg, bare) becomes park:
+             50 % trees + 50 % irrigated grass (EF 0.6 (0.5-0.7), NDVI 0.7)
+  water      w*I of the non-water area becomes open water (EF 0.8 (0.7-0.9))
+  cool_roof  roof albedo -> alpha + w*I*(0.65 (0.55-0.75) - alpha); roof emissivity -> 0.90
+Assumptions are returned with every result; low/high-effect assumption sets give a range.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from dataclasses import dataclass
+
+import numpy as np
+import shapely
+from pyproj import Transformer
+from shapely.geometry import shape
+
+from model import airtemp, seb
+from model.params import BARE, LOWVEG, PAVED, ROOF, TREE, WATER, Params
+from model.surface import NDVI_REF, NDWI_REF, Surface, build_columns, coupling, tile_ef
+
+TYPES = ("trees", "park", "water", "cool_roof")
+VARIANTS = {  # central, low-effect, high-effect assumption values
+    "k_shade": (0.5, 0.3, 0.7), "irrigated_ef": (0.6, 0.5, 0.7), "water_ef": (0.8, 0.7, 0.9),
+    "cool_albedo": (0.65, 0.55, 0.75),
+}
+LITERATURE = {
+    "trees": "Urban tree canopy: up to ~0-12 K lower land SURFACE temperature than continuous urban fabric in European "
+             "cities (Schwaab et al. 2021, Landsat); air cooling is much smaller (Ziter et al. 2019).",
+    "park": "Parks are on average ~0.94 °C cooler in AIR temperature than surroundings (Bowler et al. 2010 meta-analysis).",
+    "water": "Urban blue space cools AIR by ~2.5 K on average during the day (Völker et al. 2013); water can warm "
+             "its surroundings at night.",
+    "cool_roof": "City-wide albedo increases cut average AIR temperature by ~0.1-0.33 K and peak by ~0.3-0.9 K per "
+                 "0.1 albedo (Santamouris 2014).",
+}
+
+
+class WhatIfError(ValueError):
+    def __init__(self, status: int, code: str, message: str, detail=None):
+        super().__init__(message)
+        self.status, self.code, self.detail = status, code, detail
+
+
+@dataclass
+class Coverage:
+    cells: np.ndarray      # flat cell indices with w > 0
+    w: np.ndarray          # coverage fraction per cell
+    area_km2: float
+
+
+def coverage(grid, polygon: dict, max_km2: float) -> Coverage:
+    try:
+        geom = shape(polygon)
+    except Exception as e:  # noqa: BLE001
+        raise WhatIfError(400, "bad_request", "malformed GeoJSON polygon", str(e)) from e
+    if geom.geom_type not in ("Polygon", "MultiPolygon") or geom.is_empty:
+        raise WhatIfError(400, "bad_request", "geometry must be a Polygon")
+    if not geom.is_valid:
+        raise WhatIfError(400, "bad_request", "polygon is not valid (self-intersecting?)", shapely.is_valid_reason(geom))
+    tr = Transformer.from_crs("EPSG:4326", grid.crs, always_xy=True)
+    g = shapely.transform(geom, lambda xy: np.column_stack(tr.transform(xy[:, 0], xy[:, 1])))
+    area_km2 = g.area / 1e6
+    if area_km2 > max_km2:
+        raise WhatIfError(413, "too_large", f"polygon is {area_km2:.1f} km², the limit is {max_km2:g} km²")
+    minx, miny, maxx, maxy = g.bounds
+    c0, c1 = int(np.floor((minx - grid.x0) / grid.cell)), int(np.ceil((maxx - grid.x0) / grid.cell))
+    r0, r1 = int(np.floor((grid.y_top - maxy) / grid.cell)), int(np.ceil((grid.y_top - miny) / grid.cell))
+    c0, r0 = max(c0, 0), max(r0, 0)
+    c1, r1 = min(c1, grid.nx), min(r1, grid.ny)
+    if c1 <= c0 or r1 <= r0:
+        raise WhatIfError(400, "bad_request", "polygon does not overlap the modelled area")
+    rr, cc = np.meshgrid(np.arange(r0, r1), np.arange(c0, c1), indexing="ij")
+    rr, cc = rr.ravel(), cc.ravel()
+    xs = grid.x0 + cc * grid.cell
+    ys = grid.y_top - rr * grid.cell
+    boxes = shapely.box(xs, ys - grid.cell, xs + grid.cell, ys)
+    w = shapely.area(shapely.intersection(boxes, g)) / grid.cell ** 2
+    keep = w > 1e-3
+    if not keep.any():
+        raise WhatIfError(400, "bad_request", "polygon does not cover any 100 m cell")
+    return Coverage(rr[keep] * grid.nx + cc[keep], w[keep], float(area_km2))
+
+
+def _move(fr: np.ndarray, d: np.ndarray, sources: tuple, target: int) -> np.ndarray:
+    """Move fraction d (per cell) from `sources` (proportionally to their share) into `target`."""
+    avail = sum(fr[s] for s in sources)
+    d = np.minimum(d, avail)
+    share = np.where(avail > 0, d / np.maximum(avail, 1e-12), 0)
+    moved = np.zeros_like(fr)
+    for s in sources:
+        moved[s] = fr[s] * share
+    fr = fr - moved
+    fr[target] = fr[target] + d
+    return fr, moved
+
+
+def apply_edit(surf: Surface, w: np.ndarray, kind: str, intensity: float, prm: Params, variant: int = 0):
+    """Return (edited Surface, assumption strings). variant 0 = central, 1 = low-effect, 2 = high-effect."""
+    if kind not in TYPES:
+        raise WhatIfError(400, "bad_request", f"unknown intervention type {kind!r}; use one of {', '.join(TYPES)}")
+    if not 0 <= intensity <= 1:
+        raise WhatIfError(400, "bad_request", "intensity must be between 0 and 1")
+    s = surf.copy()
+    fr = s.fr.copy()
+    old = fr.copy()
+    notes = []
+    irrigated = 0.0
+    if kind == "trees":
+        k_shade = VARIANTS["k_shade"][variant]
+        d = w * np.minimum(intensity, fr[PAVED] + fr[LOWVEG] + fr[BARE])
+        fr, _ = _move(fr, d, (PAVED, LOWVEG, BARE), TREE)
+        s.paved_sw = 1 - k_shade * d
+        notes = [f"tree canopy fraction +{d.mean():.2f} on average, taken from paved, low vegetation and bare ground",
+                 f"remaining paved surfaces shaded: shortwave × (1 − {k_shade} × added canopy)",
+                 f"trees use the calibrated tree class (EF {prm.ef0[TREE]:.2f}, z0 {prm.z0[TREE]:.1f} m, "
+                 f"albedo {prm.alpha[TREE]:.2f})"]
+    elif kind == "park":
+        ef_irr = VARIANTS["irrigated_ef"][variant]
+        avail = fr[ROOF] + fr[PAVED] + fr[LOWVEG] + fr[BARE]
+        d = w * intensity * avail
+        ef_lv_old = tile_ef(surf, prm)[LOWVEG]
+        fr, moved = _move(fr, d, (ROOF, PAVED, LOWVEG, BARE), TREE)
+        fr[TREE] -= 0.5 * d
+        fr[LOWVEG] += 0.5 * d
+        irrigated = 0.5 * d
+        kept_lv = old[LOWVEG] - moved[LOWVEG]
+        s.lowveg_ef = np.where(fr[LOWVEG] > 0, (kept_lv * ef_lv_old + 0.5 * d * ef_irr) / np.maximum(fr[LOWVEG], 1e-9),
+                               np.nan)
+        notes = [f"{intensity:.0%} of the non-tree, non-water area becomes park (removes roofs and paving there)",
+                 f"park = 50 % trees + 50 % irrigated grass (evaporative fraction {ef_irr}, NDVI 0.7)"]
+    elif kind == "water":
+        ef_w = VARIANTS["water_ef"][variant]
+        d = w * intensity * (1 - fr[WATER])
+        fr, _ = _move(fr, d, (ROOF, PAVED, TREE, LOWVEG, BARE), WATER)
+        s.extra["water_ef"] = ef_w
+        notes = [f"{intensity:.0%} of the land area becomes open water (taken from all surfaces proportionally)",
+                 f"water: evaporative fraction {ef_w}, effective thermal inertia {prm.inertia[WATER]:.0f} TIU, "
+                 "restores towards the evaporative equilibrium temperature"]
+    elif kind == "cool_roof":
+        a_cool = VARIANTS["cool_albedo"][variant]
+        s.roof_alpha = prm.alpha[ROOF] + w * intensity * (a_cool - prm.alpha[ROOF])
+        s.roof_eps = prm.eps[ROOF] + w * intensity * (0.90 - prm.eps[ROOF])
+        notes = [f"roof albedo {prm.alpha[ROOF]:.2f} → up to {prm.alpha[ROOF] + intensity * (a_cool - prm.alpha[ROOF]):.2f} "
+                 f"({intensity:.0%} of roofs coated with an aged cool coating, albedo {a_cool})",
+                 "roof emissivity → 0.90; roof fraction and other surfaces unchanged"]
+    dfr = fr - old
+    s.fr = fr
+    s.ndvi = s.ndvi + np.tensordot(NDVI_REF, dfr, 1) + (0.7 - NDVI_REF[LOWVEG]) * irrigated   # irrigated grass is greener
+    s.ndwi = s.ndwi + np.tensordot(NDWI_REF, dfr, 1)
+    assert np.allclose(s.fr.sum(0), 1, atol=1e-6), "fractions must still sum to 1"
+    return s, notes
+
+
+def _columns(surf: Surface, prm: Params) -> seb.Columns:
+    p = prm
+    if "water_ef" in surf.extra:
+        p = prm.copy()
+        p.ef0[WATER] = surf.extra["water_ef"]
+    return build_columns(surf, p)
+
+
+def scenario_id(req: dict) -> str:
+    key = {k: req.get(k) for k in ("date", "type", "intensity", "polygon")}
+    return "s-" + hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:10]
+
+
+def run(ctx, req: dict, max_km2: float = 25.0) -> dict:
+    """ctx: a model.service.DayContext (static, params, forcing, baseline arrays, winds, ML)."""
+    t0 = time.perf_counter()
+    grid, prm = ctx.st.grid, ctx.prm
+    cov = coverage(grid, req["polygon"], max_km2)
+    kind, intensity = req["type"], float(req["intensity"])
+    base = ctx.st.surface(cov.cells)
+    edits = [apply_edit(base, cov.w, kind, intensity, prm, v) for v in (0, 1, 2)]
+    surfaces = [base] + [e[0] for e in edits]
+    f = ctx.forcing.subset(cov.cells)
+    k = len(cov.cells)
+    colsets = [_columns(s, prm) for s in surfaces]
+    big = seb.Columns(**{a: np.concatenate([getattr(c, a) for c in colsets]) for a in colsets[0].__dict__})
+    hrs = list(range(24)) + [ctx.overpass_hour]
+    tile_all = seb.integrate(big, f, [f.hour_index(h) for h in hrs])["ts"]
+    ta_ref = np.stack([f.at(int(round(f.hour_index(h))))["ta"] for h in range(24)])     # (24, k)
+    ts_sets, a_sets, start = [], [], 0
+    for c in colsets:
+        tile = tile_all[:, start:start + c.n]
+        start += c.n
+        ts_sets.append(seb.mix_cells(c, tile, k))                                   # (25, k) K
+        a_sets.append(prm.ta_gamma * seb.cell_sum(c, coupling(c)[None] * (tile[:24] - ta_ref[:, c.cell]), k))
+    d_ts = [ts - ts_sets[0] for ts in ts_sets[1:]]                                   # central, low, high
+    d_a = [a - a_sets[0] for a in a_sets[1:]]
+    ml_flag, ml_note = False, None
+    if ctx.ml is not None and ctx.ml.shipped:
+        from ml.apply import whatif_correction
+        corr = [whatif_correction(ctx, cov.cells, s, ts[24]) for s, ts in zip(surfaces, ts_sets)]
+        for i in range(3):
+            d_ts[i] = d_ts[i] + np.vstack([corr[i + 1][0] - corr[0][0], np.zeros((1, k))])
+        ml_flag = any(c[1] for c in corr[1:])
+        ml_note = "ML residual correction recomputed from the edited features"
+    # window = edited bbox + kernel radius; delta_Ta = K (*) delta_A (exact, linear)
+    rows, cols = np.divmod(cov.cells, grid.nx)
+    rad = airtemp.kernel_radius(ctx.winds, prm.ta_sigma0, grid.cell)
+    r0, r1 = max(rows.min() - rad, 0), min(rows.max() + rad + 1, grid.ny)
+    c0, c1 = max(cols.min() - rad, 0), min(cols.max() + rad + 1, grid.nx)
+    shape_w = (r1 - r0, c1 - c0)
+    lr, lc = rows - r0, cols - c0
+
+    def to_window(vals):                     # (24, k) -> (24, nr, nc)
+        out = np.zeros((24,) + shape_w)
+        out[:, lr, lc] = vals[:24]
+        return out
+
+    d_ta = [airtemp.delta_air(to_window(a), ctx.winds, prm.ta_sigma0, grid.cell) for a in d_a]
+    d_ts_win = to_window(d_ts[0])
+    base_ts = ctx.ts_c.reshape(24, -1)[:, cov.cells]
+    peak_hour = int(np.argmax((base_ts * cov.w).sum(1) / cov.w.sum()))
+    wts = cov.w / cov.w.sum()
+
+    def mean_at(d24, hour):
+        return float((d24[hour] * wts).sum())
+
+    ta_cells = [d[:, lr, lc] for d in d_ta]
+    summary = {
+        "mean_delta_c": {"ts": mean_at(d_ts[0], peak_hour), "ta": mean_at(ta_cells[0], peak_hour)},
+        "peak_delta_c": {"ts": float(d_ts[0][:24].min()), "ta": float(ta_cells[0].min())},
+        "range_c": {"ts": sorted([mean_at(d_ts[1], peak_hour), mean_at(d_ts[2], peak_hour)]),
+                    "ta": sorted([mean_at(ta_cells[1], peak_hour), mean_at(ta_cells[2], peak_hour)])},
+        "max_warming_c": {"ts": float(max(d_ts[0][:24].max(), 0)), "ta": float(max(ta_cells[0].max(), 0))},
+        "mean_by_hour": {"ts": [round(mean_at(d_ts[0], h), 3) for h in range(24)],
+                         "ta": [round(mean_at(ta_cells[0], h), 3) for h in range(24)]},
+    }
+    reasons = []
+    if cov.area_km2 > 4:
+        reasons.append(f"large edit ({cov.area_km2:.1f} km² > 4 km²): neighbourhood feedbacks are not modelled")
+    if intensity > 0.6:
+        reasons.append(f"intense edit (intensity {intensity:.0%} > 60 %)")
+    if ml_flag:
+        reasons.append("edited features fall outside the ML training range")
+    notes = edits[0][1] + ([ml_note] if ml_note else [])
+    if summary["max_warming_c"]["ts"] > 0.2:
+        notes.append(f"some hours warm by up to {summary['max_warming_c']['ts']:.1f} °C (e.g. water keeps heat at night) — "
+                     "shown, not hidden")
+    return {
+        "scenario_id": scenario_id(req), "date": req["date"], "type": kind, "intensity": intensity,
+        "area_km2": round(cov.area_km2, 3), "affected_cells": int(k), "peak_hour": peak_hour,
+        "runtime_ms": int(round((time.perf_counter() - t0) * 1000)),
+        "window": {"row0": int(r0), "col0": int(c0), "nrows": int(shape_w[0]), "ncols": int(shape_w[1])},
+        "delta_ts": d_ts_win, "delta_ta": d_ta[0], **summary,
+        "assumptions": notes, "low_confidence": {"flag": bool(reasons), "reasons": reasons},
+        "uncertainty_note": ("Range = low/high-effect assumption sets (shade, irrigation, cool-roof albedo, water "
+                             "evaporation). Model error itself is not included; treat results as neighbourhood-scale "
+                             "estimates, not guarantees."),
+        "literature_range": LITERATURE[kind],
+    }

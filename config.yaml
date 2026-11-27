@@ -32,7 +32,7 @@ model:
   spinup_hours: 48
   z_ref_m: 10
   overpass_ist: "10:20"                 # measured Landsat 8/9 overpass over Patna (~04:49 UTC)
-  calibration_cells_per_scene: 4000
+  calibration_cells_per_scene: 3000
 
 zones:
   block_m: 1000
