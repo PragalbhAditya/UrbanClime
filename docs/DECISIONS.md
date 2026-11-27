@@ -93,3 +93,22 @@ Decisions made while building UrbanClime without stopping to ask, with the reaso
     - Polygons are capped at 2,000 vertices.
     - What-if jobs run under a semaphore (2 at once) with a cooperative solver deadline, so a timed-out job really stops.
     - Uploads keep only id, location, time and temperature (NFR-15).
+
+## Phase 6 — frontend
+
+43. **One `Backend` interface, two implementations.**
+    - `BrowserBackend` is the in-browser synthetic city plus a toy diurnal model.
+    - `ApiBackend` talks to FastAPI, which runs the calibrated physics.
+    - `VITE_API_URL` picks the backend, and `/` means same origin (Docker).
+    - The interface has a few more methods than the brief's three (`day`, `hotspots`, `uploadLoggers`, `about`), so no view ever branches on the mode.
+44. **The browser toy model is deliberately not the physics model:**
+    - Ts = Ta_ref + a·S(h − 1.5) + n·N(h), with class constants ordered so that every intervention's target surface is at or below its sources. "Never warms" therefore holds by construction, as the brief's test requires.
+    - The server physics can show night warming over new water. The toy's assumptions text says so.
+    - Toy what-if ranges are the same edit at 70 % and 130 % strength.
+45. **Temperature colour scale: inferno** (perceptually uniform), trimmed at both ends. The brief says "light to dark, luminance rising with heat", and these two halves conflict. The code follows the measurable part (luminance rises monotonically with temperature, like thermal imagery), tested against Machado (2009) colour-vision-deficiency simulations for NFR-11. Flipping to dark = hot is one line (reverse `INFERNO`).
+46. **Colour ranges are fixed per day and variable** (p1–p99 over all 24 h), so the slider never flickers. Night maps therefore look uniformly dark, which is by design. In the change view, |Δ| < 0.02 °C is transparent so the edit stands out over the base map.
+47. **Base map.** CARTO raster tiles now need a (free) API key, so the app uses CARTO light when `VITE_CARTO_KEY` is set and otherwise falls back to OpenStreetMap tiles shown in greyscale. OSM attribution is shown either way.
+48. **The date picker is a `<select>` of modelled days.** Only those days have model runs; a free calendar would mostly lead to "no data".
+49. **The cell inspector lives in the side panel, not a Leaflet popup**: it is accessible and does not cover the map. A compact hour slider stays on the map in every tab.
+50. **No chart library**: the scatter, bias-by-hour and SHAP charts are about 60 lines of SVG.
+51. **The Playwright flow** runs on `vite preview` in browser mode by default. `E2E_BASE_URL` runs the same flow against a live API-mode app, and it passes against the sample-mode server.

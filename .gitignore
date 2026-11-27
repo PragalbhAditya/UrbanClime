@@ -15,3 +15,5 @@ data/*
 !data/.gitkeep
 .DS_Store
 .ipynb_checkpoints/
+
+.playwright-mcp/

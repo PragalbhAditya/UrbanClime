@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+:root {
+  --ink: #1F2433;
+  --ink-2: #3D4456;
+  --paper: #F6F7F9;
+  --rule: #D5D9E0;
+  --river: #2F6690;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+html, body, #root { height: 100%; margin: 0; }
+.uc-heat { image-rendering: pixelated; image-rendering: crisp-edges; }
+.uc-greyscale { filter: grayscale(1) brightness(1.06) contrast(0.92); }
+.uc-drawing .leaflet-container, .uc-drawing { cursor: crosshair !important; }
+:focus-visible { outline: 3px solid #2F6690; outline-offset: 2px; }
+.uc-btn { border-radius: 6px; padding: 0.4rem 0.75rem; font-size: 0.875rem; font-weight: 600; background: #fff;
+  border: 1px solid var(--rule); color: var(--ink); }
+.uc-btn:hover:not(:disabled) { border-color: var(--river); }
+.uc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.uc-btn-primary { background: var(--river); border-color: var(--river); color: #fff; }
+.uc-btn-primary:hover:not(:disabled) { background: #24537A; }
+input[type="range"] { accent-color: var(--river); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
