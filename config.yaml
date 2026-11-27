@@ -1,0 +1,58 @@
+# UrbanClime configuration. Env overrides: URBANCLIME_MODE, URBANCLIME_READ_ONLY, EE_PROJECT.
+project: UrbanClime
+mode: sample            # sample (synthetic city, no credentials) | real (cached Earth Engine data)
+
+aoi:                    # real-mode area of interest. CONFIRM before the first export (TRD open item).
+  name: Patna
+  bbox: [85.00, 25.54, 85.26, 25.66]   # lon_min, lat_min, lon_max, lat_max (WGS84): Danapur -> Patna City, Ganga on the north edge
+  crs: EPSG:32645                       # WGS 84 / UTM zone 45N
+  cell_size_m: 100
+
+sample:                 # synthetic Patna-like city. Never presented as real results.
+  shape: [120, 160]     # rows, cols (100 m cells)
+  center: [85.14, 25.60]
+  seed: 42
+
+dates:
+  calibration_months: [3, 4, 5, 6]      # pre-monsoon, the heat season
+  calibration_years: [2021, 2022, 2023, 2024, 2025]
+  holdout_every: 4                      # every 4th scene (by date) is held out; >= 2 held out
+  max_scenes: 16
+  run_extra: []                         # extra real-mode dates to model, e.g. logger deployment days
+
+gee:
+  min_valid_fraction: 0.7
+  max_cloud_cover: 40
+  s2_composite: ["2024-03-01", "2024-05-31"]
+  worldpop_year: 2025
+  buildings_year: 2023
+
+model:
+  substep_minutes: 10
+  spinup_hours: 48
+  z_ref_m: 10
+  overpass_ist: "10:20"                 # measured Landsat 8/9 overpass over Patna (~04:49 UTC)
+  calibration_cells_per_scene: 4000
+
+zones:
+  block_m: 1000
+  min_land_fraction: 0.5                # zones that are mostly river are excluded
+  wards_geojson: null                   # optional ward boundaries (EPSG:4326 GeoJSON with a 'name' property)
+
+risk:
+  vulnerable_weight: 1.0                # exposed = population + w * (under-5 + 65+)
+
+airport:
+  station: VEPT
+  lat: 25.591
+  lon: 85.088
+
+api:
+  cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"]
+  upload_limit_mb: 5
+  polygon_limit_km2: 25
+  whatif_timeout_s: 30
+  read_only: false
+
+paths:
+  data: data
