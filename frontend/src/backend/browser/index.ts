@@ -165,8 +165,8 @@ export class BrowserBackend implements Backend {
 }
 
 const LITERATURE: Record<string, string> = {
-  trees: 'Published: urban trees can lower land surface temperature by up to ~12 K against continuous urban fabric (Schwaab et al. 2021); air cooling is far smaller.',
+  trees: 'Published: urban trees run 0–4 K (southern Europe) to 8–12 K (central Europe) cooler in surface temperature than continuous urban fabric (Schwaab et al. 2021); air cooling is far smaller (Ziter et al. 2019).',
   park: 'Published: parks average ~0.94 °C cooler in air temperature than their surroundings (Bowler et al. 2010).',
   water: 'Published: urban blue space cools air by ~2.5 K by day on average (Völker et al. 2013) and can warm at night.',
-  cool_roof: 'Published: city-wide albedo increases cut mean air temperature by ~0.1–0.33 K per 0.1 albedo (Santamouris 2014).',
+  cool_roof: 'Published: cool roofs lower average urban air temperature by ~0.1–0.33 K (mean ~0.2 K) per 0.1 rise in roof albedo (Santamouris 2014).',
 }

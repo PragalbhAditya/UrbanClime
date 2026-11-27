@@ -2,7 +2,7 @@
 # The sample-mode pipeline (synthetic city -> calibration -> model) runs at build time, so the container
 # starts instantly. No credentials are ever copied in (.env and data/ are excluded by .dockerignore).
 
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund

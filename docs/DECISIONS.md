@@ -112,3 +112,12 @@ Decisions made while building UrbanClime without stopping to ask, with the reaso
 49. **The cell inspector lives in the side panel, not a Leaflet popup**: it is accessible and does not cover the map. A compact hour slider stays on the map in every tab.
 50. **No chart library**: the scatter, bias-by-hour and SHAP charts are about 60 lines of SVG.
 51. **The Playwright flow** runs on `vite preview` in browser mode by default. `E2E_BASE_URL` runs the same flow against a live API-mode app, and it passes against the sample-mode server.
+
+## Phase 7 — polish
+
+52. **The Docker frontend stage uses Node 26**, the version that generated `package-lock.json`. On Node 22 / npm 10, `npm ci` skipped Rolldown's glibc-only native binding (npm optional-dependency bug), and `vite build` failed inside the container.
+53. **The image bakes in the sample pipeline at build time** (data → calibrate with 6 iterations → model), so `docker compose up` starts instantly. A second compose profile serves a cached real run read-only.
+54. **CI** (GitHub Actions) runs ruff, pytest with coverage ≥ 70 % on `model/` and `app/` (locally 81.5 %), the NFR benchmark, typecheck, Vitest, build and Playwright. A weekly scheduled job runs `pip-audit` and `npm audit`.
+55. **The literature ranges in the what-if panel** are taken from the verified abstracts and labelled by metric, because surface (LST) and air-temperature cooling differ several-fold. The cool-roof figure is 0.1–0.33 K of air per 0.1 roof albedo (Santamouris 2014); 0.3 K average / 0.9 K peak applies to city-wide albedo increases.
+56. **The notebooks are optional** (`uv sync --extra notebooks`). They only read cached outputs, and they are not run in CI.
+57. **CSV exports quote fields per RFC 4180 and guard against formula injection**, since ward names can come from user-supplied GeoJSON.

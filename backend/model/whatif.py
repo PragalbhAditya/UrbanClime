@@ -35,13 +35,14 @@ VARIANTS = {  # central, low-effect, high-effect assumption values
     "cool_albedo": (0.65, 0.55, 0.75),
 }
 LITERATURE = {
-    "trees": "Urban tree canopy: up to ~0-12 K lower land SURFACE temperature than continuous urban fabric in European "
-             "cities (Schwaab et al. 2021, Landsat); air cooling is much smaller (Ziter et al. 2019).",
+    "trees": "Urban trees: land SURFACE temperature 0-4 K (southern Europe) to 8-12 K (central Europe) below continuous "
+             "urban fabric (Schwaab et al. 2021); AIR cooling is much smaller and strongest above ~40 % canopy "
+             "(Ziter et al. 2019).",
     "park": "Parks are on average ~0.94 °C cooler in AIR temperature than surroundings (Bowler et al. 2010 meta-analysis).",
     "water": "Urban blue space cools AIR by ~2.5 K on average during the day (Völker et al. 2013); water can warm "
              "its surroundings at night.",
-    "cool_roof": "City-wide albedo increases cut average AIR temperature by ~0.1-0.33 K and peak by ~0.3-0.9 K per "
-                 "0.1 albedo (Santamouris 2014).",
+    "cool_roof": "Cool roofs: average urban AIR temperature drops ~0.1-0.33 K (mean ~0.2 K) per 0.1 rise in roof "
+                 "albedo; city-wide albedo increases ~0.3 K average, ~0.9 K peak per 0.1 (Santamouris 2014).",
 }
 
 
