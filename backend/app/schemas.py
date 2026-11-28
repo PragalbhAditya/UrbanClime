@@ -28,6 +28,12 @@ class WhatIfRequest(BaseModel):
     name: str | None = None
 
 
+class PlaceRequest(BaseModel):
+    bbox: list[float] = Field(..., min_length=4, max_length=4, description="map view [lon_min, lat_min, lon_max, lat_max]",
+                              examples=[[85.0, 25.54, 85.26, 25.66]])
+    name: str | None = Field(None, max_length=80)
+
+
 class Error(BaseModel):
     code: str
     message: str

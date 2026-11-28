@@ -8,8 +8,11 @@ import asyncio
 import csv
 import datetime as dt
 import io
+import json
 import shutil
+import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import numpy as np
@@ -23,8 +26,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import state as S
-from app.schemas import Health, WhatIfRequest
-from core.config import ROOT, config_for, data_dir, data_source
+from app.schemas import Health, PlaceRequest, WhatIfRequest
+from core.config import ROOT, active_place, config_for, data_dir, data_source, set_place
 from core.datasets import DATASETS, SAMPLE_DATASET
 from core.io import read_sidecar
 from core.log import kv, log
@@ -33,8 +36,9 @@ from model import whatif as W
 from model.params import CLASSES
 from model.params import load as load_params
 from model.run import params_path
-from model.service import static_for
+from model.service import day_context, static_for
 from model.zones import RISK_FORMULA, rank, zone_table
+from pipeline import place as PL
 from validation import airport as airport_val
 from validation import loggers as logger_val
 
@@ -47,10 +51,21 @@ class APIError(Exception):
         self.status, self.code, self.message, self.detail = status, code, message, detail
 
 
-app = FastAPI(title="UrbanClime API", version=VERSION,
-              description="100 m urban heat model for Patna. SAMPLE MODE OUTPUTS ARE SYNTHETIC. "
-                          "Every response carries `data_source` and `run_id`.")
 _cfg0 = config_for(None)
+PLACE_FILE = data_dir(_cfg0) / "place.json"        # the map view being served, kept across restarts
+
+
+@asynccontextmanager
+async def lifespan(_):
+    # uvicorn runs this; a bare TestClient(app) does not, so tests never pick up a saved place
+    if PLACE_FILE.exists() and (p := PL.saved(json.loads(PLACE_FILE.read_text())["id"])):
+        _activate(p)
+    yield
+
+
+app = FastAPI(title="UrbanClime API", version=VERSION, lifespan=lifespan,
+              description="100 m urban heat model for Patna, or any map view (POST /place). SAMPLE MODE OUTPUTS "
+                          "ARE SYNTHETIC. Every response carries `data_source` and `run_id`.")
 app.add_middleware(CORSMiddleware, allow_origins=_cfg0["api"]["cors_origins"], allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=2048)
@@ -173,7 +188,59 @@ def grid():
                population=S.envelope(st.pop.reshape(g.ny, g.nx), "float32"),
                vulnerable=S.envelope(st.vuln.reshape(g.ny, g.nx), "float32"),
                dates=S.dates(c), overpass_ist=c["model"]["overpass_ist"], uncertainty=S.uncertainty(c),
+               place_name=c["aoi"]["name"], tz=S.tz_label(c), place=active_place(),
                ml={"shipped": bool(ml and ml["shipped"]), "reason": ml["reason"] if ml else "no ML layer trained"})
+
+
+# ------------------------------------------------------------------------------------------------ any map view
+
+_job: dict = {"status": "idle"}            # one place build at a time, in a background thread
+
+
+def _activate(p: dict | None) -> None:
+    set_place(p)
+    for f in (static_for, day_context, S.display, S.zones):
+        f.cache_clear()
+    if p:
+        PLACE_FILE.write_text(json.dumps(p))
+    else:
+        PLACE_FILE.unlink(missing_ok=True)
+
+
+def _build(p: dict) -> None:
+    try:
+        _activate(PL.build_place(p, lambda step: _job.update(step=step)))
+        _job.update(status="done", step="Ready")
+    except Exception as e:  # noqa: BLE001
+        log.exception(kv(stage="place", id=p["id"], status="error"))
+        _job.update(status="error", message=str(e)[:300])
+
+
+@app.get(f"{API}/place")
+def place_status():
+    return {**_job, "active": active_place()}
+
+
+@app.post(f"{API}/place", status_code=202)
+def place_build(req: PlaceRequest):
+    _writable(S.cfg())
+    if _job["status"] == "running":
+        raise APIError(409, "busy", f"already building {_job['place']['name']}; wait for it to finish")
+    try:
+        p = PL.make_place(req.bbox, req.name)
+    except PL.PlaceError as e:
+        raise APIError(400, "bad_request", str(e)) from e
+    _job.clear()
+    _job.update(status="running", place=p, step="Starting", started=dt.datetime.now(dt.timezone.utc).isoformat())
+    threading.Thread(target=_build, args=(p,), daemon=True).start()
+    return place_status()
+
+
+@app.delete(f"{API}/place")
+def place_clear():
+    _writable(S.cfg())
+    _activate(None)
+    return place_status()
 
 
 def _arrays(date: str, scenario_id: str | None):
@@ -309,7 +376,8 @@ def validation(source: str | None = Query(None, pattern="^(landsat|airport|logge
                       "They test the pipeline only and say nothing about real accuracy.") if synthetic else None}
     if source in (None, "landsat"):
         if rep is None:
-            out["landsat"] = {"available": False, "note": "No calibration run yet (`make calibrate`)."}
+            out["landsat"] = {"available": False, "note": "Not calibrated or validated here: Patna's parameters are used "
+                              "as they are." if c.get("place") else "No calibration run yet (`make calibrate`)."}
         else:
             cal = rep["metrics"]["calibrated"]
             out["landsat"] = {

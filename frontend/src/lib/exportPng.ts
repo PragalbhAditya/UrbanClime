@@ -35,7 +35,7 @@ export async function mapPng(s: PngSpec): Promise<{ blob: Blob; name: string }> 
   g.fillText(s.title, pad, 46)
   g.font = '16px system-ui, sans-serif'
   g.fillStyle = '#3D4456'
-  g.fillText(`${s.date}, ${hourLabel(s.hour)} IST   Scenario: ${s.scenario}`, pad, 72)
+  g.fillText(`${s.date}, ${hourLabel(s.hour)} ${s.grid.tz}   Scenario: ${s.scenario}`, pad, 72)
   // data-source badge
   const synthetic = s.grid.dataSource === 'synthetic'
   const badge = synthetic ? 'SYNTHETIC DATA — not real results' : 'Real data'
@@ -67,7 +67,7 @@ export async function mapPng(s: PngSpec): Promise<{ blob: Blob; name: string }> 
   g.fillText(s.scale.kind === 'delta' ? 'Change, scenario − baseline (blue = cooler)' : 'Temperature', pad + lw + 20, ly + 14)
   g.fillStyle = '#3D4456'
   g.fillText(`Error: ${s.errorNote}`, pad, ly + 70)
-  if (s.night) g.fillText('Night hour: modelled, not satellite-observed. Landsat passes about 10:20 IST.', pad, ly + 94)
+  if (s.night) g.fillText(`Night hour: modelled, not satellite-observed. Landsat passes about ${s.grid.overpassIst} ${s.grid.tz}.`, pad, ly + 94)
   g.fillText(`Source: ${s.grid.sourceLabel}. Run ${s.grid.runId}. UrbanClime, 100 m grid.`, pad, ly + 118)
   const blob = await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'))
   return { blob, name: `urbanclime_map_${fileStamp(s.date, s.hour, s.scenario, s.grid.dataSource)}.png` }

@@ -24,7 +24,10 @@ export interface GridInfo {
   population: Float32Array
   vulnerable: Float32Array
   days: DayInfo[]
-  overpassIst: string
+  overpassIst: string            // local clock time of the Landsat pass (name kept from the Patna-only API)
+  placeName: string
+  tz: string                     // local time label, e.g. IST, CEST, UTC+08
+  place: { id: string; name: string; bbox: number[] } | null   // a modelled map view; null = the configured area
   uncertainty: { tsDay: string; tsNight: string; ta: string }
   ml: { shipped: boolean; reason: string }
 }
@@ -105,6 +108,9 @@ export interface AboutInfo {
   mlShipped: boolean
 }
 
+export type Bbox = [number, number, number, number]   // lon_min, lat_min, lon_max, lat_max
+export interface PlaceJob { status: 'idle' | 'running' | 'done' | 'error'; step?: string; message?: string; started?: string; place?: { name: string } }
+
 export interface Backend {
   load(): Promise<GridInfo>
   day(date: string): Promise<DayFields>
@@ -113,4 +119,8 @@ export interface Backend {
   validation(date: string): Promise<ValidationReport>
   uploadLoggers(file: File, text: string, date: string): Promise<LoggerResult>
   about(): Promise<AboutInfo>
+  /** Model any map view (API backend only). */
+  placeStatus?(): Promise<PlaceJob>
+  buildPlace?(bbox: Bbox): Promise<PlaceJob>
+  clearPlace?(): Promise<PlaceJob>
 }

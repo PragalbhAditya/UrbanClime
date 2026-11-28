@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createBackend } from './backend'
-import type { AboutInfo, DayFields, GridInfo, Intervention, LatLng, ValidationReport, WhatIfRequest, WhatIfResult, ZoneRow } from './backend/types'
+import type { AboutInfo, Bbox, DayFields, GridInfo, Intervention, LatLng, ValidationReport, WhatIfRequest, WhatIfResult, ZoneRow } from './backend/types'
 import { Legend } from './components/Legend'
 import { MapView } from './components/MapView'
+import { PlaceControl } from './components/PlaceControl'
 import { ErrorBox, Loading } from './components/States'
 import { deltaScale, type Scale } from './lib/colors'
 import { download, zonesCsv, zonesFileName } from './lib/exportCsv'
@@ -16,7 +17,8 @@ import { WhatIfPanel, type Saved, type View } from './views/WhatIfPanel'
 
 type Tab = 'map' | 'hotspots' | 'whatif' | 'validation' | 'about'
 const TABS: [Tab, string][] = [['map', 'Map'], ['hotspots', 'Hotspots'], ['whatif', 'What-if'], ['validation', 'Validation'], ['about', 'About']]
-const STORE = 'urbanclime.scenarios.v1'
+const STORE_BASE = 'urbanclime.scenarios.v1'
+let STORE = STORE_BASE            // per modelled place, set once the grid loads
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const KIND_NAME: Record<Intervention, string> = { trees: 'Trees', park: 'Park', water: 'Water body', cool_roof: 'Cool roofs' }
 
@@ -60,10 +62,11 @@ export default function App() {
   const [reportError, setReportError] = useState<string | null>(null)
   const [about, setAbout] = useState<AboutInfo | null>(null)
   const [aboutError, setAboutError] = useState<string | null>(null)
+  const viewBox = useRef<Bbox | null>(null)
 
   const loadGrid = useCallback(() => {
     setGridError(null)
-    backend.load().then(g => { setGrid(g); setDate(d => d || g.days[0]?.date || '') }).catch(e => setGridError(msg(e)))
+    backend.load().then(g => { STORE = g.place ? `${STORE_BASE}.${g.place.id}` : STORE_BASE; setGrid(g); setDate(d => d || g.days[0]?.date || '') }).catch(e => setGridError(msg(e)))
   }, [backend])
   useEffect(loadGrid, [loadGrid])
 
@@ -139,7 +142,7 @@ export default function App() {
   const scenarioName = showResult && view !== 'before'
     ? `${activeResult!.request.type}-${Math.round(activeResult!.request.intensity * 100)}pct-${view}` : 'baseline'
   const errorNote = grid ? (variable === 'ta' ? grid.uncertainty.ta : isNight(hour) ? grid.uncertainty.tsNight : grid.uncertainty.tsDay) : ''
-  const layerTitle = `${scale.kind === 'delta' ? 'Change in ' : ''}${variable === 'ts' ? 'surface temperature' : 'air temperature (2 m)'}, °C, ${hourLabel(hour)} IST`
+  const layerTitle = `${scale.kind === 'delta' ? 'Change in ' : ''}${variable === 'ts' ? 'surface temperature' : 'air temperature (2 m)'}, °C, ${hourLabel(hour)} ${grid?.tz ?? ''}`
   const cellValues = cell != null && day ? {
     ts: day.ts[hour][cell] + (showResult ? activeResult!.deltaTs[hour][cell] : 0),
     ta: day.ta[hour][cell] + (showResult ? activeResult!.deltaTa[hour][cell] : 0),
@@ -205,7 +208,7 @@ export default function App() {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#D5D9E0] bg-white px-4 py-2.5">
         <div className="mr-auto">
           <p className="text-lg font-semibold leading-tight">UrbanClime</p>
-          <p className="text-xs text-[#3D4456]">Urban heat at 100 m, hour by hour, for Patna</p>
+          <p className="text-xs text-[#3D4456]">Urban heat at 100 m, hour by hour, for {grid.placeName}</p>
         </div>
         <span role="status" data-testid="data-badge" title={grid.sourceLabel}
           className={`rounded-full px-3 py-1 text-sm font-semibold ${synthetic ? 'bg-[#FFF1CC] text-[#7A4E00] ring-1 ring-[#E0B85C]' : 'bg-[#E3F1E6] text-[#1E5631] ring-1 ring-[#8CC49B]'}`}>
@@ -240,7 +243,7 @@ export default function App() {
               opacity={opacity} setOpacity={setOpacity} cell={cell} cellValues={cellValues} onExportPng={exportPng} exporting={exporting} />
           )}
           {tab === 'hotspots' && (
-            <HotspotsPanel rows={zones} loading={zonesLoading} error={zonesError} by={by} setBy={setBy} hour={hour} selected={selectedZone}
+            <HotspotsPanel rows={zones} loading={zonesLoading} error={zonesError} by={by} setBy={setBy} hour={hour} tz={grid.tz} selected={selectedZone}
               onSelect={z => { setSelectedZone(z.zoneId); setOutline(z.polygon); setFocus(z.polygon) }} onExport={exportCsv}
               scenarioAvailable={!!activeResult} useScenario={useScenario} setUseScenario={setUseScenario}
               riskFormula="Risk = 100 × t × √p: t is the zone’s normalised mean surface temperature, p its exposed population relative to the largest zone." />
@@ -267,24 +270,25 @@ export default function App() {
             onCellClick={c => { setCell(c); if (tab !== 'map' && tab !== 'whatif') setTab('map') }}
             drawing={drawing} vertices={vertices} onAddVertex={p => setVertices(v => [...v, p])}
             shape={tab === 'whatif' ? shape ?? activeResult?.request.polygon ?? null : null}
-            outline={tab === 'hotspots' ? outline : null} focus={focus}>
+            outline={tab === 'hotspots' ? outline : null} focus={focus} onView={b => { viewBox.current = b }}>
             <div className="pointer-events-none absolute left-14 top-3 z-[500] flex flex-col gap-1">
               <span className={`w-fit rounded px-2 py-0.5 text-xs font-semibold shadow-sm ${synthetic ? 'bg-[#FFF1CC] text-[#7A4E00]' : 'bg-white text-[#1E5631]'}`}>
                 {synthetic ? 'Synthetic data' : 'Real data'}
               </span>
               {isNight(hour)
                 ? <span className="w-fit rounded bg-[#1F2433] px-2 py-0.5 text-xs text-white" data-testid="night-note">Modelled, not satellite-observed</span>
-                : <span className="w-fit rounded bg-white/90 px-2 py-0.5 text-xs text-[#3D4456]">Landsat passes ≈{grid.overpassIst} IST; other hours are modelled</span>}
+                : <span className="w-fit rounded bg-white/90 px-2 py-0.5 text-xs text-[#3D4456]">Landsat passes ≈{grid.overpassIst} {grid.tz}; other hours are modelled</span>}
               {drawing && <span className="w-fit rounded bg-[#2F6690] px-2 py-0.5 text-xs text-white">Click to add corners, then Finish</span>}
             </div>
+            <PlaceControl backend={backend} grid={grid} view={() => viewBox.current} />
             <div className="absolute bottom-6 left-3 z-[500]">
               <Legend scale={scale} title={layerTitle.charAt(0).toUpperCase() + layerTitle.slice(1)} error={errorNote} />
             </div>
             {tab !== 'map' && (
               <div className="absolute bottom-6 right-3 z-[500] w-64 rounded-md bg-white/95 p-2 shadow-sm ring-1 ring-[#D5D9E0]">
-                <label htmlFor="hour-mini" className="flex justify-between text-xs font-semibold"><span>Hour</span><span className="tabular-nums">{hourLabel(hour)} IST</span></label>
+                <label htmlFor="hour-mini" className="flex justify-between text-xs font-semibold"><span>Hour</span><span className="tabular-nums">{hourLabel(hour)} {grid.tz}</span></label>
                 <input id="hour-mini" type="range" min={0} max={23} value={hour} onChange={e => { setPlaying(false); setHour(Number(e.target.value)) }}
-                  className="w-full" aria-valuetext={`${hourLabel(hour)} IST`} />
+                  className="w-full" aria-valuetext={`${hourLabel(hour)} ${grid.tz}`} />
               </div>
             )}
           </MapView>

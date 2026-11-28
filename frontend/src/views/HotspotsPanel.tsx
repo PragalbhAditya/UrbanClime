@@ -9,6 +9,7 @@ export interface HotspotsProps {
   by: 'temperature' | 'risk'
   setBy: (b: 'temperature' | 'risk') => void
   hour: number
+  tz: string
   selected: string | null
   onSelect: (z: ZoneRow) => void
   onExport: () => void
@@ -21,7 +22,7 @@ export interface HotspotsProps {
 export function HotspotsPanel(p: HotspotsProps) {
   return (
     <div className="space-y-4 p-4">
-      <p className="text-sm text-[#3D4456]">The 20 hottest 1 km zones at {hourLabel(p.hour)} IST. Rank them by heat, or by heat risk, which weighs in how many people live there.</p>
+      <p className="text-sm text-[#3D4456]">The 20 hottest 1 km zones at {hourLabel(p.hour)} {p.tz}. Rank them by heat, or by heat risk, which weighs in how many people live there.</p>
       <div className="flex flex-wrap items-end gap-3">
         <fieldset>
           <legend className="text-sm font-semibold">Rank by</legend>

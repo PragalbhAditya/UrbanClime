@@ -22,6 +22,8 @@ def cache_dir(cfg: dict) -> Path:
 
 
 def runs_dir(cfg: dict) -> Path:
+    if cfg.get("place"):
+        return data_dir(cfg) / "runs" / "places" / cfg["place"]
     return data_dir(cfg) / "runs" / cfg["mode"]
 
 

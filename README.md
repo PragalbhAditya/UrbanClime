@@ -90,6 +90,13 @@ Measured accuracy is in [`docs/RESULTS.md`](docs/RESULTS.md):
 - on held-out days the *pattern* of surface heat is right to about ±1.6 °C (R² 0.82), while the absolute daily level can be off by several °C because of weather-input errors (RMSE 3.5 °C; target 2.5 °C, not met);
 - 2 m air temperature is within ±1.7 °C of the airport on held-out days (target 1.5 °C, not met).
 
+### Any place on the map
+
+In the app (API mode), pan and zoom to any area and press **Model this view**. The server downloads the same open
+data for the box on screen (≤ 400 km², ~3–10 min the first time, instant after), runs the model with Patna's
+calibrated parameters and switches the app to it; **Back to Patna** returns. Results there are physics-only and not
+validated (no local calibration, ML layer or airport check). Population is Meta HRSL, which does not cover every country.
+
 ### Optional: Earth Engine as the source instead
 
 Set `real_source: gee` in `config.yaml`, then:

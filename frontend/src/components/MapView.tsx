@@ -1,6 +1,6 @@
 import L from 'leaflet'
 import { useEffect, useRef } from 'react'
-import type { GridInfo, LatLng } from '../backend/types'
+import type { Bbox, GridInfo, LatLng } from '../backend/types'
 import type { Scale } from '../lib/colors'
 import { cellAt, paint } from '../lib/render'
 
@@ -18,6 +18,8 @@ export interface MapViewProps {
   shape: LatLng[] | null
   outline: LatLng[] | null
   focus: LatLng[] | null
+  /** the visible area, after every pan/zoom */
+  onView?: (bbox: Bbox) => void
   children?: React.ReactNode
 }
 
@@ -53,6 +55,9 @@ export function MapView(p: MapViewProps) {
         if (cell >= 0) cb.current.onCellClick?.(cell)
       }
     })
+    const view = () => { const b = m.getBounds(); cb.current.onView?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) }
+    m.on('moveend', view)
+    view()
     map.current = m
     return () => { m.remove(); map.current = null }
   }, [p.grid])

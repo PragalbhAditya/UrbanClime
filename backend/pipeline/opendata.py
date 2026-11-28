@@ -407,7 +407,7 @@ def build(cfg: dict, out: Path, grid: Grid, force: bool = False) -> Path:
     meta = {"data_source": "real"}
     lon0, lat0, lon1, lat1 = cfg["aoi"]["bbox"]
     aoi = box(lon0, lat0, lon1, lat1)
-    raw = out / "raw"
+    raw = out.parent / "raw-tiles" if cfg.get("place") else out / "raw"   # map views share building/height tiles
     need = lambda p: force or not p.exists()  # noqa: E731
 
     with stage("open_static"):
@@ -441,7 +441,13 @@ def build(cfg: dict, out: Path, grid: Grid, force: bool = False) -> Path:
         idx_path = out / "scenes" / "screen.json"
         cands = landsat_candidates(cfg, aoi)
         screened = json.loads(idx_path.read_text()) if idx_path.exists() and not force else {}
+        thr, quick = cfg["gee"]["min_valid_fraction"], cfg["dates"].get("quick")
+        if quick:                              # a map view: clearest scenes first, stop once there are enough
+            cands = sorted(cands, key=lambda i: i["properties"].get("eo:cloud_cover", 100))
         for it in cands:
+            if quick and len({i["properties"]["datetime"][:10] for i in cands
+                              if screened.get(i["id"], 0) >= thr}) >= cfg["dates"]["max_scenes"]:
+                break
             if it["id"] not in screened:
                 try:
                     screened[it["id"]] = screen_valid_fraction(it, grid, signer)
@@ -449,7 +455,7 @@ def build(cfg: dict, out: Path, grid: Grid, force: bool = False) -> Path:
                     log.info(kv(stage="landsat_screen", item=it["id"], error=str(e)[:80]))
                     screened[it["id"]] = 0.0
                 write_json(idx_path, screened)
-        ok = [it for it in cands if screened.get(it["id"], 0) >= cfg["gee"]["min_valid_fraction"]]
+        ok = [it for it in cands if screened.get(it["id"], 0) >= thr]
         by_date: dict[str, dict] = {}
         for it in ok:                                                     # one scene per date (best clear share)
             d = it["properties"]["datetime"][:10]
@@ -490,7 +496,7 @@ def build(cfg: dict, out: Path, grid: Grid, force: bool = False) -> Path:
 
     with stage("airport"):
         ap = ground_dir(cfg) / "airport.csv"
-        if run_dates and (force or not ap.exists()):
+        if run_dates and not cfg.get("place") and (force or not ap.exists()):     # Patna airport only
             frames = []
             for y in sorted({d[:4] for d in run_dates}):
                 ds = [d for d in run_dates if d.startswith(y)]

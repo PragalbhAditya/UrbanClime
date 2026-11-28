@@ -1,7 +1,7 @@
 /** ApiBackend: talks to the FastAPI service (docs/API.md). Arrays arrive as base64 envelopes. */
 import { parseLoggerCsv } from '../lib/csv'
 import { toGeoJSON } from '../lib/geo'
-import type { AboutInfo, Backend, DayFields, GridInfo, HotspotQuery, LatLng, LoggerResult, SourceBlock, ValidationReport, WhatIfRequest, WhatIfResult, ZoneRow } from './types'
+import type { AboutInfo, Backend, Bbox, DayFields, GridInfo, HotspotQuery, LatLng, LoggerResult, PlaceJob, SourceBlock, ValidationReport, WhatIfRequest, WhatIfResult, ZoneRow } from './types'
 
 export interface Envelope { shape: number[]; dtype: 'int16' | 'uint8' | 'int32' | 'float32'; scale: number; nodata: number | null; data: string }
 
@@ -56,7 +56,9 @@ export class ApiBackend implements Backend {
     const fr = decode(g.fractions)
     this.grid = {
       mode: 'api', dataSource: g.data_source, runId: g.run_id,
-      sourceLabel: g.data_source === 'synthetic' ? 'Synthetic data — server physics model (sample mode)' : 'Real data — Earth Engine inputs, calibrated model',
+      sourceLabel: g.data_source === 'synthetic' ? 'Synthetic data — server physics model (sample mode)'
+        : g.place ? 'Real open-data inputs; Patna-calibrated physics, not validated here' : 'Real data — open inputs, calibrated model',
+      placeName: g.place_name ?? 'Patna', tz: g.tz ?? 'IST', place: g.place ?? null,
       ny, nx, cellSizeM: g.cell_size_m,
       display: { bounds: g.display.bounds, width: g.display.width, height: g.display.height, index: Int32Array.from(decode(g.display.index)) },
       fractions: split(fr, [6, ny, nx]), population: decode(g.population), vulnerable: decode(g.vulnerable),
@@ -97,6 +99,12 @@ export class ApiBackend implements Backend {
     return { accepted: r.accepted, rejected: r.rejected, overall: r.overall, note: r.note,
       items: r.items.map((it: any) => ({ loggerId: it.logger_id, lat: it.lat, lon: it.lon, n: it.n, mode: it.mode, metrics: it.metrics, byHour: it.by_hour })) }
   }
+
+  placeStatus(): Promise<PlaceJob> { return this.get('/place') }
+  buildPlace(bbox: Bbox): Promise<PlaceJob> {
+    return this.get('/place', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bbox }) })
+  }
+  clearPlace(): Promise<PlaceJob> { return this.get('/place', { method: 'DELETE' }) }
 
   async about(): Promise<AboutInfo> {
     const a = await this.get('/about')

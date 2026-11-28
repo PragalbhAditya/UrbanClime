@@ -42,13 +42,25 @@ Returns `{status: "ok", mode, data_source, run_id, read_only, ee_configured, ver
   "population": <float32 envelope, shape [ny, nx]>,
   "vulnerable": <float32 envelope, shape [ny, nx]>,
   "dates": [{"date": "2025-05-20", "label": "Hot clear day (synthetic weather)"}],
-  "overpass_ist": "10:20",
+  "overpass_ist": "10:20",            // local clock time of the Landsat pass (also for non-IST places)
   "uncertainty": { "ts_day": "…", "ts_night": "…", "ta": "…" },
-  "ml": { "shipped": false, "reason": "…" }
+  "ml": { "shipped": false, "reason": "…" },
+  "place_name": "Patna", "tz": "IST",  // local-time label for every hour in the API
+  "place": null                        // or {id, name, bbox, crs, tz, overpass_local} while a map view is served
 }
 ```
 
 Population arrays use `dtype: "float32"` with `scale: 1`; `data` holds base64 float32 values.
+
+### `POST /place` · `GET /place` · `DELETE /place` — model any map view
+
+`POST {"bbox": [lon_min, lat_min, lon_max, lat_max], "name"?: "…"}` → `202` and starts one background build: the box
+is shrunk around its centre to ≤ 400 km² (grown to ≥ 3 km a side), the open real-mode inputs are downloaded for it
+(3 clearest warm-season Landsat days), and 24 h maps are run with **Patna's calibrated parameters, physics only, no ML,
+not validated there**. When it finishes the API serves that place (every endpoint, kept across restarts); a place
+already built switches instantly. `GET` → `{status: idle|running|done|error, step, message?, place?, active}`.
+`DELETE` → back to the configured AOI. `409 busy` while a build runs, `400` for views outside 60° S–75° N,
+`403` when read-only.
 
 ### `GET /temperature?date=YYYY-MM-DD&variable=ts|ta[&hour=0..23][&scenario_id=…]`
 

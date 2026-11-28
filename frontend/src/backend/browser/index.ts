@@ -28,7 +28,7 @@ export class BrowserBackend implements Backend {
       mode: 'browser', dataSource: 'synthetic', sourceLabel: 'Synthetic data — in-browser demo model', runId: 'browser-demo-seed42',
       ny: NY, nx: NX, cellSizeM: 100, display: { bounds: BOUNDS, width: NX, height: NY, index: null },
       fractions: this.city.fr, population: this.city.pop, vulnerable: this.city.vuln,
-      days: DAYS.map(d => ({ date: d.date, label: d.label })), overpassIst: '10:20',
+      days: DAYS.map(d => ({ date: d.date, label: d.label })), overpassIst: '10:20', placeName: 'Patna', tz: 'IST', place: null,
       uncertainty: {
         tsDay: 'Not applicable: synthetic demo data, no satellite comparison',
         tsNight: 'Modelled, not satellite-observed (synthetic demo)',

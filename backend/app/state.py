@@ -10,6 +10,7 @@ import threading
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -170,6 +171,14 @@ def scenario_arrays(res: dict, base_ts: np.ndarray, base_ta: np.ndarray) -> tupl
 def uncertainty(c: dict) -> dict:
     """Legend error strings, built only from measured metrics."""
     rep, src = report(c), data_source(c)
+    if c.get("place"):
+        chk = json.loads((runs_dir(c) / "place.json").read_text()).get("check")
+        day = (f"±{chk['rmse']:.1f} °C absolute (bias {chk['bias']:+.1f} °C), spatial pattern ±{chk['pattern_rmse']:.1f} °C "
+               f"vs this area's {chk['days']} Landsat days; Patna parameters, not fitted here, physics only"
+               if chk else "Not validated here: Patna parameters transferred, physics only")
+        return {"ts_day": day,
+                "ts_night": "Modelled, not satellite-observed; not validated here",
+                "ta": "Not validated here (no airport or logger records for this area)"}
     if rep is None:
         day = "not yet validated (no calibration run)"
     else:
@@ -209,6 +218,13 @@ def ta_by_date(c: dict) -> dict:
     for d in latest(c)["runs"]:
         out[d] = day_context(c["mode"], d).ta_c
     return out
+
+
+def tz_label(c: dict) -> str:
+    """Short local-time label for the UI, e.g. IST, CEST, UTC+08."""
+    day = (latest(c)["days"] or [{"date": "2024-06-01"}])[0]["date"]
+    z = dt.datetime.fromisoformat(f"{day}T12:00").replace(tzinfo=ZoneInfo(c["aoi"].get("tz", "Asia/Kolkata"))).strftime("%Z")
+    return f"UTC{z}" if z[:1] in "+-" else z
 
 
 def dates(c: dict) -> list[dict]:

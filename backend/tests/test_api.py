@@ -195,3 +195,23 @@ def test_whatif_deadline_stops_the_solver(client, grid, date):
     with pytest.raises(TimeoutError):
         whatif.run(state.ctx(date), {"date": date, "type": "trees", "intensity": 0.5, "polygon": _poly(grid)},
                    25, deadline=time.monotonic() - 1)
+
+
+def test_place_endpoint_validates_view_and_reports_status(client):
+    r = client.get(f"{API}/place")
+    assert r.status_code == 200 and r.json()["status"] in ("idle", "done", "error") and r.json()["active"] is None
+    r = client.post(f"{API}/place", json={"bbox": [0, 80, 1, 81]})          # polar: no Landsat/population coverage
+    assert r.status_code == 400 and r.json()["code"] == "bad_request"
+    r = client.post(f"{API}/place", json={"bbox": [1, 2, 3]})
+    assert r.status_code == 400
+    g = client.get(f"{API}/grid").json()
+    assert g["place"] is None and g["tz"] == "IST" and g["place_name"]
+
+
+def test_make_place_snaps_views():
+    from pipeline.place import MAX_KM2, make_place
+    a = make_place([85.0, 25.5, 85.3, 25.7])
+    assert a["crs"] == "EPSG:32645" and a == make_place([85.0, 25.5, 85.3, 25.7])
+    w, s, e, n = a["bbox"]
+    assert abs((e - w) * 111.32 * np.cos(np.radians(25.6)) * (n - s) * 110.57 - MAX_KM2) < 5
+    assert make_place([-46.64, -23.56, -46.63, -23.55])["crs"] == "EPSG:32723"     # São Paulo, UTM 23S

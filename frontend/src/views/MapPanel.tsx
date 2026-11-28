@@ -17,19 +17,19 @@ export interface MapPanelProps {
   exporting: boolean
 }
 
-export function HourControls(p: Pick<MapPanelProps, 'hour' | 'setHour' | 'playing' | 'setPlaying'>) {
+export function HourControls(p: Pick<MapPanelProps, 'hour' | 'setHour' | 'playing' | 'setPlaying' | 'grid'>) {
   return (
     <div>
       <div className="flex items-baseline justify-between">
         <label htmlFor="hour" className="text-sm font-semibold">Hour of day</label>
-        <span className="text-lg font-semibold tabular-nums" aria-live="polite">{hourLabel(p.hour)} IST</span>
+        <span className="text-lg font-semibold tabular-nums" aria-live="polite">{hourLabel(p.hour)} {p.grid.tz}</span>
       </div>
       <div className="mt-1 flex items-center gap-2">
         <button className="uc-btn w-24 shrink-0 whitespace-nowrap" onClick={() => p.setPlaying(!p.playing)} aria-pressed={p.playing} data-testid="play">
           {p.playing ? 'Pause' : 'Play day'}
         </button>
         <input id="hour" type="range" min={0} max={23} step={1} value={p.hour} className="w-full"
-          aria-valuetext={`${hourLabel(p.hour)} IST${isNight(p.hour) ? ', night, modelled' : ''}`}
+          aria-valuetext={`${hourLabel(p.hour)} ${p.grid.tz}${isNight(p.hour) ? ', night, modelled' : ''}`}
           onChange={e => { p.setPlaying(false); p.setHour(Number(e.target.value)) }} data-testid="hour-slider" />
       </div>
       <div className="mt-0.5 flex justify-between text-xs text-[#3D4456]" aria-hidden><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
@@ -58,7 +58,7 @@ export function MapPanel(p: MapPanelProps) {
   return (
     <div className="space-y-5 p-4">
       <p className="text-sm leading-relaxed text-[#3D4456]">
-        Where Patna heats up, hour by hour, at 100 m. Surface temperature is what a thermal satellite sees; air temperature is what people feel at 2 m.
+        Where {p.grid.placeName} heats up, hour by hour, at 100 m. Surface temperature is what a thermal satellite sees; air temperature is what people feel at 2 m.
       </p>
       <VariableToggle variable={p.variable} setVariable={p.setVariable} />
       <HourControls {...p} />

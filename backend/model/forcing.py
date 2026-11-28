@@ -7,13 +7,14 @@ Conventions (ERA5-Land, verified):
     cos(solar zenith), which conserves the hourly energy and keeps sunrise/sunset timing exact.
 Spatial: values at the ERA5 lattice points are bilinearly interpolated to cells (TRD §5 rule 4), then 2 m
 temperature gets a lapse-rate correction of -6.5 K/km relative to the AOI-mean elevation.
-Time: UTC internally; outputs are local IST hours (UTC+5:30).
+Time: UTC internally; outputs are local clock hours of the area (IST, UTC+5:30, for Patna).
 """
 from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -22,7 +23,7 @@ from scipy.interpolate import RegularGridInterpolator
 from model.solar import cos_zenith
 
 LAPSE_RATE = -0.0065  # K m-1 (standard atmosphere)
-IST = dt.timedelta(hours=5, minutes=30)
+DEFAULT_TZ = "Asia/Kolkata"
 
 
 @dataclass
@@ -47,7 +48,7 @@ class Forcing:
         return Forcing(self.t, self.pts, self.W[cells], self.dT_lapse[cells], self.day0_utc)
 
     def hour_index(self, hour_local: float) -> float:
-        """Fractional substep index of a local IST hour (may be fractional, e.g. 10.33)."""
+        """Fractional substep index of a local hour (may be fractional, e.g. 10.33)."""
         t = self.day0_utc + np.timedelta64(int(round(hour_local * 3600)), "s")
         return float((t - self.t[0]).astype(float) / (self.t[1] - self.t[0]).astype(float))
 
@@ -57,8 +58,9 @@ class Forcing:
         return np.array([self.pts[var][i].mean() for i in idx])
 
 
-def local_midnight_utc(date: str) -> np.datetime64:
-    return np.datetime64(dt.datetime.fromisoformat(date) - IST, "s")
+def local_midnight_utc(date: str, tz: str = DEFAULT_TZ) -> np.datetime64:
+    t = dt.datetime.fromisoformat(date).replace(tzinfo=ZoneInfo(tz)).astimezone(dt.timezone.utc)
+    return np.datetime64(t.replace(tzinfo=None), "s")
 
 
 def _bilinear_weights(lon_pts, lat_pts, lon_cells, lat_cells) -> np.ndarray:
@@ -75,7 +77,8 @@ def _bilinear_weights(lon_pts, lat_pts, lon_cells, lat_cells) -> np.ndarray:
     return W
 
 
-def load(path: Path, date: str, lon_cells, lat_cells, dem_cells, spinup_h: int = 48, substep_min: int = 10) -> Forcing:
+def load(path: Path, date: str, lon_cells, lat_cells, dem_cells, spinup_h: int = 48, substep_min: int = 10,
+         tz: str = DEFAULT_TZ) -> Forcing:
     """Read the hourly table for `date` and build substep forcing for the given cells."""
     df = pd.read_csv(path)
     df["t"] = pd.to_datetime(df["time"]).dt.tz_localize(None).astype("datetime64[s]")
@@ -86,7 +89,7 @@ def load(path: Path, date: str, lon_cells, lat_cells, dem_cells, spinup_h: int =
     piv = {c: df.pivot_table(index="t", columns=["lon", "lat"], values=c).reindex(index=hours, columns=pts).to_numpy()
            for c in ("t2m_k", "d2m_k", "u10", "v10", "sp_pa", "sw_wm2", "lw_wm2", "tsoil3_k")}
 
-    day0 = local_midnight_utc(date)
+    day0 = local_midnight_utc(date, tz)
     t0 = day0 - np.timedelta64(spinup_h * 3600, "s")
     n = int((spinup_h + 24) * 60 / substep_min) + 1
     t = t0 + np.arange(n) * np.timedelta64(substep_min * 60, "s")

@@ -99,7 +99,7 @@ def forcing_for(cfg: dict, date: str, st: Static, cells=None) -> F.Forcing:
     if not path.exists():
         raise FileNotFoundError(f"no forcing for {date}; run `make data`")
     return F.load(path, date, st.lon[idx], st.lat[idx], st.dem[idx], cfg["model"]["spinup_hours"],
-                  cfg["model"]["substep_minutes"])
+                  cfg["model"]["substep_minutes"], cfg["aoi"].get("tz", F.DEFAULT_TZ))
 
 
 def simulate(cols: seb.Columns, f: F.Forcing, hours) -> np.ndarray:
@@ -194,7 +194,7 @@ def run_date(cfg: dict, date: str, st: Static, prm: P.Params) -> dict:
     ny, nx = st.grid.shape
     d = runs_dir(cfg) / date
     src = data_source(cfg)
-    meta = {"data_source": src, "date": date, "units": "degC", "bands": "local hour 00..23 IST"}
+    meta = {"data_source": src, "date": date, "units": "degC", "bands": f"local hour 00..23 {cfg['aoi'].get('tz', F.DEFAULT_TZ)}"}
     names = [f"h{h:02d}" for h in HOURS]
     write_layer(d / "ts.tif", st.grid, ts.reshape(24, ny, nx), {**meta, "variable": "ts", "ml": ml_note}, names)
     write_layer(d / "ts_physics.tif", st.grid, ts_phys.reshape(24, ny, nx), {**meta, "variable": "ts_physics"}, names)

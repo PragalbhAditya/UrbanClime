@@ -47,8 +47,37 @@ def load_config() -> dict:
     return cfg
 
 
+_place: dict | None = None     # a map view the API was asked to model; None = the configured AOI (Patna)
+
+
+def set_place(p: dict | None) -> None:
+    """Make the API serve `p` (from pipeline.place) instead of the configured AOI. CLI runs never set this."""
+    global _place
+    _place = p
+
+
+def active_place() -> dict | None:
+    return _place
+
+
+def place_config(p: dict) -> dict:
+    """Real-mode config for a place: its own AOI, UTM zone, time zone and a quick scene search."""
+    cfg = copy.deepcopy(load_config())
+    lat = (p["bbox"][1] + p["bbox"][3]) / 2
+    cfg.update(mode="real", place=p["id"])
+    cfg["aoi"] = {**cfg["aoi"], "name": p["name"], "bbox": p["bbox"], "crs": p["crs"], "tz": p["tz"]}
+    # warm half of the year by hemisphere; the clearest few scenes only (minutes, not the full Patna search)
+    cfg["dates"] = {**cfg["dates"], "calibration_months": [4, 5, 6, 7, 8, 9] if lat >= 0 else [10, 11, 12, 1, 2, 3],
+                    "max_scenes": 3, "quick": True, "run_extra": []}
+    if p.get("overpass_local"):
+        cfg["model"]["overpass_ist"] = p["overpass_local"]
+    return cfg
+
+
 def config_for(mode: str | None = None) -> dict:
-    """A copy of the config with the mode forced (CLI --mode)."""
+    """A copy of the config with the mode forced (CLI --mode). An active place (API only) replaces real mode."""
+    if _place and mode in (None, "real"):
+        return place_config(_place)
     cfg = copy.deepcopy(load_config())
     if mode:
         cfg["mode"] = mode
