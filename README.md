@@ -81,13 +81,14 @@ The default real-mode source (`real_source: open` in `config.yaml`) needs **no a
 |---|---|
 | Landsat 8/9 C2 L2, ESA WorldCover and Copernicus DEM | Microsoft Planetary Computer |
 | Buildings | Microsoft building footprints |
+| Building heights | GHSL GHS-BUILT-H 2018 (JRC) |
 | Population, under-5 and 60+ | Meta HRSL |
 | Weather | ERA5-Land / ERA5 via Open-Meteo, plus NASA POWER longwave |
 | Air-temperature validation | Patna airport METAR via Iowa Environmental Mesonet |
 
 Measured accuracy is in [`docs/RESULTS.md`](docs/RESULTS.md):
-- on held-out days the *pattern* of surface heat is right to about ±1.9 °C (R² 0.73), while the absolute daily level can be off by several °C because of weather-input errors;
-- 2 m air temperature is within ±1.7 °C of the airport on held-out days.
+- on held-out days the *pattern* of surface heat is right to about ±1.6 °C (R² 0.82), while the absolute daily level can be off by several °C because of weather-input errors (RMSE 3.5 °C; target 2.5 °C, not met);
+- 2 m air temperature is within ±1.7 °C of the airport on held-out days (target 1.5 °C, not met).
 
 ### Optional: Earth Engine as the source instead
 

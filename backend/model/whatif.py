@@ -236,7 +236,7 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
 
     d_ta = [airtemp.delta_air(to_window(a), ctx.winds, prm.ta_sigma0, grid.cell) for a in d_a]
     if prm.ta_urban_beta > 0:                       # built-up change -> urban night term (linear)
-        night = airtemp.night_weight(ctx.forcing.hourly("sw"))[:, None, None]
+        night = airtemp.night_weight(ctx.forcing.hourly("sw"), prm.ta_night_sw)[:, None, None]
         for i, s in enumerate(surfaces[1:]):
             db = np.zeros(shape_w)
             db[lr, lc] = (s.fr[0] + s.fr[1]) - (base.fr[0] + base.fr[1])

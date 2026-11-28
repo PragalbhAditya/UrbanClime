@@ -127,7 +127,7 @@ def physics_day(cfg: dict, date: str, st: Static, prm: P.Params, surf: Surface |
     w = winds(f, ts_cell[:24], ta_ref)
     ny, nx = st.grid.shape
     ta = airtemp.air_temperature(excess.reshape(24, ny, nx), ta_ref.reshape(24, ny, nx), w, prm.ta_sigma0, st.grid.cell)
-    urban = airtemp.night_weight(f.hourly("sw"))[:, None, None] * airtemp.urban_field(
+    urban = airtemp.night_weight(f.hourly("sw"), prm.ta_night_sw)[:, None, None] * airtemp.urban_field(
         (surf.fr[0] + surf.fr[1]).reshape(ny, nx))[None]
     ta = ta + prm.ta_urban_beta * urban
     return {"tile": tile, "cols": cols, "ts": ts_cell[:24], "ts_overpass": ts_cell[24], "excess": excess,

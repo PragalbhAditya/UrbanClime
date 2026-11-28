@@ -37,6 +37,8 @@ TAU = 86400.0         # one day (s)
 OMEGA = 2 * np.pi / TAU
 Z_REF = 10.0          # forcing height above the displacement height (m)
 U_MIN = 0.5           # m/s, floor for calm conditions
+GUST_BETA = 1.2       # Beljaars (1995) free-convection gustiness, as in ECMWF IFS (the model behind ERA5)
+Z_I = 1000.0          # m, convective boundary-layer depth in the gustiness term (IFS uses a fixed 1000 m)
 
 
 @dataclass
@@ -73,18 +75,24 @@ def psi(zeta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def aero_resistance(u, z0m, z0h, ts, ta, n_iter: int = 3) -> np.ndarray:
-    """Aerodynamic resistance for heat (s m-1) with 3 vectorised Monin-Obukhov fixed-point iterations."""
+    """Aerodynamic resistance for heat (s m-1) with 3 vectorised Monin-Obukhov fixed-point iterations.
+    Unstable air adds free-convection gustiness (Beljaars 1995): U = sqrt(u^2 + (beta w*)^2),
+    w* = (g/T * <w'theta'> * z_i)^(1/3). Hot surfaces then shed heat even in calm air, and the
+    wind matters less on convective afternoons. With GUST_BETA = 0 this is plain MOST."""
     u = np.maximum(u, U_MIN)
     lm, lh = np.log(Z_REF / z0m), np.log(Z_REF / z0h)
     zeta = np.zeros_like(ts)
+    ueff = u
     for _ in range(n_iter):
         pm, ph = psi(zeta)
         bm, bh = np.maximum(lm - pm, 1.0), np.maximum(lh - ph, 1.0)
-        ustar = KAPPA * u / bm
+        ustar = KAPPA * ueff / bm
         thstar = KAPPA * (ta - ts) / bh                 # < 0 when the surface is warmer (unstable)
         zeta = np.clip(Z_REF * KAPPA * G0 * thstar / (ustar ** 2 * ta), -2.0, 0.5)
+        wstar = np.cbrt(G0 / ta * np.maximum(-ustar * thstar, 0.0) * Z_I)
+        ueff = np.sqrt(u ** 2 + (GUST_BETA * wstar) ** 2)
     pm, ph = psi(zeta)
-    return np.maximum(lm - pm, 1.0) * np.maximum(lh - ph, 1.0) / (KAPPA ** 2 * u)
+    return np.maximum(lm - pm, 1.0) * np.maximum(lh - ph, 1.0) / (KAPPA ** 2 * ueff)
 
 
 def neutral_resistance(u, z0):

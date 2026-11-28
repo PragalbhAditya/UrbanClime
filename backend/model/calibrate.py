@@ -258,8 +258,9 @@ def robustness(cfg: dict, st, prm: P.Params, info: dict) -> dict:
 def fit_air(cfg: dict, st, prm: P.Params, train_dates: list[str], hold_dates: list[str]) -> dict | None:
     """Fit the 2 m air-temperature coupling gamma and mixing width sigma0 against Patna airport records
     (TRD §6: kernel width calibrated against airport/logger Ta). Train on the calibration dates, report the
-    held-out dates. Ta = Ta_ref + gamma * K_sigma0 (*) excess + beta * urban night term: linear in (gamma, beta),
-    so each sigma0 is a bounded 2-parameter least-squares fit."""
+    held-out dates. Ta = Ta_ref + gamma * K_sigma0 (*) excess + beta * N_s(h) * F: linear in (gamma, beta), so each
+    (sigma0, s) pair is a bounded 2-parameter least-squares fit. s is the shortwave at which the night term N has
+    faded out: urban heat lingers after sunrise and builds before sunset, so 300 W m-2 is only a first guess."""
     import pandas as pd
 
     from model import airtemp
@@ -273,11 +274,13 @@ def fit_air(cfg: dict, st, prm: P.Params, train_dates: list[str], hold_dates: li
         return None
     from scipy.optimize import lsq_linear
     sigmas = [100.0, 200.0, 350.0, 500.0, 700.0, 1000.0]
+    sw_offs = [300.0, 450.0, 600.0, 800.0, 1000.0]
     p1 = prm.copy()
-    p1.ta_gamma, p1.ta_urban_beta = 1.0, 0.0
-    rows = []                                    # (split, hour, ta_ref, obs, U, [S_sigma ...])
+    p1.ta_gamma, p1.ta_urban_beta = 1.0, 0.0      # urban term is rebuilt below for every threshold
+    rows = []                                    # (split, hour, ta_ref, obs, [U_s ...], [S_sigma ...])
     ny, nx = st.grid.shape
     cell = r * nx + c
+    F = float(airtemp.urban_field((st.fr[0] + st.fr[1]).reshape(ny, nx))[r, c])
     for split, dates in (("train", train_dates), ("holdout", hold_dates)):
         for d in dates:
             try:
@@ -287,49 +290,51 @@ def fit_air(cfg: dict, st, prm: P.Params, train_dates: list[str], hold_dates: li
             day0 = pd.Timestamp(d, tz="Asia/Kolkata")
             o = at_times(obs, [(day0 + pd.Timedelta(hours=h)).tz_convert("UTC") for h in range(24)])
             ex = out["excess"].reshape(24, ny, nx)
+            N = np.stack([airtemp.night_weight(out["forcing"].hourly("sw"), s) for s in sw_offs])   # (nsw, 24)
             for h in range(24):
                 if not np.isfinite(o[h]):
                     continue
                 u, v, stable = out["winds"][h]
                 S = [float(airtemp.smooth(ex[h], airtemp.kernel(u, v, stable, sg, st.grid.cell))[r, c]) for sg in sigmas]
-                rows.append((split, h, float(out["ta_ref"][h, cell]) - 273.15, float(o[h]), float(out["urban"][h, cell]), S))
+                rows.append((split, h, float(out["ta_ref"][h, cell]) - 273.15, float(o[h]), list(F * N[:, h]), S))
     tr = [x for x in rows if x[0] == "train"]
     ho = [x for x in rows if x[0] == "holdout"]
     if len(tr) < 24:
         return {"available": False, "note": f"only {len(tr)} airport hours overlap the training dates"}
 
-    def pred(rs, g, beta, k):
-        return np.array([ref + g * S[k] + beta * U for _, _, ref, _, U, S in rs])
+    def pred(rs, g, beta, k, j=0):
+        return np.array([ref + g * S[k] + beta * U[j] for _, _, ref, _, U, S in rs])
 
-    def rmse(rs, g, beta, k):
-        return float(np.sqrt(np.mean((pred(rs, g, beta, k) - np.array([x[3] for x in rs])) ** 2))) if rs else None
+    def rmse(rs, g, beta, k, j=0):
+        return float(np.sqrt(np.mean((pred(rs, g, beta, k, j) - np.array([x[3] for x in rs])) ** 2))) if rs else None
 
-    def bias_by_hour(rs, g, beta, k):
+    def bias_by_hour(rs, g, beta, k, j):
         if not rs:
             return []
-        err = pred(rs, g, beta, k) - np.array([x[3] for x in rs])
+        err = pred(rs, g, beta, k, j) - np.array([x[3] for x in rs])
         hrs = np.array([x[1] for x in rs])
         return [{"hour": h, "bias": round(float(err[hrs == h].mean()), 2)} for h in range(24) if (hrs == h).any()]
 
     best = None
     y = np.array([ob - ref for _, _, ref, ob, _, _ in tr])
     for k, sg in enumerate(sigmas):
-        A = np.array([[S[k], U] for _, _, _, _, U, S in tr])
-        sol = lsq_linear(A, y, bounds=([0.0, 0.0], [3.0, 15.0]))
-        g, beta = (float(v) for v in sol.x)
-        e = rmse(tr, g, beta, k)
-        if best is None or e < best[0]:
-            best = (e, g, beta, sg, k)
-    _, g, beta, sg, k = best
+        for j, sw_off in enumerate(sw_offs):
+            A = np.array([[S[k], U[j]] for _, _, _, _, U, S in tr])
+            sol = lsq_linear(A, y, bounds=([0.0, 0.0], [3.0, 15.0]))
+            g, beta = (float(v) for v in sol.x)
+            e = rmse(tr, g, beta, k, j)
+            if best is None or e < best[0]:
+                best = (e, g, beta, sg, k, sw_off, j)
+    _, g, beta, sg, k, sw_off, j = best
     k0 = sigmas.index(200.0)
-    prm.ta_gamma, prm.ta_urban_beta, prm.ta_sigma0 = g, beta, sg
-    return {"available": True, "gamma": g, "urban_beta_k": beta, "sigma0_m": sg, "train_hours": len(tr),
-            "holdout_hours": len(ho), "train_dates": train_dates, "holdout_dates": hold_dates,
+    prm.ta_gamma, prm.ta_urban_beta, prm.ta_sigma0, prm.ta_night_sw = g, beta, sg, sw_off
+    return {"available": True, "gamma": g, "urban_beta_k": beta, "sigma0_m": sg, "night_sw_wm2": sw_off,
+            "train_hours": len(tr), "holdout_hours": len(ho), "train_dates": train_dates, "holdout_dates": hold_dates,
             "rmse_era5_only": {"train": rmse(tr, 0, 0, k), "holdout": rmse(ho, 0, 0, k)},
             "rmse_default": {"train": rmse(tr, 1.0, 0, k0), "holdout": rmse(ho, 1.0, 0, k0)},
-            "rmse_fitted": {"train": rmse(tr, g, beta, k), "holdout": rmse(ho, g, beta, k)},
-            "bias_by_hour_holdout": bias_by_hour(ho, g, beta, k),
-            "note": "Coupling gamma, urban night term beta and mixing width sigma0 fitted on the calibration dates "
+            "rmse_fitted": {"train": rmse(tr, g, beta, k, j), "holdout": rmse(ho, g, beta, k, j)},
+            "bias_by_hour_holdout": bias_by_hour(ho, g, beta, k, j),
+            "note": "Coupling gamma, urban night term beta (and its fade-out), mixing width sigma0 fitted on the calibration dates "
                     "against Patna airport METAR; the held-out dates are reported as the independent check."}
 
 

@@ -48,8 +48,9 @@ For each surface tile *i* in each cell:
 - Energy balance: Rn = H + LE + G
 - **Sensible heat:** H = ρ·cₚ·(Ts − Ta)/rₐ, where rₐ = [ln(z/z₀ₘ) − ψₘ(ζ)]·[ln(z/z₀ₕ) − ψₕ(ζ)]/(κ²·u).
   - Stability uses Monin–Obukhov similarity with the Businger–Dyer/Paulson functions (Paulson 1970; Businger et al. 1971; Dyer 1974).
+  - In unstable air, u is replaced by √(u² + (1.2·w*)²), with w* = (g/T·⟨w′θ′⟩·zᵢ)^⅓ and zᵢ = 1000 m: free-convection gustiness (Beljaars 1995), as in the ECMWF model that produces ERA5. Hot ground then sheds heat even in calm air, and on convective afternoons the wind matters less.
   - The heat roughness is z₀ₕ = z₀ₘ·e^(−kB⁻¹), with kB⁻¹ ≈ 2 for natural surfaces (Garratt & Hicks 1973) and ≈ 7 for urban ones (Moriwaki & Kanda 2006; Kanda et al. 2007).
-  - Urban roughness is z₀ ≈ 0.1 × building height (Grimmond & Oke 1999).
+  - Urban roughness is z₀ ≈ 0.1 × building height (Grimmond & Oke 1999). Heights are GHSL GHS-BUILT-H 2018 mean building heights at 100 m (Pesaresi et al. 2024), with a roof-density proxy where GHSL has none (about 10 % of built cells).
   - With neutral stability, this reduces exactly to the textbook form ln²(z/z₀)/(κ²u).
 - **Latent heat:** LE = EF·(1 − c_G)·max(Rn, 0).
   - EF is the evaporative fraction. For grass and crops it rises with NDVI (EF = a + b·NDVI, after Nishida et al. 2003). For grass, crops and bare ground it also rises with the moisture index NDMI = (NIR − SWIR1)/(NIR + SWIR1) (Gao 1996). Over Patna's pre-monsoon fields NDMI tracks observed LST at r ≈ −0.7, far better than NDVI or NDWI.
@@ -74,8 +75,8 @@ For each surface tile *i* in each cell:
 
 - **Local excess:** A = γ·Σᵢ fᵢ·cᵢ·(Tsᵢ − Ta_ref), with cᵢ = ln(z/2)/ln(z/z₀ₕ,ᵢ). This is the neutral log-profile interpolation from the surface to 2 m, equivalent to H·r(2 m → z)/(ρcₚ).
 - **Mixing:** Ta = Ta_ref + K ⊛ A, where K is a Gaussian displaced one σ downwind, with σ = σ₀·√(u / 2 m s⁻¹), widened 1.5× in stable air.
-  - **Urban night term:** + β·N(h)·F, where F is the built-up fraction smoothed at 500 m and N(h) is a night weight from incoming sunlight. It stands in for heat the skin-temperature physics cannot release into the air: anthropogenic heat, canyon trapping and building storage. ERA5 has no city; at Patna airport it is about 2 °C too cool at night but only about 0.3 °C too cool by day.
-  - γ, β and σ₀ are fitted only against real airport or logger data, on the calibration days. The held-out days are the independent check.
+  - **Urban night term:** + β·N(h)·F, where F is the built-up fraction smoothed at 500 m and N(h) = max(0, 1 − SW↓/s) is a night weight from incoming sunlight. The fade-out level s is fitted (300–1000 W m⁻²), because urban heat lingers after sunrise and builds again before sunset. It stands in for heat the skin-temperature physics cannot release into the air: anthropogenic heat, canyon trapping and building storage. ERA5 has no city; at Patna airport it is about 2 °C too cool at night but only about 0.3 °C too cool by day.
+  - γ, β, σ₀ and s are fitted only against real airport or logger data, on the calibration days. The held-out days are the independent check.
   - Until that data exists, they stay at their defaults (1 and 200 m), and the legend says air temperature is "not yet validated".
 
 ## 4. Calibration
@@ -153,10 +154,11 @@ Assimilating the airport temperature into each day's background weather was test
 - Resolution is 100 m: results are neighbourhood-scale, not street-scale.
 - One overpass time per day cannot identify every parameter. Unidentified parameters stay at literature priors.
 - What-if edits ignore feedbacks larger than a neighbourhood, such as sea-breeze-scale or boundary-layer changes. Large or intense edits are flagged as low confidence.
-- WorldPop vulnerable shares are for 2020 and building heights are for 2023.
+- WorldPop vulnerable shares are for 2020 and building heights are for 2018 (GHSL).
 
 ## References
 
+- Beljaars, A. C. M. (1995). The parametrization of surface fluxes in large-scale models under free convection. *Q. J. R. Meteorol. Soc.*, 121(522), 255–270. doi:10.1002/qj.49712152203
 - Bhumralkar, C. M. (1975). Numerical experiments on the computation of ground surface temperature in an atmospheric general circulation model. *J. Appl. Meteor.*, 14(7), 1246–1258. doi:10.1175/1520-0450(1975)014<1246:NEOTCO>2.0.CO;2
 - Bowler, D. E., Buyung-Ali, L., Knight, T. M., & Pullin, A. S. (2010). Urban greening to cool towns and cities: a systematic review of the empirical evidence. *Landscape and Urban Planning*, 97(3), 147–155. doi:10.1016/j.landurbplan.2010.05.006
 - Brutsaert, W. (1975). On a derivable formula for long-wave radiation from clear skies. *Water Resources Research*, 11(5), 742–744. *(citation to be checked)*
@@ -179,6 +181,7 @@ Assimilating the airport temperature into each day's background weather was test
 - Paulson, C. A. (1970). The mathematical representation of wind speed and temperature profiles in the unstable atmospheric surface layer. *J. Appl. Meteor.*, 9(6), 857–861.
 - Santamouris, M. (2014). Cooling the cities – a review of reflective and green roof mitigation technologies to fight heat island and improve comfort in urban environments. *Solar Energy*, 103, 682–703. doi:10.1016/j.solener.2012.07.003
 - Schwaab, J., Meier, R., Mussetti, G., Seneviratne, S., Bürgi, C., & Davin, E. L. (2021). The role of urban trees in reducing land surface temperatures in European cities. *Nature Communications*, 12, 6763. doi:10.1038/s41467-021-26768-w
+- Pesaresi, M., Schiavina, M., Politis, P., et al. (2024). Advances on the Global Human Settlement Layer by joint assessment of Earth Observation and population survey data. *Int. J. Digital Earth*, 17(1). doi:10.1080/17538947.2024.2390454 (GHS-BUILT-H R2023A)
 - Shastri, H., Barik, B., Ghosh, S., Venkataraman, C., & Sadavarte, P. (2017). Flip flop of day-night and summer-winter surface urban heat island intensity in India. *Scientific Reports*, 7, 40178. doi:10.1038/srep40178
 - Stull, R. (2011). Wet-bulb temperature from relative humidity and air temperature. *J. Appl. Meteor. Climatol.*, 50, 2267–2269. *(citation to be checked)*
 - Völker, S., Baumeister, H., Claßen, T., Hornberg, C., & Kistemann, T. (2013). Evidence for the temperature-mitigating capacity of urban blue space – a health geographic perspective. *Erdkunde*, 67(4), 355–371. doi:10.3112/erdkunde.2013.04.05

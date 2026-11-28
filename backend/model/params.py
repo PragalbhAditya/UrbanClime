@@ -59,6 +59,7 @@ class Params:
     ta_gamma: float = 1.0       # 2 m air-temperature coupling multiplier (calibrated only against real Ta)
     ta_sigma0: float = 200.0    # mixing-kernel width at 2 m/s (m)
     ta_urban_beta: float = 0.0  # K per unit (smoothed) built fraction at night; fitted only against real Ta
+    ta_night_sw: float = 300.0  # W m-2 of shortwave at which the urban night term has faded to zero (fitted)
     meta: dict = field(default_factory=dict)
 
     def copy(self) -> "Params":
@@ -67,14 +68,14 @@ class Params:
     def to_dict(self) -> dict:
         d = {n: {c: float(getattr(self, n)[i]) for i, c in enumerate(CLASSES)} for n in PARAM_NAMES}
         d.update(b_ndvi=self.b_ndvi, b_ndmi=self.b_ndmi, ta_gamma=self.ta_gamma, ta_sigma0=self.ta_sigma0,
-                 ta_urban_beta=self.ta_urban_beta, meta=self.meta)
+                 ta_urban_beta=self.ta_urban_beta, ta_night_sw=self.ta_night_sw, meta=self.meta)
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "Params":
         arrs = {n: np.array([d[n][c] for c in CLASSES], dtype=float) for n in PARAM_NAMES}
         return cls(**arrs, b_ndvi=d["b_ndvi"], b_ndmi=d.get("b_ndmi", GLOBALS["b_ndmi"][0]), ta_gamma=d.get("ta_gamma", 1.0),
-                   ta_urban_beta=d.get("ta_urban_beta", 0.0),
+                   ta_urban_beta=d.get("ta_urban_beta", 0.0), ta_night_sw=d.get("ta_night_sw", 300.0),
                    ta_sigma0=d.get("ta_sigma0", 200.0), meta=d.get("meta", {}))
 
 

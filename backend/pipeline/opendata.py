@@ -281,6 +281,37 @@ def building_fraction(grid: Grid, raw_dir: Path) -> tuple[np.ndarray, int]:
     return block_mean(mask.astype(np.float32), 10), len(polys)
 
 
+GHSL_H = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_H_GLOBE_R2023A/"
+          "GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100/V1-0/tiles/"
+          "GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R{r}_C{c}.zip")
+
+
+def proxy_height(roof: np.ndarray) -> np.ndarray:
+    """Fallback where GHSL has no height: denser roofs are taller, 3 m (sparse) to 15 m (roof fraction >= 0.6)."""
+    return np.where(roof > 0.01, 3 + 12 * np.clip(roof / 0.6, 0, 1), 0).astype(np.float32)
+
+
+def building_height(grid: Grid, roof: np.ndarray, raw_dir: Path) -> tuple[np.ndarray, float]:
+    """Mean building height (m) from GHSL GHS-BUILT-H ANBH 2018 (JRC, 100 m, Mollweide 1000 km tiles), the
+    density proxy where GHSL reports none. Returns (height, share of built cells that use GHSL)."""
+    lon0, lat0, lon1, lat1 = grid.bounds_lonlat()
+    t = Transformer.from_crs("EPSG:4326", "ESRI:54009", always_xy=True)
+    xs, ys = t.transform([lon0, lon1, lon0, lon1], [lat0, lat0, lat1, lat1])
+    tiles = {(int((9e6 - y) // 1e6) + 1, int((x + 18_041_000) // 1e6) + 1) for x, y in zip(xs, ys)}
+    h = np.full(grid.shape, np.nan, np.float32)
+    for r, c in sorted(tiles):
+        p = raw_dir / f"ghsl_h_R{r}_C{c}.zip"
+        if not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(http(GHSL_H.format(r=r, c=c), timeout=900))
+        part = read_to_grid(f"/vsizip/{p}/{GHSL_H.format(r=r, c=c).rsplit('/', 1)[1][:-4]}.tif", grid,
+                            valid=lambda dn: dn >= 0)
+        h = np.where(np.isfinite(part), part, h)
+    built = roof > 0.01
+    use = built & (h >= 2.0)                  # below one storey = GHSL found no measurable building
+    return np.where(use, h, proxy_height(roof)).astype(np.float32), float(use.sum() / max(built.sum(), 1))
+
+
 def population(grid: Grid) -> tuple[np.ndarray, np.ndarray, dict]:
     """HRSL counts -> sum-preserving 100 m counts (density -> area-weighted mean -> x cell area -> rescale)."""
     out, totals = {}, {}
@@ -387,13 +418,15 @@ def build(cfg: dict, out: Path, grid: Grid, force: bool = False) -> Path:
             paved = np.clip(built - roof, 0, 1)
             fr = np.stack([roof, paved, wc[1], wc[2], wc[3], wc[4]]).clip(0, None)
             fr /= np.maximum(fr.sum(0, keepdims=True), 1e-6)
-            # Height proxy (no building heights are published for India in the footprint data): denser roofs
-            # are taller, 3 m (sparse) to 15 m (roof fraction >= 0.6). Calibration scales the roughness.
-            height = np.where(roof > 0.01, 3 + 12 * np.clip(roof / 0.6, 0, 1), 0).astype(np.float32)
             write_layer(out / "static/fractions.tif", grid, fr, {**meta, "source": "ESA WorldCover v200 (2021) via "
                         "Planetary Computer + Microsoft Global ML Building Footprints", "buildings": n_bld}, list(CLASSES))
-            write_layer(out / "static/height.tif", grid, height, {**meta, "source": "height PROXY from footprint density "
-                        "(3-15 m); no measured heights published for India"}, ["height"])
+        hp = out / "static/height.tif"
+        if need(hp) or "GHS-BUILT-H" not in read_layer(hp)[1].get("source", ""):   # also upgrades old proxy caches
+            height, share = building_height(grid, read_layer(out / "static/fractions.tif")[0][0], raw)
+            write_layer(hp, grid, height, {**meta, "source": "GHSL GHS-BUILT-H ANBH R2023A (2018, JRC) mean building "
+                        "height; footprint-density proxy (3-15 m) where GHSL has none", "ghsl_share": round(share, 3)},
+                        ["height"])
+            log.info(kv(stage="height", ghsl_share=round(share, 3)))
         if need(out / "static/dem.tif"):
             write_layer(out / "static/dem.tif", grid, dem(grid, signer), {**meta, "source": "Copernicus DEM GLO-30 via "
                         "Planetary Computer"}, ["dem"])

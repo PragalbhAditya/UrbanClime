@@ -68,6 +68,21 @@ def test_resistance_reduces_to_trd_neutral_formula_and_responds_to_stability():
     assert np.all(np.isfinite(seb.aero_resistance(np.array([0.0]), np.array([2.0]), np.array([2e-3]), t + 25, t)))
 
 
+def test_free_convection_gustiness_matters_in_calm_air_only(monkeypatch):
+    """Beljaars (1995): a hot surface in calm air still sheds heat; strong wind barely notices the term."""
+    z0, t = np.array([0.5]), np.array([300.0])
+    def ra(u, beta):
+        monkeypatch.setattr(seb, "GUST_BETA", beta)
+        return float(seb.aero_resistance(np.array([u]), z0, z0 * np.exp(-7), t + 20, t)[0])
+    assert ra(0.5, 1.2) < 0.6 * ra(0.5, 0.0)          # calm: much more efficient exchange
+    assert ra(8.0, 1.2) > 0.8 * ra(8.0, 0.0)          # windy: small effect
+    assert ra(0.5, 1.2) / ra(5.0, 1.2) < ra(0.5, 0.0) / ra(5.0, 0.0)   # weaker wind dependence
+    monkeypatch.setattr(seb, "GUST_BETA", 1.2)
+    stable = seb.aero_resistance(np.array([0.5]), z0, z0, t - 5, t)   # no gust at night (no upward heat flux)
+    monkeypatch.setattr(seb, "GUST_BETA", 0.0)
+    assert np.allclose(stable, seb.aero_resistance(np.array([0.5]), z0, z0, t - 5, t))
+
+
 def test_force_restore_coefficient_is_dimensionally_consistent():
     # C_T = 2 sqrt(pi) / (I sqrt(tau)) is 1 / (effective heat capacity, J m-2 K-1). For I = 2000 TIU that is
     # ~1.66e5 J m-2 K-1 (about 8 cm of concrete), so a 100 W m-2 imbalance heats ~2.2 K per hour.

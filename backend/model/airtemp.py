@@ -7,7 +7,7 @@ Horizontal mixing (TRD §6): Ta = Ta_ref + K (*) A, K a normalised Gaussian disp
   cell warms its downwind neighbours. sigma = sigma0 * sqrt(u / 2 m s-1) * (1.5 when stable), clipped 100-1000 m.
   gamma and sigma0 are calibrated against airport/logger Ta when such data exist; otherwise defaults are used.
 Urban night term: + beta * N(h) * F, F = built-up fraction smoothed with a 500 m Gaussian, N(h) = 1 at night falling to
-  0 once shortwave exceeds 300 W m-2. It stands in for heat the skin-temperature physics cannot release into the air
+  0 once shortwave reaches a fitted threshold (default 300 W m-2). It stands in for heat the skin-temperature physics cannot release into the air
   (anthropogenic heat, canyon trapping, building storage): ERA5 has no city, and at Patna airport it runs ~2 K too cool
   at night but only ~0.3 K by day. beta is fitted only against real Ta (training dates) and is 0 otherwise.
 This is a pragmatic footprint kernel, not a dispersion model.
@@ -22,9 +22,9 @@ URBAN_SIGMA_CELLS = 5          # 500 m smoothing of the built-up fraction
 URBAN_RADIUS_CELLS = 15        # 3 sigma
 
 
-def night_weight(sw_hourly: np.ndarray) -> np.ndarray:
-    """(24,) 1 at night, 0 once shortwave exceeds 300 W m-2."""
-    return np.clip(1 - np.asarray(sw_hourly) / 300.0, 0, 1)
+def night_weight(sw_hourly: np.ndarray, sw_off: float = 300.0) -> np.ndarray:
+    """(24,) 1 at night, falling linearly to 0 once shortwave reaches `sw_off` W m-2 (fitted, default 300)."""
+    return np.clip(1 - np.asarray(sw_hourly) / sw_off, 0, 1)
 
 
 def urban_field(built: np.ndarray, mode: str = "nearest") -> np.ndarray:

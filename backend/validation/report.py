@@ -85,7 +85,8 @@ def render(cfg: dict) -> str:
             "## 2 m air temperature vs Patna airport (VEPT METAR)",
             "",
             f"Fitted on the calibration days ({air['train_hours']} hours): coupling γ = {_f(air['gamma'])}, urban night term "
-            f"β = {_f(air['urban_beta_k'])} K, mixing width σ₀ = {air['sigma0_m']:.0f} m.",
+            f"β = {_f(air['urban_beta_k'])} K (fading out by {air.get('night_sw_wm2', 300):.0f} W m⁻² of sunlight), "
+            f"mixing width σ₀ = {air['sigma0_m']:.0f} m.",
             "",
             "| Held-out days | RMSE °C |",
             "|---|---|",
