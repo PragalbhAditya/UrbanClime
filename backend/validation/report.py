@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 
 from core.config import ROOT, config_for, data_source
 from core.paths import read_index, runs_dir
@@ -100,6 +101,7 @@ def render(cfg: dict) -> str:
             "Bias by local hour on held-out days (model − airport, °C): " +
             ", ".join(f"{b['hour']:02d}h {b['bias']:+.1f}" for b in air.get("bias_by_hour_holdout", [])),
         ]
+    lines += _served(cfg)
     if rob:
         lines += ["", "## Hotspot ranking robustness (NFR-06)", "",
                   f"Top-20 zone overlap at 14:00 on {rob['date']} when every calibrated parameter moves ±1 standard error: "
@@ -111,10 +113,42 @@ def render(cfg: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _served(cfg: dict) -> list[str]:
+    """The maps the app actually serves, scored against the held-out scenes, plus simple baselines and HVI stability.
+    Uses the API's own code path, so the numbers are what the Validation Lab shows."""
+    import app.main  # noqa: F401  (mounts routes_v2; importing routes_v2 first is circular)
+    from app import routes_v2 as R
+    c = R.S.cfg()
+    em = R.errormap_summary(c)
+    if not em.get("available"):
+        return []
+    b, pl = em["baselines"], em["pooled"]
+    out = ["", "## The served maps (what the app shows) vs held-out scenes", "",
+           f"Every held-out pixel, scored on the exact maps the API serves (physics + ML as applied over the day): RMSE "
+           f"**{_f(pl['rmse'])} °C**, bias {_f(pl['bias'])} °C, R² {_f(pl['r2'])}, pattern RMSE (each day's offset removed) "
+           f"**{_f(em['pooled_pattern_rmse'])} °C**, {pl['n']} pixels.", "",
+           "| Pattern RMSE °C on held-out days | |", "|---|---|",
+           f"| UrbanClime served maps | **{_f(b['model'])}** |",
+           f"| Land-cover regression fitted on the {b['train_days']} calibration scenes | {_f(b['landcover_regression'])} |",
+           f"| Uniform (same temperature everywhere) | {_f(b['uniform'])} |", "",
+           "| Land cover (dominant in cell) | RMSE °C | Bias °C | Pixels |", "|---|---|---|---|"]
+    out += [f"| {k} | {_f(v['rmse'])} | {_f(v['bias'])} | {v['n']} |" for k, v in em["by_class"].items()]
+    day = next(iter(R.S.latest(c)["runs"]))
+    res, _ = R.hvi_for(c, day)
+    sens = res["sensitivity"]
+    out += ["", "## Heat Vulnerability Index stability", "",
+            f"{sens['draws']} draws of random component weights plus hazard noise equal to the measured error: Spearman rank "
+            f"correlation with the equal-weight ranking, median **{_f(sens['spearman_median'])}**, 5th percentile "
+            f"{_f(sens['spearman_p05'])} (day {day}, 14:00). HVI is a relative ranking, not a "
+            "probability of harm."]
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--mode", choices=["sample", "real"], default="real")
     a = ap.parse_args(argv)
+    os.environ["URBANCLIME_MODE"] = a.mode        # before the first (cached) config load: the API code reads it
     cfg = config_for(a.mode)
     out = ROOT / "docs" / ("RESULTS.md" if a.mode == "real" else "RESULTS_SAMPLE.md")
     out.write_text(render(cfg))

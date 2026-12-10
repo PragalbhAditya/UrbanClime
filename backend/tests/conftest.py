@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
 
+from core.config import config_for
 from core.grid import Grid
+from core.paths import runs_dir
 from model import forcing as F
 from model.params import defaults
 from model.surface import NDVI_REF, NDWI_REF, Surface
@@ -41,3 +43,30 @@ def prm():
 @pytest.fixture(scope="session")
 def small_grid():
     return Grid.from_center([85.14, 25.6], (30, 40))
+
+
+# ---- API fixtures shared by test_api.py and test_v2.py (sample mode)
+
+@pytest.fixture(scope="module")
+def client():
+    from fastapi.testclient import TestClient
+    cfg = config_for("sample")
+    if not (runs_dir(cfg) / "latest.json").exists():          # build a quick sample run (no calibration)
+        from model.run import main as run_main
+        from pipeline.data import build_sample
+        build_sample(cfg)
+        run_main(["--mode", "sample"])
+    from app.main import app
+    return TestClient(app)
+
+
+@pytest.fixture(scope="module")
+def grid(client):
+    body = client.get("/api/v1/grid").json()
+    assert body["data_source"] == "synthetic" and body["run_id"], body.keys()
+    return body
+
+
+@pytest.fixture(scope="module")
+def date(grid):
+    return grid["dates"][0]["date"]

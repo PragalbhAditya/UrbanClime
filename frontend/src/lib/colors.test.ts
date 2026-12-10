@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deltaColor, luminance, simulate, tempColor } from './colors'
+import { deltaColor, luminance, seqColor, simulate, tempColor } from './colors'
 
 const steps = Array.from({ length: 21 }, (_, i) => i / 20)
 
@@ -10,6 +10,10 @@ describe('colour scales', () => {
   })
   it.each(['protanopia', 'deuteranopia', 'tritanopia'] as const)('stays ordered for %s (Machado 2009 simulation)', kind => {
     const L = steps.map(t => luminance(simulate(tempColor(t), kind)))
+    for (let i = 1; i < L.length; i++) expect(L[i]).toBeGreaterThan(L[i - 1])
+  })
+  it('index scale (viridis) luminance rises monotonically', () => {
+    const L = steps.map(t => luminance(seqColor(t)))
     for (let i = 1; i < L.length; i++) expect(L[i]).toBeGreaterThan(L[i - 1])
   })
   it('delta scale is blue for cooling, near-white at zero, red for warming', () => {

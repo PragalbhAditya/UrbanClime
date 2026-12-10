@@ -89,7 +89,11 @@ function move(fr: Float32Array[], k: number, d: number, sources: number[], targe
 }
 
 /** Apply an intervention to the covered cells. variant 0 central, 1 low effect (x0.7), 2 high effect (x1.3). */
-export function applyEdit(base: Surface, cells: number[], kind: Intervention, intensity: number, variant = 0): { s: Surface; notes: string[] } {
+/** The four measures the in-browser toy model implements; green roofs, depaving and greening need the server model. */
+export type BrowserIntervention = Extract<Intervention, 'trees' | 'park' | 'water' | 'cool_roof'>
+export const BROWSER_KINDS: readonly BrowserIntervention[] = ['trees', 'park', 'water', 'cool_roof']
+
+export function applyEdit(base: Surface, cells: number[], kind: BrowserIntervention, intensity: number, variant = 0): { s: Surface; notes: string[] } {
   const s: Surface = { fr: base.fr.map(a => a.slice()), irrigated: base.irrigated.slice(), roofA: base.roofA.slice(), roofN: base.roofN.slice() }
   const I = Math.min(1, Math.max(0, intensity * [1, 0.7, 1.3][variant]))
   for (const k of cells) {

@@ -6,12 +6,40 @@ eYIC 2026 · EYICPS#40 (Urban heat island and microclimate modelling) · pilot c
 > Patna-*like* city so the whole app works with no Earth Engine credentials. The UI badge, the API's
 > `data_source` field and every export say so. **Never quote sample-mode numbers as results for Patna.**
 
-UrbanClime models surface temperature (Ts) and 2 m air temperature (Ta) on a 100 m grid, hour by hour. It ranks hot zones by heat and by exposed population, and it simulates cooling interventions (trees, a park, a water body, cool roofs) with a delta map and assumption ranges. It validates against Landsat, Patna airport records and low-cost loggers, and reports the error openly. Everything runs on a laptop with free tools and data.
+UrbanClime models surface temperature (Ts) and 2 m air temperature (Ta) on a 100 m grid, hour by hour, and turns them into heat-action decisions:
+- who is most vulnerable;
+- where outdoor heat stress is dangerous;
+- what the next days look like;
+- which cooling measures to fund within a budget.
+
+It validates against Landsat, Patna airport records and low-cost loggers, and reports the error openly. Everything runs on a laptop with free tools and data.
+
+## The 12 modules (UrbanClime 2.0)
+
+| Group | Module | What it answers |
+|---|---|---|
+| — | **Overview** | Today's briefing: hottest zones, residents under very strong or extreme heat stress, overlap with high vulnerability, measured accuracy |
+| See the heat | **Heat Atlas** | Hourly surface and air temperature at 100 m, vegetation, built-cover and population layers, risk, hotspot ranking, CSV and PNG export |
+| See the heat | **Heat Vulnerability** | HVI from hazard, exposure, sensitivity and lack of adaptive capacity, with adjustable weights, ranking stability and the main driver per zone |
+| See the heat | **Thermal Comfort** | UTCI and PET (felt temperature), in sun and in shade, with residents per heat-stress class |
+| See the heat | **Heat Forecast** | Model-generated outlook for the next days (**not an IMD warning**) and the measured airport record since 2000 |
+| Plan cooling | **Cooling Planner** | Draw an area and test 7 measures, with cooling range, residents benefiting, added water and (placeholder) cost |
+| Plan cooling | **Budget Optimizer** | The best set of measures for a budget: four alternative plans (max cooling, equity, cost-effective, water-wise) |
+| Check the evidence | **Validation Lab** | Held-out accuracy of the maps the app serves, error map, baselines, ablation, uncertainty and data quality |
+| Check the evidence | **Data Explorer** | Every source, cached layer (with integrity check and GeoTIFF download), run and logger upload |
+| Ask and share | **AI Intelligence** | Questions answered from this run's computed facts, with cited run IDs |
+| Ask and share | **Reports** | "Patna Heat Action Intelligence": a 14-section action plan for the whole area or one zone, to print or save as PDF |
+| Ask and share | **Settings** | Theme, connection, assistant status, saved scenarios |
+
+Every panel shows its provenance: run ID, data source, model version and processing time.
+Most modules need the API server (`make serve`). The in-browser demo (`make demo`) runs simplified versions of Overview, Heat Atlas, Cooling Planner (four measures), Validation, Data Explorer and Settings. The rest say plainly that they need the server.
 
 - Method (reusable in the pitch): [`docs/METHOD.md`](docs/METHOD.md)
 - Decisions taken during the build: [`docs/DECISIONS.md`](docs/DECISIONS.md)
 - Requirements: [`docs/TRD.md`](docs/TRD.md)
 - API contract: [`docs/API.md`](docs/API.md)
+- Measured accuracy (generated, with run IDs): [`docs/RESULTS.md`](docs/RESULTS.md)
+- Audit and v2 status: [`docs/IMPLEMENTATION_AUDIT.md`](docs/IMPLEMENTATION_AUDIT.md) · competition pack: [`docs/competition/`](docs/competition/) · [`docs/COMPETITION_READINESS.md`](docs/COMPETITION_READINESS.md)
 - Frontend notes: [`frontend/README.md`](frontend/README.md)
 
 ## Quick start — sample mode (no credentials, works offline after setup)
@@ -27,6 +55,10 @@ make serve        # API on http://localhost:8000 (docs at /docs), app on http://
 ```
 
 `make serve` on a clean clone runs any missing stage first. `make demo` starts only the frontend, with a self-contained in-browser demo that needs no Python.
+
+> **Keep the repo out of iCloud, Dropbox or OneDrive folders** (on a Mac, the Desktop and Documents folders are often iCloud-synced). iCloud evicted most of `data/` and `.git` to cloud-only placeholders on 2026-12-09, which stalled git and the app until they were downloaded. Use a local folder such as `~/code/UrbanClime` for a demo machine.
+>
+> If the repo must stay in a synced folder, keep the Python environment outside it: `export UV_PROJECT_ENVIRONMENT=$HOME/.cache/urbanclime-venv` before `make setup`.
 
 ### macOS
 
@@ -86,9 +118,31 @@ The default real-mode source (`real_source: open` in `config.yaml`) needs **no a
 | Weather | ERA5-Land / ERA5 via Open-Meteo, plus NASA POWER longwave |
 | Air-temperature validation | Patna airport METAR via Iowa Environmental Mesonet |
 
-Measured accuracy is in [`docs/RESULTS.md`](docs/RESULTS.md):
-- on held-out days the *pattern* of surface heat is right to about ±1.6 °C (R² 0.82), while the absolute daily level can be off by several °C because of weather-input errors (RMSE 3.5 °C; target 2.5 °C, not met);
+Measured accuracy is in [`docs/RESULTS.md`](docs/RESULTS.md), on 4 held-out Landsat days never used for fitting:
+- the maps the app serves get the *pattern* of surface heat right to about ±1.6 °C (pattern RMSE 1.60 °C).
+  - That beats a land-cover regression (3.26 °C) and a uniform map (3.62 °C).
+  - The absolute daily level can be off by several °C because of weather-input errors: RMSE 3.53 °C against a target of 2.5 °C, not met.
 - 2 m air temperature is within ±1.7 °C of the airport on held-out days (target 1.5 °C, not met).
+
+### Forecast and station history (real mode, needs internet)
+
+Start these from the Heat Forecast module, or call the API directly:
+- `POST /api/v1/jobs/forecast`, about 2 minutes: an Open-Meteo forecast for the AOI, run through the calibrated physics.
+- `POST /api/v1/jobs/history`, about 12 minutes once: the Patna airport METAR record since 2000, from the Iowa Environmental Mesonet.
+
+The outlook is model output, **not an official IMD warning**.
+
+### AI assistant (optional)
+
+The AI Intelligence module works offline with a rule-based engine. To let it answer with Claude, give the **server** Anthropic credentials:
+
+```bash
+ant auth login        # or: export ANTHROPIC_API_KEY=...  (in the shell that runs `make serve`)
+```
+
+- Only the run's computed facts are sent to the Anthropic API: aggregate model outputs, no personal data.
+- Credentials are never entered in, or sent to, the browser.
+- `URBANCLIME_ASSISTANT=rules` forces the offline engine.
 
 ### Any place on the map
 
@@ -135,7 +189,8 @@ ERA5-Land runs about 5–7 days behind real time; Landsat L2 runs a few days beh
 |---|---|
 | `make test` | backend pytest (with coverage) + frontend Vitest |
 | `make typecheck` / `make lint` | `tsc --noEmit` / `ruff` |
-| `make e2e` | Playwright: load → slider → draw → run what-if → save → export |
+| `make e2e` | Playwright: load → Heat Atlas → slider → Cooling Planner → draw → run what-if → save → rename → reload → export |
+| `E2E_BASE_URL=http://localhost:5173 npx playwright test modules` (in `frontend/`, with `URBANCLIME_ASSISTANT=rules make serve` running) | Playwright through the server modules: Overview → HVI → Thermal Comfort → Budget Optimizer → Reports → Validation Lab → AI assistant → Data Explorer. Not in CI, which has no API server in the frontend job. |
 | `make bench` | NFR-01 full-run and NFR-02 what-if timings |
 | `make fixtures` | refresh the API responses the frontend contract test decodes |
 | `make docker` | `docker compose up --build` |
@@ -148,12 +203,14 @@ Measured on the development laptop (Apple silicon):
 ## Layout
 
 ```
-backend/   core/ (config, grid, IO) · pipeline/ (Earth Engine, sample city, airport) · model/ (SEB, forcing, air temp,
-           calibration, what-if, zones) · ml/ (features, training, apply) · validation/ (metrics, loggers, airport)
-           · app/ (FastAPI) · tests/
-frontend/  React + Vite + TS + Tailwind + Leaflet · src/backend (Browser/Api backends) · src/lib · src/views · e2e/
+backend/   core/ (config, grid, IO) · pipeline/ (Earth Engine, open data, sample city, airport) · model/ (SEB, forcing,
+           air temp, calibration, what-if, zones) · ml/ (features, training, apply) · validation/ (metrics, loggers,
+           airport, error map, RESULTS.md) · analysis/ (HVI, comfort, optimiser, forecast, uncertainty, provenance,
+           assistant, action plan) · app/ (FastAPI v1 + v2 routes) · tests/
+frontend/  React + Vite + TS + Tailwind + Leaflet · src/backend (Browser/Api backends, v2 client) · src/lib · src/views
+           (one file per module) · e2e/
 data/      generated cache, runs and uploads (git-ignored)
-docs/      TRD.md · METHOD.md · DECISIONS.md · API.md
+docs/      TRD.md · METHOD.md · DECISIONS.md · API.md · RESULTS.md · IMPLEMENTATION_AUDIT.md · competition/
 notebooks/ optional exploration of the cached inputs and the calibration report
 ```
 
@@ -163,5 +220,7 @@ notebooks/ optional exploration of the cached inputs and the calibration report
 - Confirm the AOI and, if you want ward rankings, a ward-boundary source. PMC has 75 wards, and no open, current GeoJSON was found.
 - Fetch the airport records and check their terms.
 - Buy and place 6–10 shielded loggers across at least four land-cover types for at least two weeks with clear days, then upload them.
+- Replace the placeholder unit costs in `config.yaml: interventions.unit_cost` with the municipal schedule of rates before quoting any budget figure.
+- If you want Claude in the assistant, give the server credentials (see above).
 - Reconcile the TRD milestones with the pitch's 10-week roadmap.
 - Quote only numbers from the real-mode Validation page, with their run ID.

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 from dataclasses import dataclass
 
 import numpy as np
@@ -343,6 +344,7 @@ def main(argv=None):
     ap.add_argument("--mode", choices=["sample", "real"])
     ap.add_argument("--max-iter", type=int, default=12)
     ap.add_argument("--skip-ml", action="store_true")
+    ap.add_argument("--ml-only", action="store_true", help="retrain the ML layer on the saved calibration")
     a = ap.parse_args(argv)
     cfg = config_for(a.mode)
     idx = read_index(cfg)
@@ -355,6 +357,13 @@ def main(argv=None):
     with stage("calibrate_prepare", train=len(train), holdout=len(hold)):
         ss_train = build_sceneset(cfg, st, train, cfg["model"]["calibration_cells_per_scene"], seed)
         ss_hold = build_sceneset(cfg, st, hold, None, seed + 1)
+    out = runs_dir(cfg) / "calibration"
+    if a.ml_only:
+        from ml.train import train_and_evaluate
+        report = json.loads((out / "report.json").read_text())
+        train_and_evaluate(cfg, st, P.load(out / "params.json"), ss_train, ss_hold, report)
+        write_json(out / "report.json", report)
+        return
     prior = P.defaults()
     with stage("calibrate_fit", cells=ss_train.m, params=len(P.calibration_space())):
         prm, info = fit(ss_train, a.max_iter)
@@ -378,7 +387,6 @@ def main(argv=None):
         report["truth_comparison"] = [{"param": r["param"], "class": r["class"], "truth": P.get_value(
             truth, r["param"], None if r["class"] is None else P.CLASSES.index(r["class"])), "fitted": r["fitted"],
             "prior": r["prior"]} for r in info["fit_table"]]
-    out = runs_dir(cfg) / "calibration"
     write_json(out / "params.json", prm.to_dict())
     with stage("calibrate_robustness"):
         report["robustness"] = robustness(cfg, st, prm, info)

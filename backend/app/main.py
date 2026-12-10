@@ -25,10 +25,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from analysis import provenance as PV
 from app import state as S
 from app.schemas import Health, PlaceRequest, WhatIfRequest
 from core.config import ROOT, active_place, config_for, data_dir, data_source, set_place
-from core.datasets import DATASETS, SAMPLE_DATASET
+from core.datasets import SAMPLE_DATASET, catalogue
 from core.io import read_sidecar
 from core.log import kv, log
 from core.paths import cache_dir
@@ -42,7 +43,7 @@ from pipeline import place as PL
 from validation import airport as airport_val
 from validation import loggers as logger_val
 
-VERSION = "0.1.0"
+VERSION = PV.MODEL_VERSION
 API = "/api/v1"
 
 
@@ -66,7 +67,7 @@ async def lifespan(_):
 app = FastAPI(title="UrbanClime API", version=VERSION, lifespan=lifespan,
               description="100 m urban heat model for Patna, or any map view (POST /place). SAMPLE MODE OUTPUTS "
                           "ARE SYNTHETIC. Every response carries `data_source` and `run_id`.")
-app.add_middleware(CORSMiddleware, allow_origins=_cfg0["api"]["cors_origins"], allow_methods=["GET", "POST", "DELETE"],
+app.add_middleware(CORSMiddleware, allow_origins=_cfg0["api"]["cors_origins"], allow_methods=["GET", "POST", "PATCH", "DELETE"],
                    allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 MAX_BODY = (_cfg0["api"]["upload_limit_mb"] + 1) * 1024 * 1024
@@ -151,7 +152,10 @@ async def _http(_, e: StarletteHTTPException):
 
 
 def tag(c: dict, date: str | None = None, **body) -> dict:
-    return {"data_source": data_source(c), "run_id": S.run_id(c, date), **({"date": date} if date else {}), **body}
+    rid = S.run_id(c, date)
+    prov = PV.block(c, date)
+    prov["run_id"] = rid
+    return {"data_source": data_source(c), "run_id": rid, **({"date": date} if date else {}), **body, "provenance": prov}
 
 
 def _writable(c):
@@ -433,6 +437,7 @@ async def upload_loggers(file: UploadFile = File(...), logger_id: str | None = F
     d.mkdir(parents=True, exist_ok=True)
     path = d / f"{stamp}_{safe}.csv"
     path.write_text(logger_val.to_text(parsed.rows))                     # only id, location, time, temperature kept
+    path.with_suffix(".json").write_text(json.dumps({**parsed.meta, "uploaded_utc": stamp, "original_name": safe}))
     backup = data_dir(c) / "backups" / "loggers" / c["mode"]
     backup.mkdir(parents=True, exist_ok=True)
     shutil.copy2(path, backup / path.name)
@@ -474,7 +479,7 @@ def about():
     else:
         static = cache_dir(c) / "static"
         datasets = []
-        for d in DATASETS.values():
+        for d in catalogue(c).values():
             item = {k: d[k] for k in ("name", "provides", "resolution", "date")}
             item["version"] = ", ".join(d["ids"])
             datasets.append(item)
@@ -487,7 +492,7 @@ def about():
                 pass
     ml = S.ml_info(c)
     prm = load_params(params_path(c))
-    return tag(c, datasets=datasets, reference_datasets=list(DATASETS.values()) if synthetic else None,
+    return tag(c, datasets=datasets, reference_datasets=list(catalogue(c).values()) if synthetic else None,
                parameters=prm.to_dict(), shap=ml["shap"] if ml else [], ml_shipped=bool(ml and ml["shipped"]),
                risk_formula=RISK_FORMULA.format(w=c["risk"]["vulnerable_weight"]), overpass_ist=c["model"]["overpass_ist"],
                limits=LIMITS, method=METHOD_SUMMARY)
@@ -509,6 +514,13 @@ LIMITS = [
     "What-if results are model estimates with assumption ranges, not guarantees; large edits ignore feedbacks.",
     "Accuracy is only what the validation page shows; no other accuracy is claimed.",
 ]
+
+
+# ------------------------------------------------------------------------------------------------ v2 modules
+
+from app import routes_v2  # noqa: E402  (imports tag/APIError from this module, so it comes after them)
+
+app.include_router(routes_v2.router)
 
 
 # ------------------------------------------------------------------------------------------------ static frontend

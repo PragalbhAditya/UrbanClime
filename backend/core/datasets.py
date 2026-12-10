@@ -71,6 +71,55 @@ DATASETS = {
     },
 }
 
+OPEN_DATASETS = {   # real_source: open (the default) — what pipeline/opendata.py actually downloads
+    "landsat": {
+        "ids": ["landsat-c2-l2 (Microsoft Planetary Computer STAC)"],
+        "name": "Landsat 8/9 Collection 2 Level 2 (lwir11 ST, SR, QA_PIXEL, ST_QA)",
+        "provides": "Land surface temperature (calibration target); same-date NDVI, NDMI, NDWI, albedo, water extent",
+        "resolution": "100 m thermal (delivered at 30 m), 30 m optical",
+        "date": "pre-monsoon (Mar-Jun) scenes, 2021-2025; overpass ~10:19 IST",
+    },
+    "worldcover": {
+        "ids": ["esa-worldcover v200 (Planetary Computer)"],
+        "name": "ESA WorldCover v200", "provides": "Land-cover class fractions", "resolution": "10 m", "date": "2021",
+    },
+    "dem": {
+        "ids": ["cop-dem-glo-30 (Planetary Computer)"],
+        "name": "Copernicus DEM GLO-30", "provides": "Elevation (lapse-rate correction, ML feature)",
+        "resolution": "30 m", "date": "2011-2015 acquisitions",
+    },
+    "buildings": {
+        "ids": ["Microsoft Global ML Building Footprints"],
+        "name": "Microsoft building footprints", "provides": "Roof (building footprint) fraction",
+        "resolution": "vector", "date": "2014-2023 imagery",
+    },
+    "heights": {
+        "ids": ["GHS-BUILT-H ANBH R2023A (JRC)"],
+        "name": "GHSL average net building height", "provides": "Building height (roughness, air coupling)",
+        "resolution": "100 m", "date": "2018",
+    },
+    "population": {
+        "ids": ["Meta HRSL v1.5 (general, children_under_five, elderly_60_plus)"],
+        "name": "Meta High Resolution Settlement Layer",
+        "provides": "Population; vulnerable population (under-5 + 60+)", "resolution": "~30 m", "date": "2015-2020 census-based",
+    },
+    "weather": {
+        "ids": ["ERA5-Land and ERA5 via Open-Meteo archive", "NASA POWER ALLSKY_SFC_LW_DWN"],
+        "name": "ERA5-Land / ERA5 hourly + NASA POWER longwave",
+        "provides": "Forcing: 2 m temperature and dewpoint, soil temperature, shortwave, wind, pressure, longwave",
+        "resolution": "0.1 deg (ERA5-Land), 0.25 deg (ERA5), 0.5 deg (POWER); hourly",
+        "date": "each modelled day plus 48 h spin-up",
+    },
+    "airport": DATASETS["airport"],
+    "loggers": DATASETS["loggers"],
+}
+
+
+def catalogue(cfg: dict) -> dict:
+    """The datasets this configuration really uses (real mode only)."""
+    return DATASETS if cfg.get("real_source") == "gee" else OPEN_DATASETS
+
+
 SAMPLE_DATASET = {
     "name": "UrbanClime synthetic Patna-like city (seeded generator)",
     "provides": "ALL inputs in sample mode: land cover, buildings, population, weather and synthetic 'satellite' scenes",

@@ -2,7 +2,10 @@
 
 NDVI, NDWI, NDMI (moisture), observed broadband albedo, built-up fraction (roof+paved), building density (roof
 footprint fraction), building height proxy, distance to water, distance to green space, elevation, dominant land-cover
-class, physics Ts, local hour of the observation, and day-level weather (mean wind, mean RH).
+class and physics Ts.
+No day-level features (local hour, day-mean wind / RH): with ~12 training days each takes ~12 values, so the trees
+can use them as day identifiers and learn per-day offsets that do not transfer to new days (the overpass hour used
+when serving, 10:20, even fell just outside the 10:18 range of the training scenes).
 """
 from __future__ import annotations
 
@@ -12,7 +15,7 @@ from scipy.ndimage import distance_transform_edt
 from model.params import LOWVEG, PAVED, ROOF, TREE, WATER
 
 FEATURES = ["ndvi", "ndwi", "ndmi", "albedo", "built_frac", "bld_density", "height", "dist_water_m", "dist_green_m", "elevation",
-            "landcover", "physics_ts", "hour", "mean_wind", "mean_rh"]
+            "landcover", "physics_ts"]
 CATEGORICAL = ["landcover"]
 
 

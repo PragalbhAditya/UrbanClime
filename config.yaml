@@ -41,7 +41,33 @@ zones:
   wards_geojson: null                   # optional ward boundaries (EPSG:4326 GeoJSON with a 'name' property)
 
 risk:
-  vulnerable_weight: 1.0                # exposed = population + w * (under-5 + 65+)
+  vulnerable_weight: 1.0                # exposed = population + w * (under-5 + older: 60+ HRSL open data, 65+ WorldPop)
+
+hvi:                    # Heat Vulnerability Index weights (normalised to sum 1); see METHOD.md §12
+  weights: {hazard: 0.25, exposure: 0.25, sensitivity: 0.25, adaptive: 0.25}
+  hour: 14              # local hour of the hazard maps
+  draws: 200            # Monte Carlo draws for rank stability
+
+interventions:
+  currency: INR
+  # Unit costs below are ILLUSTRATIVE ROUND NUMBERS, not quotations and not schedule-of-rates figures. Every cost
+  # the app shows carries this source text. Replace them with Bihar PWD / Patna Municipal Corporation rates before
+  # quoting any cost. capital: INR per m² treated; maintenance: INR per m² per year.
+  cost_source: "Illustrative placeholder unit costs (config.yaml) — not sourced; replace with local schedule-of-rates"
+  unit_cost:
+    trees:      {capital: 70,   maintenance: 10,  basis: "m² of added tree canopy"}
+    park:       {capital: 1200, maintenance: 60,  basis: "m² converted to park"}
+    water:      {capital: 1500, maintenance: 30,  basis: "m² of new open water"}
+    cool_roof:  {capital: 200,  maintenance: 40,  basis: "m² of roof coated"}
+    green_roof: {capital: 3000, maintenance: 150, basis: "m² of roof greened"}
+    depave:     {capital: 600,  maintenance: 20,  basis: "m² of paving replaced by grass"}
+    greening:   {capital: 150,  maintenance: 30,  basis: "m² of bare ground vegetated"}
+  optimizer:            # intensity each candidate zone receives if selected (fraction, as in the what-if panel)
+    intensity: {trees: 0.3, park: 0.3, water: 0.1, cool_roof: 0.6, green_roof: 0.3, depave: 0.3, greening: 0.5}
+
+forecast:               # model-generated heat-risk outlook (not an official warning)
+  days: 3               # forecast days to model (Open-Meteo forecast, no key)
+  past_days: 3          # analysis days before today for the 48 h spin-up
 
 airport:
   station: VEPT

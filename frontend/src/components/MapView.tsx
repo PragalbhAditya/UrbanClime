@@ -5,13 +5,16 @@ import type { Scale } from '../lib/colors'
 import { cellAt, paint } from '../lib/render'
 
 const CARTO_KEY = import.meta.env.VITE_CARTO_KEY as string | undefined
+/** Maps shown side by side pan and zoom together. */
+const SYNCED = new Set<L.Map>()
+let syncing = false
 
 export interface MapViewProps {
   grid: GridInfo
   values: Float32Array | null
   scale: Scale
   opacity: number
-  onCellClick?: (cell: number) => void
+  onCellClick?: (cell: number, at: LatLng) => void
   drawing: boolean
   vertices: LatLng[]
   onAddVertex: (p: LatLng) => void
@@ -20,6 +23,8 @@ export interface MapViewProps {
   focus: LatLng[] | null
   /** the visible area, after every pan/zoom */
   onView?: (bbox: Bbox) => void
+  /** pan and zoom together with the other synced maps */
+  sync?: boolean
   children?: React.ReactNode
 }
 
@@ -38,11 +43,22 @@ export function MapView(p: MapViewProps) {
   useEffect(() => {
     const m = L.map(host.current!, { zoomControl: true, attributionControl: true, preferCanvas: true })
     const [[s, w], [n, e]] = p.grid.display.bounds
-    m.fitBounds([[s, w], [n, e]], { padding: [8, 8] })
+    // The map may be created while hidden (a page module is showing): fit once it first has a size, and keep
+    // Leaflet's idea of its size current whenever the panel layout changes.
+    let fitted = false
+    const fit = () => {
+      if (!host.current?.clientWidth) return
+      m.invalidateSize()
+      if (!fitted) { m.fitBounds([[s, w], [n, e]], { padding: [8, 8] }); fitted = true }
+    }
+    m.setView([(s + n) / 2, (w + e) / 2], 12)
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(host.current!)
     const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     const tiles = CARTO_KEY
       ? L.tileLayer(`https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
-          { attribution: `${attribution} &copy; <a href="https://carto.com/attributions">CARTO</a>`, subdomains: 'abcd', maxZoom: 19 })
+          { attribution: `${attribution} &copy; <a href="https://carto.com/attributions">CARTO</a>`, subdomains: 'abcd', maxZoom: 19, className: 'uc-greyscale' })
       : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution, maxZoom: 19, className: 'uc-greyscale' })
     tiles.addTo(m)
     overlay.current = L.imageOverlay('data:,', [[s, w], [n, e]], { className: 'uc-heat', interactive: false }).addTo(m)
@@ -52,14 +68,20 @@ export function MapView(p: MapViewProps) {
       if (cb.current.drawing) cb.current.onAddVertex([lat, lng])
       else {
         const cell = cellAt(cb.current.grid, lat, lng)
-        if (cell >= 0) cb.current.onCellClick?.(cell)
+        if (cell >= 0) cb.current.onCellClick?.(cell, [lat, lng])
       }
     })
     const view = () => { const b = m.getBounds(); cb.current.onView?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]) }
     m.on('moveend', view)
+    m.on('move', () => {
+      if (syncing || !SYNCED.has(m)) return
+      syncing = true
+      SYNCED.forEach(o => { if (o !== m) o.setView(m.getCenter(), m.getZoom(), { animate: false }) })
+      syncing = false
+    })
     view()
     map.current = m
-    return () => { m.remove(); map.current = null }
+    return () => { ro.disconnect(); SYNCED.delete(m); m.remove(); map.current = null }
   }, [p.grid])
 
   useEffect(() => {
@@ -72,21 +94,30 @@ export function MapView(p: MapViewProps) {
   useEffect(() => { overlay.current?.setOpacity(p.opacity) }, [p.opacity])
 
   useEffect(() => {
+    const m = map.current
+    if (!m || !p.sync) return
+    const other = [...SYNCED][0]
+    if (other) m.setView(other.getCenter(), other.getZoom(), { animate: false })   // a newly shown map joins at the current view
+    SYNCED.add(m)
+    return () => { SYNCED.delete(m) }
+  }, [p.sync])
+
+  useEffect(() => {
     const g = drawLayer.current
     if (!g) return
     g.clearLayers()
-    const style = { color: '#2F6690', weight: 2.5 }
+    const style = { color: '#5FB7C9', weight: 2.5 }
     if (p.shape && p.shape.length >= 3) L.polygon(p.shape, { ...style, fillOpacity: 0.05, dashArray: '6 4' }).addTo(g)
     if (p.drawing && p.vertices.length) {
       L.polyline(p.vertices, style).addTo(g)
-      p.vertices.forEach(v => L.circleMarker(v, { radius: 5, color: '#2F6690', fillColor: '#fff', fillOpacity: 1, weight: 2 }).addTo(g))
+      p.vertices.forEach(v => L.circleMarker(v, { radius: 5, color: '#5FB7C9', fillColor: '#fff', fillOpacity: 1, weight: 2 }).addTo(g))
     }
   }, [p.shape, p.drawing, p.vertices])
 
   useEffect(() => {
     outlineLayer.current?.remove()
     outlineLayer.current = null
-    if (map.current && p.outline) outlineLayer.current = L.polygon(p.outline, { color: '#1F2433', weight: 3, fill: false }).addTo(map.current)
+    if (map.current && p.outline) outlineLayer.current = L.polygon(p.outline, { color: '#5FB7C9', weight: 3.5, fill: false }).addTo(map.current)
   }, [p.outline])
 
   useEffect(() => {

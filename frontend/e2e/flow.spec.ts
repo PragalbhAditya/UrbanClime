@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-test('load, move the slider, draw a polygon, run a what-if, save it, export', async ({ page }) => {
+test('load, move the slider, draw a polygon, run a what-if, save and rename it, export', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('data-badge')).toHaveText('Synthetic data')
+  await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Heat Atlas' }).click()
   const overlay = page.locator('img.uc-heat')
   await expect(overlay).toHaveAttribute('src', /^data:image\/png/)
 
@@ -23,8 +24,14 @@ test('load, move the slider, draw a polygon, run a what-if, save it, export', as
   await expect(page.getByTestId('night-note')).toHaveText('Modelled, not satellite-observed')
   expect(await overlay.getAttribute('src')).not.toBe(before)
 
+  // context layer: residents, then back to temperature
+  await page.getByTestId('context-layer').selectOption('pop')
+  await expect(page.getByTestId('legend')).toContainText('Residents per 100 m cell')
+  await page.getByTestId('context-layer').selectOption('')
+  await expect(page.getByTestId('legend')).toContainText('Surface temperature')
+
   // what-if: draw a polygon by clicking vertices, finish, run
-  await page.getByRole('tab', { name: 'What-if' }).click()
+  await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Cooling Planner' }).click()
   await page.getByText('Plant trees').click()
   await page.getByTestId('draw').click()
   const box = (await page.getByTestId('map').boundingBox())!
@@ -40,15 +47,20 @@ test('load, move the slider, draw a polygon, run a what-if, save it, export', as
 
   // save it
   await page.getByTestId('save').click()
-  await expect(page.getByTestId('saved-list')).toContainText('Trees 40 %')
+  const name = page.getByTestId('scenario-name').first()
+  await expect(name).toHaveValue(/^Trees 40 %/)
+  await name.fill('Riverside trees')
+  await name.press('Enter')
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Cooling Planner' }).click()
+  await expect(page.getByTestId('scenario-name').first()).toHaveValue('Riverside trees')
 
   // export the map PNG (offscreen canvas, no basemap)
-  await page.getByRole('tab', { name: 'Map' }).click()
+  await page.getByRole('navigation', { name: 'Modules' }).getByRole('button', { name: 'Heat Atlas' }).click()
   const [png] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-png').click()])
   expect(png.suggestedFilename()).toMatch(/^urbanclime_map_2025-05-20_\d{4}_baseline_synthetic\.png$/)
 
   // export the zone ranking CSV with date, hour and data_source columns
-  await page.getByRole('tab', { name: 'Hotspots' }).click()
   await expect(page.getByTestId('hotspot-table').locator('tbody tr')).toHaveCount(20)
   await page.getByTestId('hotspot-table').locator('tbody tr').first().click()
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-csv').click()])

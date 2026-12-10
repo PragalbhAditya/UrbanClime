@@ -133,7 +133,7 @@ def make_city(grid: Grid, seed: int) -> dict[str, np.ndarray]:
     # --- DEM: flat Gangetic plain, river channel lower ---
     dem = 52 + 0.015 * ii - 5 * river + 0.4 * _noise(rng, (ny, nx), 3)
 
-    # --- population (~1.8 M scaled to grid area) and vulnerable groups (under-5 + 65+) ---
+    # --- population (~1.8 M scaled to grid area) and vulnerable groups (under-5 + older residents) ---
     dens = (fr[0] + fr[1]) ** 1.4 * (0.4 + B)
     pop = dens / dens.sum() * 1.8e6 * (ny * nx) / (120 * 160)
     vshare = np.clip(0.13 + 0.02 * _noise(rng, (ny, nx), 4) + 0.02 * core, 0.08, 0.2)

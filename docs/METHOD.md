@@ -23,8 +23,8 @@ UrbanClime maps how hot Patna gets, every hour, at 100 m resolution, and predict
 3. **Air temperature.** The 2 m air temperature comes from each surface's heat flux through a near-surface profile. A mixing kernel then carries it downwind, so hot districts warm their neighbours.
 4. **Calibration.** Surface parameters per class are fitted to Landsat land surface temperature (overpass ≈ 10:20 IST). Whole scenes are held out to test the fit.
 5. **ML correction.** A small LightGBM model corrects what the physics misses during the day. It is used **only if** it beats physics alone on held-out scenes.
-6. **Hotspots and risk.** Hotspots are ranked by temperature and by risk = heat × √(exposed population). Children under 5 and adults over 65 count double in the exposed population.
-7. **What-if.** A planner draws a shape and picks an intervention. Only the edited cells are re-run, and the answer comes back in well under a second, with an assumption range and published comparison values.
+6. **Hotspots and risk.** Hotspots are ranked by temperature and by risk = heat × √(exposed population). Children under 5 and older residents (60+ in the open HRSL data, 65+ in WorldPop via Earth Engine) count double in the exposed population.
+7. **What-if.** A planner draws a shape and picks one of seven interventions. Only the edited cells are re-run, and the answer comes back in well under a second, with an assumption range and published comparison values.
 8. **Honesty.** Night values are modelled, not satellite-observed, and the map says so. Every legend states the measured error, or says "not yet validated". Synthetic data is labelled everywhere.
 
 ## 1. Grid and data
@@ -92,9 +92,11 @@ For each surface tile *i* in each cell:
 ## 5. ML residual correction
 
 - **Target.** Landsat LST minus calibrated physics Ts.
-- **Features.** NDVI, NDWI, built-up fraction, building density, height, distance to water and to green space, elevation, land cover, physics Ts, hour, and the day's mean wind and humidity.
+- **Features.** NDVI, NDWI, NDMI, albedo, built-up fraction, building density, height, distance to water and to green space, elevation, land cover and physics Ts. All are properties of the cell, plus the physics answer for that cell and hour.
+- **No day-level features.** Earlier versions also used the hour and the day's mean wind and humidity. With a few dozen training days, those three values act as day identifiers: the trees learned per-day offsets and then applied them wrongly to days they had not seen. Removing them lowered the held-out RMSE of the maps the app serves from 4.49 to 3.53 °C.
 - **Model.** A shallow, strongly regularised LightGBM. Hyperparameters are chosen by **nested spatial cross-validation** over 2 km blocks, so neighbouring cells are never split between training and testing.
 - **Ship rule.** The correction ships only if physics + ML (clipped to ±5 °C) beats physics alone on held-out scenes **and** in spatial cross-validation. Otherwise the app runs physics-only and says so.
+- **Same inputs at training and serving.** The served map uses the same scene NDVI, NDWI and NDMI (on clear pixels) that calibration and training used. The served maps are scored separately against the held-out scenes (§18), so any mismatch between training and serving would show there.
 - **Applying it to a whole day.** The model learns from ~10:20 scenes only. The correction is scaled to other daylight hours by the ratio of incoming sunlight and is not applied at night.
 - **Transparency.** Feature importance (TreeSHAP) is shown on the About page. If an edit pushes features outside the training range, the what-if result carries a low-confidence flag.
 
@@ -103,7 +105,7 @@ For each surface tile *i* in each cell:
 - **Zones** are 1 km blocks. A ward GeoJSON can be plugged in instead (`zones.wards_geojson`). Zones that are more than half water are excluded.
 - **Risk:** risk = 100 · t · √p, which lies between 0 and 100.
   - t = (zone mean Ts − lowest zone) / (highest − lowest).
-  - p = E / max E, where the exposed population E = residents + w·(under-5 + over-65 residents), with w = 1.
+  - p = E / max E, where the exposed population E = residents + w·(under-5 + older residents), with w = 1. "Older" is 60+ in the open HRSL data and 65+ in WorldPop (Earth Engine mode).
 
 ## 7. What-if interventions
 
@@ -115,6 +117,14 @@ Only the edited cells are re-run, and they are run twice with the same weather (
 | Create a park | Converts part of the non-tree, non-water area into half trees and half irrigated grass (EF 0.6, range 0.5–0.7) | Parks are about 0.94 °C cooler in **air** temperature on average (Bowler et al. 2010). |
 | Add a water body | Converts part of the land to open water (EF 0.8, range 0.7–0.9) | Blue space cools **air** by about 2.5 K (95 % CI 1.9–3.2) by day (Völker et al. 2013). It can warm surroundings at night; the model shows this rather than hiding it. |
 | Cool roofs | Roof albedo goes towards 0.65 (range 0.55–0.75) and roof emissivity to 0.90 | Average urban **air** temperature drops 0.1–0.33 K (mean ≈ 0.2 K) per 0.1 rise in roof albedo (Santamouris 2014). |
+| Green roofs | A share of roofs gets an evaporative fraction blended towards 0.40 (range 0.25–0.55, irrigated extensive green roof) | Mainly cools the **roof surface** and the building below; street-level **air** effect is small unless many roofs are greened and irrigated (Santamouris 2014). |
+| Depave | A share of the paving becomes rain-fed grass | Cooling is evaporative and needs soil moisture (Ziter et al. 2019); rain-fed grass gives little cooling in the dry pre-monsoon season. |
+| Green bare land | A share of bare ground becomes rain-fed grass | Evaporative only when soil water is available; no single published range applies. |
+
+Each result also reports, from the same runs:
+- **Water.** Added evapotranspiration on the modelled day from the latent heat flux, in litres per day. This approximates irrigation need in the dry season; rainfall is not counted.
+- **Benefit.** Residents of cells whose modelled 2 m air temperature drops by at least 0.1 °C at the hottest hour, with the low/high range. This is a modelled count of who is affected, not a health outcome.
+- **Cost.** Capital and yearly maintenance = treated area × the unit costs in `config.yaml`. **These unit costs are illustrative placeholders, not sourced**, and every response says so. Replace them with the municipal schedule of rates before any budgeting.
 
 Surface (LST) and air changes differ several-fold, so compare like with like. Results are neighbourhood-scale estimates, not guarantees.
 
@@ -155,6 +165,138 @@ Assimilating the airport temperature into each day's background weather was test
 - One overpass time per day cannot identify every parameter. Unidentified parameters stay at literature priors.
 - What-if edits ignore feedbacks larger than a neighbourhood, such as sea-breeze-scale or boundary-layer changes. Large or intense edits are flagged as low confidence.
 - WorldPop vulnerable shares are for 2020 and building heights are for 2018 (GHSL).
+- The HVI omits access to cooling (AC ownership, cooling centres), income, housing quality and health status: there is no reliable open data for them at 100 m in Patna.
+- Thermal comfort (UTCI, PET) is modelled from modelled temperatures and reanalysis humidity, wind and radiation. It has not been checked against street-level globe-thermometer measurements.
+- Forecast weather errors add to the model error, and the outlook runs physics only. It is not an official warning.
+- Intervention unit costs are placeholders.
+
+## 11. Heat Vulnerability Index (HVI)
+
+Framing: IPCC AR5 risk = f(hazard, exposure, vulnerability), with vulnerability split into sensitivity and lack of adaptive capacity. Code: `backend/analysis/hvi.py`.
+
+| Component | Indicators (higher = more vulnerable) | Source |
+|---|---|---|
+| Hazard | Surface temperature Ts and 2 m air temperature Ta at the chosen hour | Model output |
+| Exposure | Residents per cell | Meta HRSL (open mode) or WorldPop |
+| Sensitivity | Share of residents under 5 or older (60+ HRSL, 65+ WorldPop) | Same |
+| Lack of adaptive capacity | Low vegetation (tree + grass fraction), impervious cover (roofs + paving), building density (roof fraction) | ESA WorldCover, building footprints |
+
+- **Normalisation.** Each indicator becomes a percentile rank among populated land cells (at least one resident, at least half land). A component is the mean rank of its indicators. Ranks are unit-free and robust to outliers.
+- **Index.** HVI = Σ wₖ·Cₖ, with weights summing to 1. Equal weights are the default (`config.yaml: hvi.weights`), and users can change them in the app.
+- **Categories.** Quintiles of HVI over populated cells: Very low to Very high, **relative to this area on this day**.
+- **Dominant factor.** The component that contributes most to each cell's HVI (and each zone's).
+- **Sensitivity analysis.** A Monte Carlo of 200 draws. Each draw perturbs the weights (Dirichlet around the configured weights, concentration 20) and adds Gaussian noise to the hazard inputs equal to the measured held-out error: the Ts pattern RMSE and the airport Ta RMSE. Reported:
+  - the Spearman rank correlation of each draw with the central ranking (median and 5th percentile);
+  - "stability", the share of draws in which a cell stays in the top quintile;
+  - a zone confidence, the share of draws in which the zone stays in the top 20;
+  - a one-at-a-time test that drops each component.
+- **Recommendation.** A rule-based first action per zone, chosen from its land-cover mix and dominant factor, for example street trees and depaving where paving is high and canopy low. People-centred measures are added where sensitivity dominates.
+- **What it is not.** HVI ranks places against each other. It is **not a probability of illness or death**, and every response says so. Omitted indicators are listed with every response (§10).
+
+## 12. Thermal comfort (UTCI, PET)
+
+Code: `backend/analysis/comfort.py`.
+- **Mean radiant temperature (Tmrt).** Uses the ERA5-HEAT formulation (Di Napoli et al. 2020) for a standing person. Direct and diffuse sunlight come from the global shortwave with the Erbs et al. (1982) diffuse split. Reflected shortwave uses the cell albedo, upwelling longwave uses the cell's modelled surface temperature, and downwelling longwave comes from the forcing. "In shade" removes the direct beam only.
+- **UTCI.** Computed with `pythermalcomfort` (Bröde et al. 2012 scale), with 10 m wind clipped to 0.5 m/s. Cells whose inputs leave UTCI's validity range are left blank, never extrapolated.
+- **PET.** Steady state (`pythermalcomfort`) for a standing 35-year-old, 75 kg, 1.75 m, 0.5 clo.
+- **Reported.** Residents and under-5/older residents per UTCI class, at a chosen hour and for the daily worst; a population-weighted hourly mean; and sun and shade values at any clicked cell.
+- **Caveat.** Comfort is modelled, not measured (§10).
+
+## 13. Interventions: water, benefit and cost
+
+See §7. The water, benefit and cost figures come from the same three runs (central, low and high effect) as the temperature change, so they share its assumption range.
+
+## 14. Budget optimiser
+
+Code: `backend/analysis/optimize.py`.
+1. **Response tables.** Each intervention type, at its configured intensity, is applied to every cell. The grid is re-run once per assumption set (central, low, high) with the same weather. Surface columns are independent, so per-cell responses add up over any selection. The tables are cached per day and hour, which takes about a minute on the sample grid.
+2. **Exact zone scores.** The air-temperature change is a linear mixing kernel applied to the local air excess (plus the urban night term). So the population-weighted cooling of any selection equals Σ ΔA·(Kᵀ ⊛ w): one adjoint convolution per hour scores every zone exactly. A test checks this against a direct re-run.
+3. **Integer programme.** `scipy.optimize.milp` (HiGHS) with x[zone, type] ∈ {0, 1} and at most one measure per zone:
+   - capital ≤ budget;
+   - optional caps on water, treated area, maintenance and number of zones;
+   - optional allowed types and target zones.
+4. **Four alternatives.**
+   - **Maximum cooling:** most person-°C of air cooling.
+   - **Equity first:** cooling weighted by each resident's HVI.
+   - **Cost-effective:** the cheapest plan reaching 80 % of the maximum-cooling benefit.
+   - **Water-wise:** most cooling using at most 30 % of the maximum-cooling plan's added water.
+5. **Reported per plan.**
+   - Capital and maintenance, and the added water.
+   - Residents whose 2 m air cools by at least 0.1 °C, and how many of them are under 5 or older (with range).
+   - Residents of cells whose surface cools by at least 1 °C (with range).
+   - Person-°C, and the share of that air cooling that falls in High/Very high HVI cells.
+   - The largest air and surface cooling, the cost per resident, and the allocation by zone.
+
+   The surface count matters on real data. The fitted air coupling there is weak (γ = 0.17), so neighbourhood-scale measures cool the 2 m air by only a few hundredths of a degree at 14:00, while the surface cools by 2–3 °C. A planner should see both numbers.
+
+Benefits are modelled for one hour of one day, and costs are placeholders (§7).
+
+## 15. Heat-risk outlook and measured history
+
+Code: `backend/analysis/forecast.py`.
+
+**Outlook.** UrbanClime model output, **not an official IMD warning**; every response carries that disclaimer.
+- **Weather.** The Open-Meteo forecast API (no key, best-match NWP blend), hourly, on the same 0.1° lattice as the archive forcing. It includes past days of analysis for the 48 h spin-up.
+- **Longwave.** The forecast API has no downward longwave, so it uses Brutsaert (1975) clear sky with the Crawford & Duchon (1999) cloud term. Its error against NASA POWER is measured on the cached real days.
+- **Physics.** The calibrated physics only; the ML layer was trained on Landsat days, not forecasts.
+- **Heat risk per cell.** The day's maximum UTCI.
+- **Per day.** Residents per class, the top class with matching preparation advice, and priority zones (residents at ≥ 38 °C UTCI).
+- **IMD comparison.** We show whether modelled air temperature reaches IMD's absolute plains thresholds (40 °C, 45 °C). IMD also uses departures from normal, which are not computed here.
+
+**History.** Measured.
+- **Source.** Patna airport (VEPT) METAR via Iowa Environmental Mesonet, 2000 to today, downloaded one year per request.
+- **Daily maxima.** Days with fewer than 24 reports are skipped. A report more than 5 °C *above* the median of the reports within ±90 min is dropped as corrupt: one such report put 49 °C on 2018-06-16 between 42 °C readings. Sudden drops are kept, because pre-monsoon squalls are real.
+- **Statistics.** Days ≥ 40/45/47 °C by year, the hottest days, and "hot spells": three or more consecutive days ≥ 40 °C. The spell is a descriptive definition, not IMD's.
+
+## 16. Model uncertainty and data quality, kept separate
+
+Code: `backend/analysis/uncertainty.py`.
+- **Model uncertainty** is how wrong a number is likely to be, measured on held-out data:
+  - Daytime Ts: the held-out RMSE of each cell's dominant land cover, from the served-map error map (§18).
+  - Night Ts: not validated, and stated as such.
+  - Ta: one uniform value, the airport RMSE, because a single station cannot map the error.
+  - Extrapolation: cells where any ML input lies outside the 1–99 % range of the training data are flagged.
+- **Data quality** is how well the inputs observed a place. Score = 100 × thermal × optical:
+  - thermal = the share of cached Landsat scenes in which the cell was clear;
+  - optical = 1 where the cloud-free optical composite (NDVI, NDWI, NDMI, albedo; Landsat in open mode, Sentinel-2 with Earth Engine) observed the cell, 0 where it was imputed.
+  - Population is not scored, because HRSL does not separate "nobody lives here" from "no data".
+- A cell can have good data and a large model error, or the reverse. The two maps are shown side by side, never merged.
+
+## 17. UrbanClime Intelligence (assistant)
+
+Code: `backend/analysis/assistant.py`.
+- **Grounding.** The server builds a JSON fact sheet for the selected day from the same functions as the pages: run provenance, hotspots, HVI top zones, measured accuracy, served-map validation, the latest outlook, the latest optimiser plan, station history, intervention evidence and limitations.
+- **With Anthropic credentials on the server** (`ant auth login`, or `ANTHROPIC_API_KEY`). Claude (`claude-opus-5-5`) answers using only those facts, under a system prompt that requires it to:
+  - cite `[run:<id>]`;
+  - keep surface, air and UTCI temperatures distinct;
+  - call HVI relative and the outlook unofficial;
+  - call costs placeholders;
+  - label synthetic data.
+- **Citation check.** Cited run IDs are checked against the facts, and any unknown ID is shown to the user as unverified.
+- **Without credentials, or if the model declines.** A rule-based engine answers each topic the question names (up to three) from the same facts.
+- **Security.** Credentials are resolved by the Anthropic SDK on the server. They are never logged, never returned and never entered in the browser.
+
+## 18. Validation Lab: what the app serves, against what it never saw
+
+Code: `backend/validation/errormap.py`.
+- **Served maps.** The exact surface map the API serves at the overpass hour (physics + ML as applied over the day) is compared, pixel by pixel, with each held-out Landsat scene. Reported:
+  - RMSE, MAE, R² and bias, pooled and per day;
+  - pattern RMSE, with each day's offset removed;
+  - error per dominant land cover;
+  - the error histogram;
+  - a map of the mean error per cell.
+- **No leakage.** The held-out scenes (every n-th by date) are never used to fit physics parameters, the ML layer or the baselines.
+- **Baselines** (pattern RMSE):
+  - *uniform*: the same temperature everywhere;
+  - *land-cover regression*: least squares of each training scene's anomaly on the six land-cover fractions, applied to the held-out days.
+- **Ablation:**
+  1. literature priors;
+  2. calibrated physics;
+  3. physics + ML as evaluated in training;
+  4. the served maps.
+
+  If stages 3 and 4 differ, training and serving have diverged.
+- **Measured values.** In [`RESULTS.md`](RESULTS.md), generated by code with run IDs.
 
 ## References
 

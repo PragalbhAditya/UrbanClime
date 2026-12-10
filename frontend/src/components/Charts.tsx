@@ -9,7 +9,7 @@ export function Scatter({ points, label }: { points: [number, number][]; label: 
   const ticks = [lo, (lo + hi) / 2, hi]
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[280px]" role="img" aria-label={`${label}: observed versus model with 1:1 line`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="uc-chart w-full max-w-[280px]" role="img" aria-label={`${label}: observed versus model with 1:1 line`}>
         <line x1={x(lo)} y1={y(lo)} x2={x(hi)} y2={y(hi)} stroke="#1F2433" strokeDasharray="4 3" />
         {points.slice(0, 1500).map(([o, mo], i) => <circle key={i} cx={x(o)} cy={y(mo)} r={1.8} fill="#2F6690" fillOpacity={0.45} />)}
         <line x1={m} y1={H - m} x2={W - 10} y2={H - m} stroke="#8A93A3" />
@@ -19,7 +19,7 @@ export function Scatter({ points, label }: { points: [number, number][]; label: 
         <text x={(W + m) / 2} y={H - 4} fontSize="11" textAnchor="middle" fill="#1F2433">Observed °C</text>
         <text x={11} y={(H - m) / 2} fontSize="11" textAnchor="middle" fill="#1F2433" transform={`rotate(-90 11 ${(H - m) / 2})`}>Model °C</text>
       </svg>
-      <figcaption className="text-xs text-[#3D4456]">{label}. Dashed line: perfect agreement.</figcaption>
+      <figcaption className="text-xs text-(--ink-2)">{label}. Dashed line: perfect agreement.</figcaption>
     </figure>
   )
 }
@@ -32,7 +32,7 @@ export function BiasByHour({ rows }: { rows: { hour: number; bias: number }[] })
   const y0 = (H - 18) / 2
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[300px]" role="img" aria-label="Model minus observed bias by hour of day">
+      <svg viewBox={`0 0 ${W} ${H}`} className="uc-chart w-full max-w-[300px]" role="img" aria-label="Model minus observed bias by hour of day">
         <line x1={m} y1={y0} x2={W - 4} y2={y0} stroke="#8A93A3" />
         {rows.map(r => {
           const h = (Math.abs(r.bias) / max) * (y0 - 6)
@@ -42,7 +42,7 @@ export function BiasByHour({ rows }: { rows: { hour: number; bias: number }[] })
         <text x={m - 4} y={12} fontSize="10" textAnchor="end" fill="#3D4456">+{max.toFixed(1)}</text>
         <text x={m - 4} y={H - 22} fontSize="10" textAnchor="end" fill="#3D4456">−{max.toFixed(1)}</text>
       </svg>
-      <figcaption className="text-xs text-[#3D4456]">Bias by hour (model − observed, °C). Red: model too warm.</figcaption>
+      <figcaption className="text-xs text-(--ink-2)">Bias by hour (model − observed, °C). Red: model too warm.</figcaption>
     </figure>
   )
 }
@@ -55,8 +55,8 @@ export function ShapBars({ rows }: { rows: { feature: string; mean_abs: number }
       {rows.slice(0, 10).map(r => (
         <li key={r.feature} className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-2">
           <span className="truncate">{r.feature.replace(/_/g, ' ')}</span>
-          <span className="h-2.5 rounded-sm bg-[#2F6690]" style={{ width: `${(r.mean_abs / max) * 100}%` }} aria-hidden />
-          <span className="text-right tabular-nums text-[#3D4456]">{r.mean_abs.toFixed(2)} °C</span>
+          <span className="h-2.5 rounded-sm bg-(--river)" style={{ width: `${(r.mean_abs / max) * 100}%` }} aria-hidden />
+          <span className="text-right tabular-nums text-(--ink-2)">{r.mean_abs.toFixed(2)} °C</span>
         </li>
       ))}
     </ul>

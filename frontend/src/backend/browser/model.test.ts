@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Intervention } from '../types'
 import { makeCity, NX, NY, PAVED, ROOF, WATER } from './city'
-import { applyEdit, baseSurface, DAYS, simulate } from './model'
+import { applyEdit, baseSurface, BROWSER_KINDS, DAYS, simulate } from './model'
 
 const city = makeCity(42)
 const base = baseSurface(city)
@@ -35,7 +34,7 @@ describe('toy diurnal model sanity', () => {
 
 describe('what-if edits', () => {
   const cells = dense.slice(0, 120).concat([...Array(NX * NY).keys()].filter(k => city.fr[3][k] > 0.5).slice(0, 80))
-  const kinds: Intervention[] = ['trees', 'park', 'water', 'cool_roof']
+  const kinds = BROWSER_KINDS
   it.each(kinds)('%s cools and never warms the edited cells', kind => {
     const { s } = applyEdit(base, cells, kind, 0.6)
     const after = simulate(s, day)

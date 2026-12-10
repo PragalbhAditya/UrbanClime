@@ -21,7 +21,7 @@ class Polygon(BaseModel):
 
 class WhatIfRequest(BaseModel):
     date: str = Field(..., examples=["2025-05-20"])
-    type: Literal["trees", "park", "water", "cool_roof"]
+    type: Literal["trees", "park", "water", "cool_roof", "green_roof", "depave", "greening"]
     intensity: float = Field(..., ge=0, le=1, description="added canopy / green / water fraction, or share of roofs coated")
     polygon: Polygon
     save: bool = False

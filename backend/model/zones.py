@@ -3,7 +3,7 @@
 risk = 100 * t * sqrt(p)
   t = (zone mean Ts - min over zones) / (max - min)          normalised heat, 0..1
   p = E / max E,  E = population + w * vulnerable population  normalised exposure, 0..1 (w = 1 by default:
-      under-5s and over-65s count twice)
+      under-5s and older residents count twice)
 so risk lies in [0, 100]. Zones with less than 50 % land (mostly river) are excluded.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ import numpy as np
 from core.grid import Grid
 
 RISK_FORMULA = ("risk = 100 × t × √p, where t = (zone mean Ts − min) / (max − min) across zones and "
-                "p = E / max E with exposed population E = residents + w × (under-5 + 65+ residents), w = {w}")
+                "p = E / max E with exposed population E = residents + w × (under-5 + older residents: 60+ in HRSL open data, 65+ in WorldPop), w = {w}")
 
 
 @dataclass

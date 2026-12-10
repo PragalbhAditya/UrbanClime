@@ -11,7 +11,16 @@ Interventions (intensity I in [0, 1], cell coverage w in [0, 1]):
              50 % trees + 50 % irrigated grass (EF 0.6 (0.5-0.7), NDVI 0.7)
   water      w*I of the non-water area becomes open water (EF 0.8 (0.7-0.9))
   cool_roof  roof albedo -> alpha + w*I*(0.65 (0.55-0.75) - alpha); roof emissivity -> max(current, 0.90)
+  green_roof share s = w*I of roofs greened: roof EF -> blend towards 0.40 (0.25-0.55, irrigated extensive green
+             roof, assumed), roof albedo/emissivity -> blend towards the calibrated grass values
+  depave     w*I of the paving becomes (rain-fed) grass; greening: w*I of bare ground becomes (rain-fed) grass
 Assumptions are returned with every result; low/high-effect assumption sets give a range.
+
+Beyond temperature, every result carries (all from the same runs, nothing per-intervention assumed except costs):
+  water      added evapotranspiration on the modelled day: sum_h dLE_h * 3600 s / lambda, x cell area (litres/day)
+  benefit    residents of cells whose 2 m air temperature drops by >= 0.1 deg C at the hottest hour (and of edited
+             cells whose surface drops by >= 1 deg C); person-degrees of air cooling
+  cost       treated area x unit costs from config.yaml (interventions.unit_cost) — documented assumptions, with source
 """
 from __future__ import annotations
 
@@ -29,10 +38,22 @@ from model import airtemp, seb
 from model.params import BARE, LOWVEG, PAVED, ROOF, TREE, WATER, Params
 from model.surface import NDMI_REF, NDVI_REF, NDWI_REF, Surface, build_columns, coupling, tile_ef
 
-TYPES = ("trees", "park", "water", "cool_roof")
+TYPES = ("trees", "park", "water", "cool_roof", "green_roof", "depave", "greening")
 VARIANTS = {  # central, low-effect, high-effect assumption values
     "k_shade": (0.5, 0.3, 0.7), "irrigated_ef": (0.6, 0.5, 0.7), "water_ef": (0.8, 0.7, 0.9),
-    "cool_albedo": (0.65, 0.55, 0.75),
+    "cool_albedo": (0.65, 0.55, 0.75), "green_roof_ef": (0.40, 0.25, 0.55),
+}
+LAMBDA_V = 2.45e6            # J/kg latent heat of vaporisation
+AIR_BENEFIT_C = -0.1         # a resident "benefits" if 2 m air temperature drops by at least 0.1 deg C
+SURFACE_BENEFIT_C = -1.0     # ... or (edited cells) surface temperature drops by at least 1 deg C
+MAINTENANCE = {
+    "trees": "Watering for the first 2-3 years, tree guards, pruning; survival monitoring.",
+    "park": "Irrigation through the dry season, mowing, litter and path upkeep, security.",
+    "water": "Inflow and water-quality management, desilting, mosquito control, edge safety.",
+    "cool_roof": "Cleaning; reflectance falls as coatings soil and age, so recoat every few years.",
+    "green_roof": "Irrigation in the dry season, weeding, drainage checks; needs roof load-bearing capacity.",
+    "depave": "Mowing or shrub care; drainage; protecting the area from re-paving or parking.",
+    "greening": "Establishment watering, mowing, protection from encroachment.",
 }
 LITERATURE = {
     "trees": "Urban trees: land SURFACE temperature 0-4 K (southern Europe) to 8-12 K (central Europe) below continuous "
@@ -43,6 +64,13 @@ LITERATURE = {
              "its surroundings at night.",
     "cool_roof": "Cool roofs: average urban AIR temperature drops ~0.1-0.33 K (mean ~0.2 K) per 0.1 rise in roof "
                  "albedo; city-wide albedo increases ~0.3 K average, ~0.9 K peak per 0.1 (Santamouris 2014).",
+    "green_roof": "Green roofs mainly cool the ROOF SURFACE and the building below; their effect on street-level AIR "
+                  "temperature is small unless many roofs are greened and irrigated (Santamouris 2014 review).",
+    "depave": "Replacing paving with vegetation cools mainly through evapotranspiration, which needs soil moisture; "
+              "canopy and impervious cover interact (Ziter et al. 2019). Rain-fed grass gives little cooling in the "
+              "dry pre-monsoon season.",
+    "greening": "Vegetating bare ground cools through evapotranspiration only when soil water is available; without "
+                "irrigation the pre-monsoon effect is small (qualitative; no single published range applies).",
 }
 
 
@@ -116,6 +144,7 @@ def apply_edit(surf: Surface, w: np.ndarray, kind: str, intensity: float, prm: P
     old = fr.copy()
     notes = []
     irrigated = 0.0
+    treated = np.zeros(s.n)
     if kind == "trees":
         k_shade = VARIANTS["k_shade"][variant]
         d = w * np.minimum(intensity, fr[PAVED] + fr[LOWVEG] + fr[BARE])
@@ -156,6 +185,29 @@ def apply_edit(surf: Surface, w: np.ndarray, kind: str, intensity: float, prm: P
                  f"({intensity:.0%} of roofs coated with an aged cool coating, albedo {a_cool})",
                  f"roof emissivity → {max(prm.eps[ROOF], 0.90):.2f} (coatings are high-emissivity); roof fraction and "
                  "other surfaces unchanged"]
+    elif kind == "green_roof":
+        ef_g = VARIANTS["green_roof_ef"][variant]
+        share = w * intensity
+        s.roof_ef = prm.ef0[ROOF] + share * (ef_g - prm.ef0[ROOF])
+        s.roof_alpha = prm.alpha[ROOF] + share * (prm.alpha[LOWVEG] - prm.alpha[ROOF])
+        s.roof_eps = prm.eps[ROOF] + share * (max(prm.eps[LOWVEG], prm.eps[ROOF]) - prm.eps[ROOF])
+        treated = share * fr[ROOF]
+        notes = [f"{intensity:.0%} of roofs greened (irrigated extensive green roof, ASSUMED evaporative fraction "
+                 f"{ef_g}); roof albedo and emissivity blend towards the calibrated grass values "
+                 f"({prm.alpha[LOWVEG]:.2f}, {prm.eps[LOWVEG]:.2f})",
+                 "roof thermal mass unchanged (substrate mass not modelled)"]
+    elif kind in ("depave", "greening"):
+        src = PAVED if kind == "depave" else BARE
+        d = w * intensity * fr[src]
+        fr, _ = _move(fr, d, (src,), LOWVEG)
+        treated = d
+        notes = [f"{intensity:.0%} of the {'paving' if kind == 'depave' else 'bare ground'} becomes rain-fed grass "
+                 f"(low-vegetation class, evaporative fraction from its NDVI and moisture, not irrigated)"]
+    if kind in ("trees", "park", "water"):
+        treated = d
+    elif kind == "cool_roof":
+        treated = w * intensity * old[ROOF]
+    s.extra["treated"] = treated
     dfr = fr - old
     s.fr = fr
     s.ndvi = s.ndvi + np.tensordot(NDVI_REF, dfr, 1) + (0.7 - NDVI_REF[LOWVEG]) * irrigated   # irrigated grass is greener
@@ -171,6 +223,20 @@ def _columns(surf: Surface, prm: Params) -> seb.Columns:
         p = prm.copy()
         p.ef0[WATER] = surf.extra["water_ef"]
     return build_columns(surf, p)
+
+
+def costing(kind: str, treated_m2: float, cfg: dict | None = None) -> dict:
+    """Capital and yearly maintenance from config.yaml unit costs (documented assumptions, returned with source)."""
+    from core.config import load_config
+    iv = (cfg or {}).get("interventions") or load_config().get("interventions") or {}
+    u = (iv.get("unit_cost") or {}).get(kind)
+    if not u:
+        return {"available": False, "note": f"no unit cost configured for {kind} (config.yaml: interventions.unit_cost)",
+                "treated_m2": round(treated_m2)}
+    return {"available": True, "currency": iv.get("currency", "INR"), "treated_m2": round(treated_m2),
+            "capital": round(treated_m2 * u["capital"]), "maintenance_per_year": round(treated_m2 * u["maintenance"]),
+            "unit_capital": u["capital"], "unit_maintenance": u["maintenance"], "basis": u.get("basis", "m² treated"),
+            "source": iv.get("cost_source", "not documented")}
 
 
 def scenario_id(req: dict) -> str:
@@ -192,14 +258,17 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
     colsets = [_columns(s, prm) for s in surfaces]
     big = seb.Columns(**{a: np.concatenate([getattr(c, a) for c in colsets]) for a in colsets[0].__dict__})
     hrs = list(range(24)) + [ctx.overpass_hour]
-    tile_all = seb.integrate(big, f, [f.hour_index(h) for h in hrs], deadline=deadline)["ts"]
+    integ = seb.integrate(big, f, [f.hour_index(h) for h in hrs], diagnostics=True, deadline=deadline)
+    tile_all, le_all = integ["ts"], integ["fluxes"]["le"]
     ta_ref = np.stack([f.at(int(round(f.hour_index(h))))["ta"] for h in range(24)])     # (24, k)
-    ts_sets, a_sets, start = [], [], 0
+    ts_sets, a_sets, et_sets, start = [], [], [], 0
     for c in colsets:
         tile = tile_all[:, start:start + c.n]
+        le = np.nan_to_num(le_all[:24, start:start + c.n])
         start += c.n
         ts_sets.append(seb.mix_cells(c, tile, k))                                   # (25, k) K
         a_sets.append(prm.ta_gamma * seb.cell_sum(c, coupling(c)[None] * (tile[:24] - ta_ref[:, c.cell]), k))
+        et_sets.append(seb.cell_sum(c, le, k).sum(0) * 3600 / LAMBDA_V)             # (k,) mm/day = L/m2/day
     d_ts = [ts - ts_sets[0] for ts in ts_sets[1:]]                                   # central, low, high
     d_a = [a - a_sets[0] for a in a_sets[1:]]
     ml_flag, ml_note = False, None
@@ -259,6 +328,32 @@ def run(ctx, req: dict, max_km2: float = 25.0, deadline: float | None = None) ->
         "mean_by_hour": {"ts": [round(mean_at(d_ts[0], h), 3) for h in range(24)],
                          "ta": [round(mean_at(ta_cells[0], h), 3) for h in range(24)]},
     }
+    # ---- water, benefit, cost (from the same runs; costs are config assumptions)
+    cell_m2 = grid.cell ** 2
+    water = [float(((e - et_sets[0]) * cell_m2).sum()) for e in et_sets[1:]]     # litres/day: central, low, high
+    pop_w = ctx.st.pop.reshape(grid.ny, grid.nx)[r0:r1, c0:c1]
+    vul_w = ctx.st.vuln.reshape(grid.ny, grid.nx)[r0:r1, c0:c1]
+
+    def benefit(d_air):
+        hit = d_air[peak_hour] <= AIR_BENEFIT_C
+        return int(round(float(pop_w[hit].sum()))), float((pop_w * np.clip(-d_air[peak_hour], 0, None)).sum())
+    ben = [benefit(d) for d in d_ta]
+    surf_hit = d_ts[0][peak_hour] <= SURFACE_BENEFIT_C
+    treated_m2 = float((edits[0][0].extra["treated"] * cell_m2).sum())
+    summary["water"] = {
+        "added_et_litres_per_day": round(water[0]), "range": sorted([round(water[1]), round(water[2])]),
+        "note": "Added evapotranspiration on the modelled day from the model's latent heat flux (≈ irrigation need "
+                "in the dry pre-monsoon season; rainfall not counted). Negative = less evaporation than before."}
+    summary["benefit"] = {
+        "population_air_cooled": ben[0][0], "range": sorted([ben[1][0], ben[2][0]]),
+        "vulnerable_air_cooled": int(round(float(vul_w[d_ta[0][peak_hour] <= AIR_BENEFIT_C].sum()))),
+        "person_degc": round(ben[0][1], 1), "air_threshold_c": AIR_BENEFIT_C,
+        "population_surface_cooled": int(round(float(ctx.st.pop[cov.cells][surf_hit].sum()))),
+        "surface_threshold_c": SURFACE_BENEFIT_C, "hour": peak_hour,
+        "note": "Residents of 100 m cells whose modelled 2 m air temperature drops by at least 0.1 °C at the hottest "
+                "hour. A modelled estimate of who is affected, not a health outcome."}
+    summary["cost"] = costing(kind, treated_m2, getattr(ctx, "cfg", None))
+    summary["maintenance"] = MAINTENANCE[kind]
     reasons = []
     if cov.area_km2 > 4:
         reasons.append(f"large edit ({cov.area_km2:.1f} km² > 4 km²): neighbourhood feedbacks are not modelled")

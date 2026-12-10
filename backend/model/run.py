@@ -114,10 +114,12 @@ def winds(f: F.Forcing, ts_cell: np.ndarray, ta_ref: np.ndarray) -> list[tuple[f
     return [(float(uu[h]), float(vv[h]), bool(stable[h])) for h in range(24)]
 
 
-def physics_day(cfg: dict, date: str, st: Static, prm: P.Params, surf: Surface | None = None) -> dict:
-    """Physics for all cells: tile Ts at 24 hours + overpass, cell Ts, excess A and Ta (all K, flat cells)."""
+def physics_day(cfg: dict, date: str, st: Static, prm: P.Params, surf: Surface | None = None,
+                f: F.Forcing | None = None) -> dict:
+    """Physics for all cells: tile Ts at 24 hours + overpass, cell Ts, excess A and Ta (all K, flat cells).
+    `f` overrides the cached archive forcing (used by the forecast)."""
     surf = surf or st.surface()
-    f = forcing_for(cfg, date, st)
+    f = f or forcing_for(cfg, date, st)
     cols = build_columns(surf, prm)
     hrs = HOURS + [overpass_hour(cfg)]
     tile = simulate(cols, f, hrs)
@@ -160,7 +162,8 @@ def load_ml(cfg: dict):
 
 
 def day_surface(cfg: dict, date: str, st: Static) -> Surface:
-    """Static surface with that day's observed water extent (scene band) or the pre-monsoon composite."""
+    """Static surface with that day's observed state where the scene is clear — NDVI, NDWI, NDMI and water extent,
+    exactly as calibration and the ML layer saw them (build_sceneset) — and the composites elsewhere."""
     from model.surface import apply_water
     surf = st.surface()
     scene = cache_dir(cfg) / "scenes" / f"{date}.tif"
@@ -168,7 +171,12 @@ def day_surface(cfg: dict, date: str, st: Static) -> Surface:
     water = None
     if scene.exists():
         arr, _ = read_layer(scene)
-        water = arr[6].reshape(-1) if arr.shape[0] > 6 else None
+        b = arr.reshape(arr.shape[0], -1)
+        clear = np.isfinite(b[0]) & (np.nan_to_num(b[1]) >= 0.5)
+        for attr, band in (("ndvi", 2), ("ndwi", 3), ("ndmi", 5)):
+            if b.shape[0] > band and getattr(surf, attr) is not None:
+                setattr(surf, attr, np.where(clear & np.isfinite(b[band]), b[band], getattr(surf, attr)))
+        water = b[6] if b.shape[0] > 6 else None
     if water is None and comp.exists():
         water = read_layer(comp)[0].reshape(-1)
     if water is not None:
@@ -176,21 +184,25 @@ def day_surface(cfg: dict, date: str, st: Static) -> Surface:
     return surf
 
 
-def run_date(cfg: dict, date: str, st: Static, prm: P.Params) -> dict:
-    t0 = time.perf_counter()
+def served_day(cfg: dict, date: str, st: Static, prm: P.Params) -> tuple[np.ndarray, np.ndarray, dict, str]:
+    """The served product for one day: Ts (deg C, (24, n)) = physics + ML correction when shipped, physics Ts,
+    the physics output and the ML note. run_date writes exactly this; the error map evaluates it."""
     surf = day_surface(cfg, date, st)
     out = physics_day(cfg, date, st, prm, surf)
     ts_phys = out["ts"] - 273.15
-    ts = ts_phys.copy()
     ml = load_ml(cfg)
-    ml_note = "physics only (no ML layer trained)"
     if ml is not None and ml.shipped:
         from ml.apply import correction_by_hour
-        corr = correction_by_hour(ml, cfg, st, out, surf)
-        ts = ts + corr
-        ml_note = "physics + ML residual correction (daylight hours, scaled by shortwave; none at night)"
-    elif ml is not None:
-        ml_note = f"physics only — ML not shipped: {ml.reason}"
+        return (ts_phys + correction_by_hour(ml, cfg, st, out, surf), ts_phys, out,
+                "physics + ML residual correction (daylight hours, scaled by shortwave; none at night)")
+    note = f"physics only — ML not shipped: {ml.reason}" if ml is not None else "physics only (no ML layer trained)"
+    return ts_phys, ts_phys, out, note
+
+
+def run_date(cfg: dict, date: str, st: Static, prm: P.Params) -> dict:
+    t0 = time.perf_counter()
+    ts, ts_phys, out, ml_note = served_day(cfg, date, st, prm)
+    ml = load_ml(cfg)
     ny, nx = st.grid.shape
     d = runs_dir(cfg) / date
     src = data_source(cfg)

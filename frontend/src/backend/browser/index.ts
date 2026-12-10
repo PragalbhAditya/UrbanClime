@@ -6,7 +6,7 @@ import { parseLoggerCsv } from '../../lib/csv'
 import { blockZones, RISK_FORMULA, rankZones, zoneTable } from '../../lib/zones'
 import type { AboutInfo, Backend, DayFields, GridInfo, HotspotQuery, LoggerResult, ValidationReport, WhatIfRequest, WhatIfResult, ZoneRow } from '../types'
 import { BOUNDS, cellLatLng, DLAT, DLNG, makeCity, NX, NY, WATER } from './city'
-import { applyEdit, baseSurface, DAYS, simulate, type Surface } from './model'
+import { applyEdit, baseSurface, BROWSER_KINDS, DAYS, simulate, type BrowserIntervention, type Surface } from './model'
 
 
 function percentileRange(arrs: Float32Array[]): [number, number] {
@@ -63,6 +63,7 @@ export class BrowserBackend implements Backend {
     const t0 = performance.now()
     const d = DAYS.find(x => x.date === req.date)
     if (!d) throw new Error(`No modelled day ${req.date}.`)
+    if (!BROWSER_KINDS.includes(req.type as BrowserIntervention)) throw new Error(`${req.type} needs the server model (make serve).`)
     if (req.polygon.length < 3) throw new Error('Draw at least three points.')
     const area = areaKm2(req.polygon)
     if (area > 25) throw new Error(`The shape covers ${area.toFixed(1)} km²; the limit is 25 km².`)
@@ -76,7 +77,7 @@ export class BrowserBackend implements Backend {
     }
     if (!cells.length) throw new Error('The shape does not cover any 100 m cell of the modelled area.')
     const base = await this.day(req.date)
-    const runs = [0, 1, 2].map(v => applyEdit(this.base, cells, req.type, req.intensity, v))
+    const runs = [0, 1, 2].map(v => applyEdit(this.base, cells, req.type as BrowserIntervention, req.intensity, v))
     const sims = runs.map(r => simulate(r.s, d))
     const deltas = sims.map(sm => ({ ts: sm.ts.map((a, h) => a.map((v, i) => v - base.ts[h][i])), ta: sm.ta.map((a, h) => a.map((v, i) => v - base.ta[h][i])) }))
     const meanAt = (arrs: Float32Array[], h: number) => cells.reduce((s, k) => s + arrs[h][k], 0) / cells.length

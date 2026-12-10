@@ -6,3 +6,9 @@ export const signed = (v: number | null | undefined, d = 1) =>
 export const people = (v: number) => (v >= 1e5 ? `${(v / 1e5).toFixed(1)} lakh` : Math.round(v).toLocaleString('en-IN'))
 export const fileStamp = (date: string, hour: number, scenario: string, source: string) =>
   `${date}_${String(hour).padStart(2, '0')}00_${scenario.replace(/[^a-z0-9-]+/gi, '-')}_${source}`
+/** [min, max] of the finite values (no spread: grids exceed the argument limit). */
+export function extent(a: ArrayLike<number>): [number, number] {
+  let lo = Infinity, hi = -Infinity
+  for (let i = 0; i < a.length; i++) { const v = a[i]; if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v } }
+  return lo <= hi ? [lo, hi] : [0, 1]
+}

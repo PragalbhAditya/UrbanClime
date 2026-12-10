@@ -42,6 +42,7 @@ class Surface:
     roof_alpha: np.ndarray = None   # (n,) override (cool roofs), NaN = class value
     roof_eps: np.ndarray = None
     lowveg_ef: np.ndarray = None    # (n,) override (irrigated park grass), NaN = from NDVI
+    roof_ef: np.ndarray = None      # (n,) override (green roofs), NaN = class value
     ndmi: np.ndarray = None         # (n,) moisture index; None -> class-mix estimate
     extra: dict = field(default_factory=dict)
 
@@ -52,6 +53,7 @@ class Surface:
         self.roof_alpha = nan.copy() if self.roof_alpha is None else self.roof_alpha
         self.roof_eps = nan.copy() if self.roof_eps is None else self.roof_eps
         self.lowveg_ef = nan.copy() if self.lowveg_ef is None else self.lowveg_ef
+        self.roof_ef = nan.copy() if self.roof_ef is None else self.roof_ef
         self.ndmi = np.tensordot(NDMI_REF, self.fr, 1) if self.ndmi is None else self.ndmi
 
     @property
@@ -60,7 +62,8 @@ class Surface:
 
     def take(self, idx) -> "Surface":
         return Surface(self.fr[:, idx], self.height[idx], self.ndvi[idx], self.ndwi[idx], self.paved_sw[idx],
-                       self.roof_alpha[idx], self.roof_eps[idx], self.lowveg_ef[idx], self.ndmi[idx], dict(self.extra))
+                       self.roof_alpha[idx], self.roof_eps[idx], self.lowveg_ef[idx], self.roof_ef[idx], self.ndmi[idx],
+                       dict(self.extra))
 
     def copy(self) -> "Surface":
         return self.take(np.arange(self.n))
@@ -108,6 +111,7 @@ def tile_ef(s: Surface, p: Params) -> np.ndarray:
     ef[LOWVEG] = p.ef0[LOWVEG] + p.b_ndvi * (ndvi_veg(s) - 0.45) + p.b_ndmi * moist
     ef[LOWVEG] = np.where(np.isnan(s.lowveg_ef), ef[LOWVEG], s.lowveg_ef)
     ef[BARE] = p.ef0[BARE] + p.b_ndmi * moist
+    ef[ROOF] = np.where(np.isnan(s.roof_ef), ef[ROOF], s.roof_ef)
     return np.clip(ef, 0.0, 0.95)
 
 

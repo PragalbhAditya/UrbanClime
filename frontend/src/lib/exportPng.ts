@@ -1,5 +1,5 @@
 import type { GridInfo } from '../backend/types'
-import { cssGradient, deltaColor, tempColor, type Scale } from './colors'
+import { COLOR, type Scale } from './colors'
 import { fileStamp, hourLabel } from './format'
 import { paint } from './render'
 
@@ -54,7 +54,7 @@ export async function mapPng(s: PngSpec): Promise<{ blob: Blob; name: string }> 
   const lw = 420
   const grad = g.createLinearGradient(pad, 0, pad + lw, 0)
   for (let i = 0; i <= 10; i++) {
-    const [r, gg, b] = (s.scale.kind === 'temp' ? tempColor : deltaColor)(i / 10)
+    const [r, gg, b] = COLOR[s.scale.kind](i / 10)
     grad.addColorStop(i / 10, `rgb(${r},${gg},${b})`)
   }
   g.fillStyle = grad
@@ -72,5 +72,3 @@ export async function mapPng(s: PngSpec): Promise<{ blob: Blob; name: string }> 
   const blob = await new Promise<Blob>((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'))
   return { blob, name: `urbanclime_map_${fileStamp(s.date, s.hour, s.scenario, s.grid.dataSource)}.png` }
 }
-
-export { cssGradient }

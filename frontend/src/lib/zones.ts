@@ -2,9 +2,9 @@ import type { LatLng, ZoneRow } from '../backend/types'
 
 /** 1 km zones (10 x 10 cells), ranking and heat risk.
  *  risk = 100 · t · √p, t = zone mean Ts normalised across zones, p = exposed population / largest zone's,
- *  exposed = residents + w · vulnerable residents (under-5 and 65+), w = 1. Zones < 50 % land are excluded. */
+ *  exposed = residents + w · vulnerable residents (under-5 and older: 60+ HRSL, 65+ WorldPop), w = 1. Zones < 50 % land are excluded. */
 export const RISK_FORMULA =
-  'risk = 100 × t × √p, where t = (zone mean Ts − lowest zone mean) / (highest − lowest) and p = exposed population ÷ the largest zone’s. Exposed population = residents + vulnerable residents (under-5 and over-65 count twice).'
+  'risk = 100 × t × √p, where t = (zone mean Ts − lowest zone mean) / (highest − lowest) and p = exposed population ÷ the largest zone’s. Exposed population = residents + vulnerable residents (under-5 and older residents count twice).'
 
 export interface ZoneDef { labels: Int32Array; ids: string[]; names: string[]; polygons: LatLng[][] }
 

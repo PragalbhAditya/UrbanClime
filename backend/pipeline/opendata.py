@@ -117,6 +117,8 @@ def block_mean(a: np.ndarray, factor: int) -> np.ndarray:
 def read_window(url: str, grid: Grid, margin_m: float = 300.0):
     """Read the window of a remote raster covering `grid`. Returns (dn, window transform, crs, nodata)."""
     with rasterio.Env(**GDAL_ENV), rasterio.open(url) as src:
+        if src.crs is None:
+            raise ValueError(f"{url}: the file declares no CRS; refusing to guess its georeferencing")
         xs = [grid.x0 - margin_m, grid.x0 + grid.nx * grid.cell + margin_m]
         ys = [grid.y_top - grid.ny * grid.cell - margin_m, grid.y_top + margin_m]
         t = Transformer.from_crs(grid.crs, src.crs, always_xy=True)
@@ -134,6 +136,8 @@ def read_window(url: str, grid: Grid, margin_m: float = 300.0):
 
 def to_grid(arr: np.ndarray, transform, crs, grid: Grid, resampling=Resampling.average) -> np.ndarray:
     """Reproject a float array (NaN = ignore) onto the grid. 'average' = area-weighted mean of valid pixels."""
+    if crs is None:
+        raise ValueError("source raster has no CRS; refusing to guess its georeferencing")
     out = np.full(grid.shape, np.nan, np.float32)
     reproject(arr.astype(np.float32), out, src_transform=transform, src_crs=crs, dst_transform=grid.transform,
               dst_crs=grid.crs, resampling=resampling, src_nodata=np.nan, dst_nodata=np.nan)

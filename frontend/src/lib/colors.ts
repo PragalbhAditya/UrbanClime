@@ -23,20 +23,35 @@ function lerp(stops: RGB[], t: number): RGB {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f].map(Math.round) as RGB
 }
 
+// viridis, sampled: indices (HVI, data quality, stability). A different hue path from inferno so an index map is never
+// mistaken for a temperature map.
+const VIRIDIS: RGB[] = [
+  [68, 1, 84], [72, 36, 117], [65, 68, 135], [53, 95, 141], [42, 120, 142], [33, 145, 140], [34, 168, 132],
+  [68, 191, 112], [122, 209, 81], [189, 223, 38], [253, 231, 37],
+]
+
 export const tempColor = (t: number) => lerp(INFERNO, t)
 export const deltaColor = (t: number) => lerp(RDBU, t)
+export const seqColor = (t: number) => lerp(VIRIDIS, t)
+export const COLOR = { temp: tempColor, delta: deltaColor, seq: seqColor }
+/** Okabe–Ito: unordered categories (e.g. which HVI component dominates). */
+export const OKABE: RGB[] = [[230, 159, 0], [86, 180, 233], [204, 121, 167], [0, 158, 115], [240, 228, 66], [213, 94, 0]]
 
 /** 256-entry lookup tables, RGBA. */
-export function lut(kind: 'temp' | 'delta'): Uint8ClampedArray {
+export function lut(kind: Scale['kind']): Uint8ClampedArray {
   const out = new Uint8ClampedArray(256 * 4)
   for (let i = 0; i < 256; i++) {
-    const [r, g, b] = (kind === 'temp' ? tempColor : deltaColor)(i / 255)
+    const [r, g, b] = COLOR[kind](i / 255)
     out.set([r, g, b, 255], i * 4)
   }
   return out
 }
 
-export interface Scale { kind: 'temp' | 'delta'; min: number; max: number }
+/** unit defaults to °C. cats: value v (an integer) is drawn as cats[v]; min/max are then unused. */
+export interface Scale { kind: 'temp' | 'delta' | 'seq'; min: number; max: number; unit?: string; cats?: { label: string; rgb: RGB }[]; note?: string }
+
+/** n evenly spaced colours of a scale, for ordered categories (e.g. HVI Very low … Very high). */
+export const steps = (n: number, kind: Scale['kind'] = 'seq') => Array.from({ length: n }, (_, i) => COLOR[kind](n === 1 ? 1 : i / (n - 1)))
 
 export function deltaScale(values: ArrayLike<number>[]): Scale {
   let m = 0
@@ -66,8 +81,8 @@ export function simulate(rgb: RGB, kind: keyof typeof CVD): RGB {
     .map(c => Math.round(Math.min(255, Math.max(0, toS(Math.min(1, Math.max(0, c))))))) as RGB
 }
 
-export const cssGradient = (kind: 'temp' | 'delta') =>
+export const cssGradient = (kind: Scale['kind']) =>
   `linear-gradient(to right, ${Array.from({ length: 11 }, (_, i) => {
-    const [r, g, b] = (kind === 'temp' ? tempColor : deltaColor)(i / 10)
+    const [r, g, b] = COLOR[kind](i / 10)
     return `rgb(${r},${g},${b}) ${i * 10}%`
   }).join(', ')})`

@@ -9,19 +9,19 @@ function MetricRow({ m }: { m: Metrics }) {
   const cells: [string, string][] = [['RMSE', `${fmt(m.rmse, 2)} °C`], ['MAE', `${fmt(m.mae, 2)} °C`], ['R²', fmt(m.r2, 2)], ['Bias', `${fmt(m.bias, 2)} °C`], ['Pairs', String(m.n)]]
   return (
     <dl className="mt-2 grid grid-cols-5 gap-2 text-center">
-      {cells.map(([k, v]) => <div key={k} className="rounded bg-[#F1F3F7] p-2"><dt className="text-xs text-[#3D4456]">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}
+      {cells.map(([k, v]) => <div key={k} className="rounded bg-(--sunken) p-2"><dt className="text-xs text-(--ink-2)">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}
     </dl>
   )
 }
 
 function SourceCard({ title, b }: { title: string; b: SourceBlock }) {
   return (
-    <section className="rounded-md border border-[#D5D9E0] bg-white p-4" aria-labelledby={`h-${title}`}>
+    <section className="rounded-md border border-(--rule) bg-(--panel) p-4" aria-labelledby={`h-${title}`}>
       <h2 id={`h-${title}`} className="font-semibold">{title}</h2>
       {!b.available || !b.metrics ? <Empty>{b.note || 'No ground truth available for this source yet.'}</Empty> : <>
         <MetricRow m={b.metrics} />
-        {b.extra?.map(x => <p key={x} className="mt-2 text-sm text-[#3D4456]">{x}</p>)}
-        <p className="mt-2 text-sm text-[#3D4456]">{b.note}</p>
+        {b.extra?.map(x => <p key={x} className="mt-2 text-sm text-(--ink-2)">{x}</p>)}
+        <p className="mt-2 text-sm text-(--ink-2)">{b.note}</p>
         <div className="mt-3 flex flex-wrap gap-6">
           {b.scatter && b.scatter.length > 0 && <Scatter points={b.scatter} label={`${title}, observed vs model`} />}
           {b.byHour && b.byHour.length > 0 && <BiasByHour rows={b.byHour} />}
@@ -61,18 +61,18 @@ export function ValidationView({ report, loading, error, onUpload, retry }: {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <h1 className="text-xl font-semibold">How well does the model match measurements?</h1>
-      <p className="max-w-3xl text-sm text-[#3D4456]">Every number here is computed from data, never typed in. Surface temperature is checked against Landsat scenes held out from calibration; air temperature against Patna airport and street-level loggers. Night hours have no satellite check.</p>
-      {report?.notice && <div role="note" className="rounded-md border border-[#E0B85C] bg-[#FFF1CC] p-3 text-sm text-[#5C3B00]" data-testid="validation-notice">{report.notice}</div>}
+      <h1 className="text-xl font-semibold tracking-tight">Validation Lab</h1>
+      <p className="max-w-3xl text-sm text-(--ink-2)">How well does the model match measurements? Every number here is computed from data, never typed in. Surface temperature is checked against Landsat scenes held out from calibration; air temperature against Patna airport and street-level loggers. Night hours have no satellite check.</p>
+      {report?.notice && <div role="note" className="rounded-md border border-(--warn-rule) bg-(--warn-bg) p-3 text-sm text-(--warn-ink)" data-testid="validation-notice">{report.notice}</div>}
       {error ? <ErrorBox title="Could not load validation results" message={error} onRetry={retry} /> : loading || !report ? <Loading what="Loading validation results…" /> : <>
         <SourceCard title="Landsat surface temperature (held-out scenes)" b={report.landsat} />
-        {report.landsat.available && <p className="text-sm text-[#3D4456]">ML correction: {report.ml.shipped ? 'in use' : 'not in use'} ({report.ml.reason}).</p>}
+        {report.landsat.available && <p className="text-sm text-(--ink-2)">ML correction: {report.ml.shipped ? 'in use' : 'not in use'} ({report.ml.reason}).</p>}
         <SourceCard title="Patna airport air temperature" b={report.airport} />
         <SourceCard title="Street-level loggers" b={loggerBlock ?? report.loggers} />
       </>}
-      <section className="rounded-md border border-[#D5D9E0] bg-white p-4" aria-labelledby="upload-h">
+      <section className="rounded-md border border-(--rule) bg-(--panel) p-4" aria-labelledby="upload-h">
         <h2 id="upload-h" className="font-semibold">Upload logger data</h2>
-        <p className="mt-1 text-sm text-[#3D4456]">CSV with the header <code className="rounded bg-[#F1F3F7] px-1">logger_id,lat,lon,timestamp,temp_c</code>. Add lines such as <code className="rounded bg-[#F1F3F7] px-1"># height_m=2</code> at the top to record height and shielding. Times without a timezone are read as IST. Up to 5 MB.</p>
+        <p className="mt-1 text-sm text-(--ink-2)">CSV with the header <code className="rounded bg-(--sunken) px-1">logger_id,lat,lon,timestamp,temp_c</code>. Add lines such as <code className="rounded bg-(--sunken) px-1"># height_m=2</code> at the top to record height and shielding. Times without a timezone are read as IST. Up to 5 MB.</p>
         <label className="uc-btn mt-3 inline-block cursor-pointer">
           Choose CSV file
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={e => onFile(e.target.files?.[0])} data-testid="logger-file" />
@@ -84,7 +84,7 @@ export function ValidationView({ report, loading, error, onUpload, retry }: {
             {res && <p>{res.accepted} readings accepted.</p>}
             {(res?.rejected ?? upload.preRejected).length > 0 && <>
               <p className="mt-1 font-semibold">{(res?.rejected ?? upload.preRejected).length} line(s) skipped:</p>
-              <ul className="mt-1 max-h-40 list-disc overflow-auto pl-5 text-[#6E1D16]">{(res?.rejected ?? upload.preRejected).map(r => <li key={r.line}>Line {r.line}: {r.error}</li>)}</ul>
+              <ul className="mt-1 max-h-40 list-disc overflow-auto pl-5 text-(--err-ink)">{(res?.rejected ?? upload.preRejected).map(r => <li key={r.line}>Line {r.line}: {r.error}</li>)}</ul>
             </>}
           </div>
         )}

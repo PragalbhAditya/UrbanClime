@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 from pathlib import Path
 
@@ -27,9 +28,25 @@ def write_layer(path: Path, grid: Grid, data: np.ndarray, meta: dict, band_names
             for i, n in enumerate(band_names, 1):
                 dst.set_band_description(i, n)
     side = {**meta, "file": path.name, "grid": grid.to_dict(), "bands": band_names or [path.stem],
-            "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+            "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "sha256": sha256(path)}
     path.with_suffix(path.suffix + ".json").write_text(json.dumps(side, indent=2, default=str))
     return path
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify(path: Path) -> str:
+    """'ok', 'mismatch' (file changed or truncated since it was written) or 'unrecorded' (older cache, no hash)."""
+    want = read_sidecar(path).get("sha256")
+    if not want:
+        return "unrecorded"
+    return "ok" if sha256(Path(path)) == want else "mismatch"
 
 
 def read_layer(path: Path) -> tuple[np.ndarray, dict]:

@@ -1,7 +1,7 @@
 import type { GridInfo } from '../backend/types'
 import { lut, type Scale } from './colors'
 
-const LUTS = { temp: lut('temp'), delta: lut('delta') }
+const LUTS = { temp: lut('temp'), delta: lut('delta'), seq: lut('seq') }
 
 /** Paint cell values into a canvas at display resolution (one pixel per display pixel; pixelated when scaled).
  *  The display index maps pixels to model cells (UTM grid in API mode); null means pixel = cell. */
@@ -18,6 +18,11 @@ export function paint(canvas: HTMLCanvasElement, grid: GridInfo, values: ArrayLi
     const cell = index ? index[p] : p
     const v = cell >= 0 ? values[cell] : NaN
     if (!Number.isFinite(v) || (scale.kind === 'delta' && Math.abs(v) < 0.02)) { px[p * 4 + 3] = 0; continue }   // no change: show the base map
+    if (scale.cats) {
+      const c = scale.cats[Math.round(v)]
+      if (c) { px[p * 4] = c.rgb[0]; px[p * 4 + 1] = c.rgb[1]; px[p * 4 + 2] = c.rgb[2]; px[p * 4 + 3] = 255 } else px[p * 4 + 3] = 0
+      continue
+    }
     const t = Math.round(Math.min(1, Math.max(0, (v - scale.min) / span)) * 255) * 4
     px[p * 4] = table[t]; px[p * 4 + 1] = table[t + 1]; px[p * 4 + 2] = table[t + 2]; px[p * 4 + 3] = 255
   }

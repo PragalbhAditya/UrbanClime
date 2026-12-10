@@ -4,24 +4,8 @@ import json
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
-
-from core.config import config_for
-from core.paths import runs_dir
 
 API = "/api/v1"
-
-
-@pytest.fixture(scope="module")
-def client():
-    cfg = config_for("sample")
-    if not (runs_dir(cfg) / "latest.json").exists():          # build a quick sample run (no calibration)
-        from model.run import main as run_main
-        from pipeline.data import build_sample
-        build_sample(cfg)
-        run_main(["--mode", "sample"])
-    from app.main import app
-    return TestClient(app)
 
 
 def decode(env):
@@ -38,14 +22,6 @@ def tagged(r):
     return body
 
 
-@pytest.fixture(scope="module")
-def grid(client):
-    return tagged(client.get(f"{API}/grid"))
-
-
-@pytest.fixture(scope="module")
-def date(grid):
-    return grid["dates"][0]["date"]
 
 
 def _poly(grid, frac=0.008):
@@ -138,7 +114,7 @@ def test_logger_upload_line_errors(client, date):
     body = tagged(r)
     assert body["accepted"] == 2 and body["rejected"] == [{"line": 4, "error": "lat, lon and temp_c must be numbers"}]
     assert body["items"][0]["mode"].startswith("date-matched")
-    from core.config import data_dir
+    from core.config import config_for, data_dir
     for sub in ("uploads", "backups"):                      # don't leave test uploads in the sample data
         (data_dir(config_for("sample")) / sub / "loggers" / "sample" / body["stored_as"]).unlink()
     bad = client.post(f"{API}/loggers", files={"file": ("b.csv", "a,b\n1,2\n", "text/csv")})

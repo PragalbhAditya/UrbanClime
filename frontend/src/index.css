@@ -1,29 +1,88 @@
 @import "tailwindcss";
 
+/* Two themes from one token set. Dark (default): river-silt slate under a pre-monsoon dusk; UI accent is monsoon
+   teal so controls never compete with the heat colours, which are reserved for data. Amber is only for honesty
+   warnings (synthetic data, not validated). */
 :root {
-  --ink: #1F2433;
-  --ink-2: #3D4456;
-  --paper: #F6F7F9;
-  --rule: #D5D9E0;
-  --river: #2F6690;
+  --ink: #E8EEF2;
+  --ink-2: #A9BAC6;
+  --ink-3: #6F8696;
+  --paper: #12202B;
+  --panel: #1A2C38;
+  --sunken: #0F1B24;
+  --select: #1D3F4C;
+  --rule: #2C4352;
+  --rule-2: #233847;
+  --river: #5FB7C9;
+  --river-ink: #0C1A21;
+  --night: #050B10;
+  --warn-bg: #3A2E12; --warn-ink: #F2CD7A; --warn-rule: #8A6A22;
+  --ok-bg: #143327; --ok-ink: #8FD6A8; --ok-rule: #2F6B47;
+  --err-bg: #3A1A17; --err-ink: #F4A39A; --err-rule: #A3443A;
+  color-scheme: dark;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--ink);
   background: var(--paper);
   font-variant-numeric: tabular-nums;
 }
+:root[data-theme="light"] {
+  --ink: #14232E;
+  --ink-2: #4A5D6A;
+  --ink-3: #7D8F9B;
+  --paper: #EEF2F4;
+  --panel: #FFFFFF;
+  --sunken: #E3EAEE;
+  --select: #DDEFF2;
+  --rule: #CFDAE0;
+  --rule-2: #E3EAEE;
+  --river: #1F7A8C;
+  --river-ink: #FFFFFF;
+  --night: #14232E;
+  --warn-bg: #FFF1CC; --warn-ink: #6B4500; --warn-rule: #E0B85C;
+  --ok-bg: #E3F1E6; --ok-ink: #1E5631; --ok-rule: #8CC49B;
+  --err-bg: #FDF1EF; --err-ink: #8A2219; --err-rule: #C9372C;
+  color-scheme: light;
+}
 html, body, #root { height: 100%; margin: 0; }
-/* Heat layer: crisp 100 m cells, and multiply-blended so streets, labels and the river on the base map stay
-   visible through the colours (a plain alpha overlay hides the map and makes cells impossible to place). */
+
+/* Heat layer: crisp 100 m cells, blended so streets, labels and the river on the base map stay visible through
+   the colours. Light: multiply over a grey map. Dark: screen over an inverted grey map (same idea, mirrored). */
 .uc-heat { image-rendering: pixelated; image-rendering: crisp-edges; }
-.leaflet-overlay-pane { mix-blend-mode: multiply; }   /* panes are stacking contexts: blend the pane with the tiles */
-.uc-greyscale { filter: grayscale(1) brightness(1.06) contrast(0.92); }
+.leaflet-overlay-pane { mix-blend-mode: screen; }
+:root[data-theme="light"] .leaflet-overlay-pane { mix-blend-mode: multiply; }
+.uc-greyscale { filter: grayscale(1) invert(1) brightness(0.78) contrast(0.95); }
+:root[data-theme="light"] .uc-greyscale { filter: grayscale(1) brightness(1.06) contrast(0.92); }
+.leaflet-container { background: var(--paper); font: inherit; }
+.leaflet-bar a, .leaflet-bar a:hover { background: var(--panel); color: var(--ink); border-color: var(--rule); }
+.leaflet-control-attribution { background: color-mix(in srgb, var(--panel) 85%, transparent) !important; color: var(--ink-2); }
+.leaflet-control-attribution a { color: var(--river); }
 .uc-drawing .leaflet-container, .uc-drawing { cursor: crosshair !important; }
-:focus-visible { outline: 3px solid #2F6690; outline-offset: 2px; }
-.uc-btn { border-radius: 6px; padding: 0.4rem 0.75rem; font-size: 0.875rem; font-weight: 600; background: #fff;
+
+:focus-visible { outline: 3px solid var(--river); outline-offset: 2px; }
+.uc-btn { border-radius: 6px; padding: 0.4rem 0.75rem; font-size: 0.875rem; font-weight: 600; background: var(--panel);
   border: 1px solid var(--rule); color: var(--ink); }
 .uc-btn:hover:not(:disabled) { border-color: var(--river); }
 .uc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.uc-btn-primary { background: var(--river); border-color: var(--river); color: #fff; }
-.uc-btn-primary:hover:not(:disabled) { background: #24537A; }
-input[type="range"] { accent-color: var(--river); }
+.uc-btn-primary { background: var(--river); border-color: var(--river); color: var(--river-ink); }
+.uc-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--river); }
+select, input[type="number"], input[type="text"], textarea { color: var(--ink); background: var(--panel); }
+
+/* SVG charts: CSS beats presentation attributes, so charts follow the theme without touching their markup. */
+.uc-chart text { fill: var(--ink-2); }
+.uc-chart line { stroke: var(--ink-3); }
+.uc-chart line[stroke-dasharray] { stroke: var(--ink); }
+.uc-chart circle { fill: var(--river); }
+
+/* Sidebar: the module list is grouped by what a planner does (see, act, trust, ask & share). */
+.uc-nav a, .uc-nav button { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 0.35rem 0.6rem;
+  font-size: 0.875rem; color: var(--ink-2); }
+.uc-nav button:hover { color: var(--ink); background: var(--sunken); }
+.uc-nav button[aria-current="page"] { color: var(--ink); background: var(--select); box-shadow: inset 3px 0 0 var(--river); font-weight: 600; }
+
+@media print {
+  .uc-noprint { display: none !important; }
+  :root { --ink: #000; --ink-2: #333; --paper: #fff; --panel: #fff; --sunken: #f2f2f2; --rule: #bbb; color-scheme: light; }
+  .uc-print-page { overflow: visible !important; height: auto !important; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

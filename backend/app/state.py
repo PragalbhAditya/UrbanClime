@@ -34,7 +34,8 @@ class NotFound(Exception):
 def envelope(arr, dtype: str = "int16", scale: float = 0.01) -> dict:
     a = np.asarray(arr)
     if dtype == "int16":
-        q = np.where(np.isfinite(a), np.round(a / scale), NODATA).clip(-32767, 32767).astype("<i2")
+        with np.errstate(invalid="ignore"):          # clip values first: clipping after would turn NODATA into -32767
+            q = np.where(np.isfinite(a), np.clip(np.round(a / scale), -32767, 32767), NODATA).astype("<i2")
     elif dtype == "uint8":
         q = np.round(np.clip(np.nan_to_num(a), 0, 1) / scale).astype(np.uint8)
     elif dtype == "int32":
@@ -138,6 +139,10 @@ class ScenarioStore:
             rows = db.execute("SELECT id, name, summary, created FROM scenarios WHERE mode=? ORDER BY created DESC",
                               (mode_,)).fetchall()
         return [{"scenario_id": i, "name": n, **json.loads(s), "created": c} for i, n, s, c in rows]
+
+    def rename(self, mode_: str, sid: str, name: str) -> bool:
+        with self.lock, sqlite3.connect(self.path) as db:
+            return db.execute("UPDATE scenarios SET name=? WHERE id=? AND mode=?", (name, sid, mode_)).rowcount > 0
 
     def request(self, mode_: str, sid: str) -> dict | None:
         with sqlite3.connect(self.path) as db:

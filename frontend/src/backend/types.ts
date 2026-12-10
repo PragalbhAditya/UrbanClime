@@ -6,7 +6,7 @@ export const CLASS_LABELS: Record<(typeof CLASSES)[number], string> = {
   roof: 'Roofs', paved: 'Paving & roads', tree: 'Trees', lowveg: 'Grass & crops', bare: 'Bare ground', water: 'Water',
 }
 export type LatLng = [number, number]
-export type Intervention = 'trees' | 'park' | 'water' | 'cool_roof'
+export type Intervention = 'trees' | 'park' | 'water' | 'cool_roof' | 'green_roof' | 'depave' | 'greening'
 
 export interface DayInfo { date: string; label: string }
 
@@ -74,6 +74,11 @@ export interface WhatIfResult {
   uncertaintyNote: string
   literature: string
   cooledPopulation: number       // people in cells cooled by >= 0.5 deg C (Ts, hottest hour)
+  /** server only (v2): added evapotranspiration, residents whose air cools >= 0.1 deg C, costs from config.yaml */
+  water?: { added_et_litres_per_day: number; range: [number, number]; note: string }
+  benefit?: { population_air_cooled: number; range: [number, number]; vulnerable_air_cooled: number; person_degc: number; note: string }
+  cost?: { available: boolean; currency?: string; capital?: number; maintenance_per_year?: number; source?: string; note?: string; basis?: string }
+  maintenance?: string
 }
 
 export interface Metrics { n: number; rmse: number | null; mae: number | null; r2: number | null; bias: number | null }

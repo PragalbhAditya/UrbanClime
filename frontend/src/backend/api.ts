@@ -31,24 +31,28 @@ export function split(arr: Float32Array, shape: number[]): Float32Array[] {
   return Array.from({ length: shape[0] }, (_, i) => arr.subarray(i * per, (i + 1) * per))
 }
 
-const toLatLng = (ring: number[][]): LatLng[] => ring.map(([lon, lat]) => [lat, lon])
+export const toLatLng = (ring: number[][]): LatLng[] => ring.map(([lon, lat]) => [lat, lon])
+export const apiBase = (url: string) => `${url === '/' ? '' : url.replace(/\/$/, '')}/api/v1`
+
+/** One request path for every endpoint: network failure and API errors both become an ApiError with a readable message. */
+export async function request<T = any>(fetcher: typeof fetch, base: string, path: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try { res = await fetcher(`${base}${path}`, init) } catch {
+    throw new ApiError(0, 'network', `Cannot reach the UrbanClime API at ${base}. Is the backend running (make serve)?`)
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, body.code ?? 'error', body.message ?? `Request failed (${res.status}).`, body.detail)
+  return body as T
+}
 
 export class ApiBackend implements Backend {
   private base: string
   private grid: GridInfo | null = null
   constructor(url: string, private fetcher: typeof fetch = (...a) => fetch(...a)) {
-    this.base = `${url === '/' ? '' : url.replace(/\/$/, '')}/api/v1`
+    this.base = apiBase(url)
   }
 
-  private async get<T = any>(path: string, init?: RequestInit): Promise<T> {
-    let res: Response
-    try { res = await this.fetcher(`${this.base}${path}`, init) } catch {
-      throw new ApiError(0, 'network', `Cannot reach the UrbanClime API at ${this.base}. Is the backend running (make serve)?`)
-    }
-    const body = await res.json().catch(() => ({}))
-    if (!res.ok) throw new ApiError(res.status, body.code ?? 'error', body.message ?? `Request failed (${res.status}).`, body.detail)
-    return body as T
-  }
+  private get<T = any>(path: string, init?: RequestInit): Promise<T> { return request<T>(this.fetcher, this.base, path, init) }
 
   async load(): Promise<GridInfo> {
     const g = await this.get('/grid')
@@ -131,6 +135,7 @@ export function mapWhatIf(r: any, req: WhatIfRequest, grid: GridInfo): WhatIfRes
     peakHour: r.peak_hour, meanDelta: r.mean_delta_c, peakDelta: r.peak_delta_c, range: r.range_c, deltaTs: dTs, deltaTa: dTa,
     assumptions: r.assumptions, lowConfidence: r.low_confidence, uncertaintyNote: r.uncertainty_note, literature: r.literature_range,
     cooledPopulation: Math.round(cooled),
+    water: r.water, benefit: r.benefit, cost: r.cost, maintenance: r.maintenance,
   }
 }
 
