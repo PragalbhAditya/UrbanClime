@@ -157,10 +157,8 @@ def answer(question: str, facts: dict, history: list[dict] | None = None) -> dic
             text, engine = _claude(client, question, facts, history), "claude"
         except Exception as e:  # noqa: BLE001 — any API failure falls back; only the error class is reported
             text, note = rules(question, facts), f"Claude unavailable ({type(e).__name__}); rule-based answer shown."
-    else:
+    else:  # setup hint lives in the README, not in answers
         text = rules(question, facts)
-        note = ("Rule-based mode (no Anthropic credentials on the server: run `ant auth login` there, or set "
-                "ANTHROPIC_API_KEY).")
     known = {facts["run"]["run_id"]} | {str(v) for v in _run_ids(facts)}
     cited = sorted(set(re.findall(r"\[run:([^\]\s]+)\]", text)))
     return {"answer": text, "engine": engine, "model": MODEL if engine == "claude" else None, "note": note,

@@ -4,18 +4,28 @@ import type { Provenance as Prov } from '../backend/v2'
 import type { Scale } from '../lib/colors'
 import { paint } from '../lib/render'
 import { Legend } from './Legend'
-import { Empty } from './States'
 
-/** Full-width module page: one heading, one plain-language line saying what the page answers. */
+/** Full-width module page: one plain-language line saying what the page answers. The app header carries the
+ *  title on screen; it is repeated here only on paper. */
 export function Page({ title, lede, children, wide = false }: { title: string; lede: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className={`mx-auto ${wide ? 'max-w-6xl' : 'max-w-5xl'} space-y-5 p-5`}>
+    <div className={`mx-auto ${wide ? 'max-w-6xl' : 'max-w-5xl'} space-y-5 px-5 py-6`}>
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-(--ink-2)">{lede}</p>
+        <h1 className="uc-printonly text-xl font-semibold">{title}</h1>
+        <p className="max-w-3xl text-[15px] leading-relaxed text-(--ink-2)">{lede}</p>
       </header>
       {children}
     </div>
+  )
+}
+
+/** Secondary controls and fine print, folded away until asked for. */
+export function More({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="uc-more">
+      <summary>{label}</summary>
+      <div className="mt-3 space-y-4">{children}</div>
+    </details>
   )
 }
 
@@ -45,16 +55,6 @@ export function Provenance({ p }: { p: Prov | undefined }) {
         <dt>Sources</dt><dd>{p.sources.map(s => `${s.name}${s.acquired ? ` (${s.acquired})` : ''}`).join('; ')}</dd>
       </dl>
     </details>
-  )
-}
-
-export function NeedsServer({ what }: { what: string }) {
-  return (
-    <Empty>
-      <p className="font-semibold text-(--ink)">{what} runs on the UrbanClime server.</p>
-      <p className="mt-1">This page is the in-browser demo, which carries only the heat atlas, hotspots, the cooling planner and the validation basics.
-        Start the server with <code className="rounded bg-(--sunken) px-1">make serve</code> (sample mode works offline) and open the app it serves.</p>
-    </Empty>
   )
 }
 

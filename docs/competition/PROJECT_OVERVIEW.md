@@ -45,7 +45,7 @@ Every number traces to a run ID, and every accuracy claim is measured on data th
 
 ## Status
 
-All 12 modules work end to end in sample mode and on real Patna data. Tests: 79 backend, 40 frontend unit tests and two end-to-end flows (the in-browser demo in CI, and the server modules locally), all passing. What is not done, and why, is in [LIMITATIONS.md](LIMITATIONS.md) and [../COMPETITION_READINESS.md](../COMPETITION_READINESS.md).
+All 11 modules work end to end in sample mode and on real Patna data. Tests: 79 backend, 40 frontend unit tests and two end-to-end flows (the in-browser demo in CI, and the server modules locally), all passing. What is not done, and why, is in [LIMITATIONS.md](LIMITATIONS.md) and [../COMPETITION_READINESS.md](../COMPETITION_READINESS.md).
 
 ## Documents in this pack
 

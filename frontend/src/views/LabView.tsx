@@ -29,7 +29,7 @@ export function LabExtras({ v2, grid, date }: { v2: V2; grid: GridInfo; date: st
   const un = useLoad(() => v2.uncertainty(date), [v2, date])
   const e = em.data
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-4 pb-6">
+    <div className="mx-auto max-w-5xl space-y-4 px-5 pb-6">
       <h2 className="pt-2 text-lg font-semibold">The served maps against held-out scenes</h2>
       {em.error && <ErrorBox title="Error map did not load" message={em.error} onRetry={em.reload} />}
       {em.loading && !e && <Loading what="Comparing served maps with held-out Landsat scenes…" />}

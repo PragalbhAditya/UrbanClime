@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, toLatLng } from '../backend/api'
 import type { Optimized, V2 } from '../backend/v2'
 import { ErrorBox, Loading } from '../components/States'
-import { Provenance, Segmented, Table, money, type MapModuleProps } from '../components/Ui'
+import { More, Provenance, Segmented, Table, money, type MapModuleProps } from '../components/Ui'
 import { deltaScale } from '../lib/colors'
 import { fmt, hourLabel, people } from '../lib/format'
 import { msg, useLoad } from '../lib/useLoad'
@@ -46,24 +46,25 @@ export function OptimizerPanel(p: MapModuleProps & { v2: V2 }) {
   }, [p.picked])   // eslint-disable-line react-hooks/exhaustive-deps
   const zoneIds = where === 'any' ? undefined : where === 'high' ? highIds : targets
   const whereReady = where === 'any' || (!!hvi.data && !!zoneIds?.length)
-  const [state, setState] = useState<{ busy: string | null; error: string | null; needsTables: boolean }>({ busy: null, error: null, needsTables: false })
+  const [state, setState] = useState<{ busy: string | null; error: string | null }>({ busy: null, error: null })
 
   const request = () => ({ date: p.date, hour: scoreHour, budget: crore * 1e7, types, zone_ids: zoneIds,
     caps: { max_zones: maxZones ? Number(maxZones) : null, water_lpd: waterCap ? Number(waterCap) * 1000 : null,
       area_m2: areaCap ? Number(areaCap) * 1e4 : null, canopy_m2: canopyCap ? Number(canopyCap) * 1e4 : null, maintenance: maintCap ? Number(maintCap) * 1e5 : null } })
 
   async function optimize() {
-    setState({ busy: 'Solving…', error: null, needsTables: false })
-    try { const r = await p.v2.optimize(request()); setRes(r); setPlan(PLAN_ORDER.find(k => r.plans[k]) ?? 'max_cooling'); setState({ busy: null, error: null, needsTables: false }) } catch (e) {
-      setState({ busy: null, error: e instanceof ApiError && e.code === 'needs_precompute' ? null : msg(e), needsTables: e instanceof ApiError && e.code === 'needs_precompute' })
-    }
-  }
-  async function prepare() {
-    setState({ busy: 'Preparing', error: null, needsTables: true })
+    setState({ busy: 'Solving the four plans', error: null })
     try {
-      await p.v2.runJob('optimizer', { date: p.date, hour: scoreHour }, step => setState(s => ({ ...s, busy: step })))
-      await optimize()
-    } catch (e) { setState({ busy: null, error: msg(e), needsTables: true }) }
+      let r: Optimized
+      try { r = await p.v2.optimize(request()) } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'needs_precompute')) throw e
+        // The first plan for a day and hour simulates every measure in every zone once; the server caches it.
+        await p.v2.runJob('optimizer', { date: p.date, hour: scoreHour },
+          step => setState({ busy: `First plan for this day and hour, one to three minutes: ${step}`, error: null }))
+        r = await p.v2.optimize(request())
+      }
+      setRes(r); setPlan(PLAN_ORDER.find(k => r.plans[k]) ?? 'max_cooling'); setState({ busy: null, error: null })
+    } catch (e) { setState({ busy: null, error: msg(e) }) }
   }
 
   const sel = res?.plans[plan]
@@ -78,27 +79,22 @@ export function OptimizerPanel(p: MapModuleProps & { v2: V2 }) {
   return (
     <div className="space-y-5 p-4">
       <p className="text-sm leading-relaxed text-(--ink-2)">
-        Given a budget, which 1 km zones should get which cooling measure? An exact 0–1 optimisation chooses at most one measure per zone and returns four alternative plans for different priorities.
+        Given a budget, which 1 km zones should get which cooling measure? You get four alternative plans, each built for a different priority, with at most one measure per zone.
       </p>
       <p role="note" className="rounded-md border border-(--warn-rule) bg-(--warn-bg) p-2 text-xs text-(--warn-ink)" data-testid="cost-note">
-        Unit costs are illustrative placeholders from config.yaml, not quotations. Replace them with the municipal schedule of rates before using a plan for budgeting.
+        Unit costs are placeholders, not quotations. Replace them with the municipal schedule of rates before budgeting from a plan.
       </p>
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-semibold">Budget and limits</legend>
-        <label className="block text-sm">Capital budget, ₹ crore
-          <input type="number" min={0.1} step={0.5} value={crore} onChange={e => setCrore(Number(e.target.value))} className="mt-1 w-full rounded border border-(--rule) px-2 py-1" data-testid="budget" />
-        </label>
-        <label className="block text-sm">Score cooling at
-          <select value={scoreHour} onChange={e => setScoreHour(Number(e.target.value))} className="mt-1 w-full rounded border border-(--rule) px-2 py-1">
-            {[12, 13, 14, 15, 16, 17].map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
-          </select>
-        </label>
+      <fieldset className="space-y-4">
+        <legend className="sr-only">Budget and limits</legend>
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-sm">Most zones <input type="number" min={1} value={maxZones} placeholder="no limit" onChange={e => setMaxZones(e.target.value)} className="mt-1 w-full rounded border border-(--rule) px-2 py-1" /></label>
-          <label className="block text-sm">Most water, m³/day <input type="number" min={0} value={waterCap} placeholder="no limit" onChange={e => setWaterCap(e.target.value)} className="mt-1 w-full rounded border border-(--rule) px-2 py-1" /></label>
-          <label className="block text-sm">Most treated land, ha <input type="number" min={0} value={areaCap} placeholder="no limit" onChange={e => setAreaCap(e.target.value)} className="mt-1 w-full rounded border border-(--rule) px-2 py-1" data-testid="cap-area" /></label>
-          <label className="block text-sm">Most new tree canopy, ha <input type="number" min={0} value={canopyCap} placeholder="no limit" onChange={e => setCanopyCap(e.target.value)} className="mt-1 w-full rounded border border-(--rule) px-2 py-1" /></label>
-          <label className="col-span-2 block text-sm">Most maintenance, ₹ lakh per year <input type="number" min={0} value={maintCap} placeholder="no limit" onChange={e => setMaintCap(e.target.value)} className="mt-1 w-full rounded border border-(--rule) px-2 py-1" /></label>
+          <label className="block text-sm font-semibold">Budget, ₹ crore
+            <input type="number" min={0.1} step={0.5} value={crore} onChange={e => setCrore(Number(e.target.value))} className="mt-1 w-full font-normal" data-testid="budget" />
+          </label>
+          <label className="block text-sm font-semibold">Score cooling at
+            <select value={scoreHour} onChange={e => setScoreHour(Number(e.target.value))} className="mt-1 w-full font-normal">
+              {[12, 13, 14, 15, 16, 17].map(h => <option key={h} value={h}>{hourLabel(h)}</option>)}
+            </select>
+          </label>
         </div>
         <Segmented name="where" label="Where" value={where} onChange={setWhere}
           options={[['any', 'Any zone'], ['high', 'High HVI zones'], ['pick', 'Zones I choose']]} />
@@ -109,38 +105,46 @@ export function OptimizerPanel(p: MapModuleProps & { v2: V2 }) {
             {hvi.error && <p role="alert" className="text-(--err-ink)">{hvi.error}</p>}
             <select multiple size={6} value={targets} aria-label="Target zones" data-testid="target-zones"
               onChange={e => setTargets(Array.from(e.target.selectedOptions, o => o.value))}
-              className="w-full rounded border border-(--rule) bg-(--panel) px-1 py-1 text-sm text-(--ink)">
+              className="w-full text-(--ink)">
               {hvi.data?.zones.map(z => <option key={z.zone_id} value={z.zone_id}>{z.name}: {z.category} HVI, {people(z.population)} residents</option>)}
             </select>
             <p>{targets.length} zone{targets.length === 1 ? '' : 's'} chosen{targets.length ? '' : ': choose at least one'}. {targets.length > 0 && <button className="underline" onClick={() => setTargets([])}>Clear</button>}</p>
           </div>
         )}
-        <div>
-          <p className="text-sm">Measures allowed</p>
-          <div className="mt-1 grid grid-cols-2 gap-x-2 text-sm">
-            {Object.entries(TYPE_LABEL).map(([t, label]) => (
-              <label key={t} className="flex items-center gap-1.5"><input type="checkbox" checked={types.includes(t)} onChange={e => setTypes(ts => e.target.checked ? [...ts, t] : ts.filter(x => x !== t))} />{label}</label>
-            ))}
+        <More label="Measures and limits (optional)">
+          <div>
+            <p className="text-sm font-semibold">Measures allowed</p>
+            <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-sm">
+              {Object.entries(TYPE_LABEL).map(([t, label]) => (
+                <label key={t} className="flex items-center gap-1.5"><input type="checkbox" checked={types.includes(t)} onChange={e => setTypes(ts => e.target.checked ? [...ts, t] : ts.filter(x => x !== t))} />{label}</label>
+              ))}
+            </div>
+            {!types.length && <p role="alert" className="mt-1 text-xs text-(--err-ink)">Allow at least one measure.</p>}
           </div>
-        </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-sm">Most zones <input type="number" min={1} value={maxZones} placeholder="no limit" onChange={e => setMaxZones(e.target.value)} className="mt-1 w-full" /></label>
+            <label className="block text-sm">Most water, m³/day <input type="number" min={0} value={waterCap} placeholder="no limit" onChange={e => setWaterCap(e.target.value)} className="mt-1 w-full" /></label>
+            <label className="block text-sm">Most treated land, ha <input type="number" min={0} value={areaCap} placeholder="no limit" onChange={e => setAreaCap(e.target.value)} className="mt-1 w-full" data-testid="cap-area" /></label>
+            <label className="block text-sm">Most new tree canopy, ha <input type="number" min={0} value={canopyCap} placeholder="no limit" onChange={e => setCanopyCap(e.target.value)} className="mt-1 w-full" /></label>
+            <label className="col-span-2 block text-sm">Most maintenance, ₹ lakh per year <input type="number" min={0} value={maintCap} placeholder="no limit" onChange={e => setMaintCap(e.target.value)} className="mt-1 w-full" /></label>
+          </div>
+        </More>
       </fieldset>
       <button className="uc-btn uc-btn-primary" onClick={optimize} disabled={!!state.busy || !types.length || !(crore > 0) || !whereReady} data-testid="optimize">
-        {state.busy && !state.needsTables ? state.busy : 'Find plans'}
+        {state.busy ? 'Working…' : 'Find plans'}
       </button>
-      {state.needsTables && (
-        <div className="space-y-2 rounded-md border border-(--rule) bg-(--panel) p-3 text-sm" data-testid="needs-precompute">
-          <p>Before the first plan for this day and hour, the model simulates each measure in every zone once. That takes one to three minutes and is cached afterwards.</p>
-          <button className="uc-btn uc-btn-primary" onClick={prepare} disabled={!!state.busy || !whereReady}>{state.busy ? `${state.busy}…` : 'Prepare and find plans'}</button>
-        </div>
-      )}
       {state.error && <ErrorBox title="No plan" message={state.error} />}
-      {state.busy && !state.needsTables && <Loading what="Solving the four plans…" />}
+      {state.busy && <Loading what={`${state.busy}…`} />}
       {res && !res.available && <ErrorBox title="No feasible plan" message={res.note ?? 'The constraints exclude every option.'} />}
       {res?.available && sel && <>
-        <div role="tablist" aria-label="Plans" className="flex flex-wrap gap-1">
-          {PLAN_ORDER.filter(k => res.plans[k]).map(k => (
-            <button key={k} role="tab" aria-selected={plan === k} className={`uc-btn px-2 py-1 text-xs ${plan === k ? 'uc-btn-primary' : ''}`} onClick={() => setPlan(k)}>{res.plans[k].label.split(' — ')[0]}</button>
-          ))}
+        <div>
+          <p className="text-sm font-semibold">Plan</p>
+          <div role="tablist" aria-label="Plans" className="mt-1 grid grid-cols-2 gap-1 rounded-md bg-(--sunken) p-1">
+            {PLAN_ORDER.filter(k => res.plans[k]).map(k => (
+              <button key={k} role="tab" aria-selected={plan === k} onClick={() => setPlan(k)}
+                className={`rounded px-2 py-1 text-sm ${plan === k ? 'bg-(--panel) font-semibold shadow-sm' : 'text-(--ink-2) hover:text-(--ink)'}`}>{res.plans[k].label.split(' — ')[0]}</button>
+            ))}
+          </div>
         </div>
         <Segmented name="plan-map" label="Map shows the change in" value={mapVar} onChange={setMapVar}
           options={[['ts', 'Surface temperature'], ['ta', 'Air temperature (2 m)']]} />

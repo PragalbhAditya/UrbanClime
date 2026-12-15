@@ -1,22 +1,22 @@
 import type { V2 } from '../backend/v2'
 import { ErrorBox, Loading } from '../components/States'
-import { NeedsServer, Page, Provenance, Table } from '../components/Ui'
+import { Page, Provenance, Table } from '../components/Ui'
 import { download } from '../lib/exportCsv'
 import { useState } from 'react'
 import { useLoad } from '../lib/useLoad'
 
 /** The Heat Action Intelligence report. PDF = the browser's own print-to-PDF of this page (print CSS hides the app chrome). */
-export function ReportView({ v2, date }: { v2: V2 | null; date: string }) {
+export function ReportView({ v2, date }: { v2: V2; date: string }) {
   const [zone, setZone] = useState('')
-  const r = useLoad(v2 ? () => v2.actionPlan(date, zone || undefined) : null, [v2, date, zone])
+  const r = useLoad(() => v2.actionPlan(date, zone || undefined), [v2, date, zone])
   const a = r.data
   return (
-    <Page title="Reports" lede="A heat action report for the selected day, assembled from the computed results. Save it as PDF with your browser's print dialog, or download the data behind it.">
-      {!v2 ? <NeedsServer what="The heat action report" /> : <>
+    <Page title="Reports" lede="A heat action report for the selected day, assembled from the computed results. Print it or save it as PDF.">
+      <>
         <div className="uc-noprint flex flex-wrap items-end gap-2">
           <label className="text-sm">Report for
             <select value={zone} onChange={e => setZone(e.target.value)} data-testid="report-area"
-              className="ml-2 rounded border border-(--rule) bg-(--panel) px-2 py-1">
+              className="ml-2">
               <option value="">The whole area</option>
               {(a?.zones ?? []).map(z => <option key={z.zone_id} value={z.zone_id}>{z.name} ({z.category} HVI)</option>)}
             </select>
@@ -43,7 +43,7 @@ export function ReportView({ v2, date }: { v2: V2 | null; date: string }) {
             <footer className="border-t border-(--rule) pt-3"><Provenance p={a.provenance} /></footer>
           </article>
         )}
-      </>}
+      </>
     </Page>
   )
 }

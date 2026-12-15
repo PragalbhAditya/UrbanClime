@@ -1,6 +1,6 @@
 # UrbanClime frontend
 
-React 19 + Vite + TypeScript + Tailwind 4 + plain Leaflet 1.9. It has five tabs: Map, Hotspots, What-if, Validation and About.
+React 19 + Vite + TypeScript + Tailwind 4 + plain Leaflet 1.9. The sidebar lists the modules this mode can run: all eleven with the API server (Heat Forecast only on real data), four in the in-browser demo.
 
 ## Two data modes, one interface
 

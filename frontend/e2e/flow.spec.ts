@@ -25,6 +25,7 @@ test('load, move the slider, draw a polygon, run a what-if, save and rename it, 
   expect(await overlay.getAttribute('src')).not.toBe(before)
 
   // context layer: residents, then back to temperature
+  await page.getByText('More map options').click()
   await page.getByTestId('context-layer').selectOption('pop')
   await expect(page.getByTestId('legend')).toContainText('Residents per 100 m cell')
   await page.getByTestId('context-layer').selectOption('')

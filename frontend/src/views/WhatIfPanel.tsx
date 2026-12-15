@@ -150,12 +150,12 @@ function Result(p: WhatIfProps & { r: WhatIfResult }) {
           <ul className="list-disc pl-4">{r.lowConfidence.reasons.map(x => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
-      <details className="mt-2 text-xs" open>
-        <summary className="cursor-pointer font-semibold">Assumptions used</summary>
-        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-(--ink-2)">{r.assumptions.map(a => <li key={a}>{a}</li>)}</ul>
+      <details className="uc-more mt-3">
+        <summary>Assumptions used</summary>
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-(--ink-2)">{r.assumptions.map(a => <li key={a}>{a}</li>)}</ul>
+        <p className="mt-2 text-xs text-(--ink-2)">{r.uncertaintyNote}</p>
+        <p className="mt-1 text-xs text-(--ink-2)">{r.literature}</p>
       </details>
-      <p className="mt-2 text-xs text-(--ink-2)">{r.uncertaintyNote}</p>
-      <p className="mt-1 text-xs text-(--ink-2)">{r.literature}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="uc-btn" onClick={p.save} data-testid="save">Save scenario</button>
         {p.exportUrl && <a className="uc-btn" href={p.exportUrl} download>Download scenario (JSON)</a>}
@@ -202,7 +202,7 @@ function SavedList(p: WhatIfProps) {
           <div className="grid grid-cols-2 gap-2">
             {[0, 1].map(i => (
               <label key={i} className="text-xs">Scenario {i === 0 ? 'A' : 'B'}
-                <select className="mt-0.5 w-full rounded border border-(--rule) bg-(--panel) p-1 text-sm" value={p.compare[i] ?? ''}
+                <select className="mt-0.5 w-full" value={p.compare[i] ?? ''}
                   onChange={e => { const c = [...p.compare] as [string | null, string | null]; c[i] = e.target.value || null; p.setCompare(c) }} data-testid={`compare-${i}`}>
                   <option value="">Choose…</option>
                   {p.saved.filter(s => s.result).map(s => <option key={s.key} value={s.key}>{s.name}</option>)}

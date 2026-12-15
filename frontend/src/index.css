@@ -59,14 +59,31 @@ html, body, #root { height: 100%; margin: 0; }
 .uc-drawing .leaflet-container, .uc-drawing { cursor: crosshair !important; }
 
 :focus-visible { outline: 3px solid var(--river); outline-offset: 2px; }
-.uc-btn { border-radius: 6px; padding: 0.4rem 0.75rem; font-size: 0.875rem; font-weight: 600; background: var(--panel);
-  border: 1px solid var(--rule); color: var(--ink); }
-.uc-btn:hover:not(:disabled) { border-color: var(--river); }
-.uc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.uc-btn-primary { background: var(--river); border-color: var(--river); color: var(--river-ink); }
-.uc-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--river); }
-select, input[type="number"], input[type="text"], textarea { color: var(--ink); background: var(--panel); }
+
+/* Base and component styles sit in Tailwind's layers, so a utility on the element (px-2, text-xs, w-full) still wins. */
+@layer base {
+  input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--river); }
+  select, input[type="number"], input[type="text"], textarea {
+    color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.3rem 0.5rem; font-size: 0.875rem;
+  }
+  select:hover, input[type="number"]:hover, textarea:hover { border-color: var(--ink-3); }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+}
+@layer components {
+  .uc-btn { border-radius: 6px; padding: 0.4rem 0.75rem; font-size: 0.875rem; font-weight: 600; background: var(--panel);
+    border: 1px solid var(--rule); color: var(--ink); white-space: nowrap; }
+  .uc-btn:hover:not(:disabled) { border-color: var(--river); }
+  .uc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .uc-btn-primary { background: var(--river); border-color: var(--river); color: var(--river-ink); }
+  .uc-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+  /* "More options": secondary controls stay one click away instead of crowding the panel. */
+  .uc-more > summary { cursor: pointer; list-style: none; font-size: 0.875rem; font-weight: 600; color: var(--ink-2); }
+  .uc-more > summary::-webkit-details-marker { display: none; }
+  .uc-more > summary::before { content: "▸"; display: inline-block; width: 1.1em; }
+  .uc-more[open] > summary::before { content: "▾"; }
+  .uc-more > summary:hover { color: var(--ink); }
+}
 
 /* SVG charts: CSS beats presentation attributes, so charts follow the theme without touching their markup. */
 .uc-chart text { fill: var(--ink-2); }
@@ -75,14 +92,16 @@ select, input[type="number"], input[type="text"], textarea { color: var(--ink); 
 .uc-chart circle { fill: var(--river); }
 
 /* Sidebar: the module list is grouped by what a planner does (see, act, trust, ask & share). */
-.uc-nav a, .uc-nav button { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 0.35rem 0.6rem;
+.uc-nav button { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 0.4rem 0.65rem;
   font-size: 0.875rem; color: var(--ink-2); }
-.uc-nav button:hover { color: var(--ink); background: var(--sunken); }
+.uc-nav button:hover { color: var(--ink); background: var(--panel); }
 .uc-nav button[aria-current="page"] { color: var(--ink); background: var(--select); box-shadow: inset 3px 0 0 var(--river); font-weight: 600; }
 
 @media print {
   .uc-noprint { display: none !important; }
   :root { --ink: #000; --ink-2: #333; --paper: #fff; --panel: #fff; --sunken: #f2f2f2; --rule: #bbb; color-scheme: light; }
   .uc-print-page { overflow: visible !important; height: auto !important; }
+  .uc-printonly { display: block !important; }
 }
+.uc-printonly { display: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

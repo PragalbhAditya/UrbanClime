@@ -14,7 +14,7 @@ UrbanClime models surface temperature (Ts) and 2 m air temperature (Ta) on a 100
 
 It validates against Landsat, Patna airport records and low-cost loggers, and reports the error openly. Everything runs on a laptop with free tools and data.
 
-## The 12 modules (UrbanClime 2.0)
+## The 11 modules (UrbanClime 2.0)
 
 | Group | Module | What it answers |
 |---|---|---|
@@ -29,10 +29,9 @@ It validates against Landsat, Patna airport records and low-cost loggers, and re
 | Check the evidence | **Data Explorer** | Every source, cached layer (with integrity check and GeoTIFF download), run and logger upload |
 | Ask and share | **AI Intelligence** | Questions answered from this run's computed facts, with cited run IDs |
 | Ask and share | **Reports** | "Patna Heat Action Intelligence": a 14-section action plan for the whole area or one zone, to print or save as PDF |
-| Ask and share | **Settings** | Theme, connection, assistant status, saved scenarios |
 
 Every panel shows its provenance: run ID, data source, model version and processing time.
-Most modules need the API server (`make serve`). The in-browser demo (`make demo`) runs simplified versions of Overview, Heat Atlas, Cooling Planner (four measures), Validation, Data Explorer and Settings. The rest say plainly that they need the server.
+Most modules need the API server (`make serve`). The in-browser demo (`make demo`) runs simplified versions of Overview, Heat Atlas, Cooling Planner (four measures) and Validation, and lists only those. The light/dark theme switch is at the bottom of the sidebar.
 
 - Method (reusable in the pitch): [`docs/METHOD.md`](docs/METHOD.md)
 - Decisions taken during the build: [`docs/DECISIONS.md`](docs/DECISIONS.md)

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Answer, Turn, V2 } from '../backend/v2'
 import { ErrorBox } from '../components/States'
-import { NeedsServer, Page, Provenance } from '../components/Ui'
+import { Page, Provenance } from '../components/Ui'
 import { msg } from '../lib/useLoad'
 
 const ASK = [
@@ -14,7 +14,7 @@ const ASK = [
 
 /** Answers come from the server: Claude grounded in this run's computed facts when the server has an API key,
  *  otherwise a rule-based engine over the same facts. Run citations are checked against the facts server-side. */
-export function AssistantView({ v2, date }: { v2: V2 | null; date: string }) {
+export function AssistantView({ v2, date }: { v2: V2; date: string }) {
   const [turns, setTurns] = useState<(Turn & { meta?: Answer })[]>([])
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
@@ -23,7 +23,7 @@ export function AssistantView({ v2, date }: { v2: V2 | null; date: string }) {
 
   async function ask(question: string) {
     const text = question.trim()
-    if (!text || !v2 || busy) return
+    if (!text || busy) return
     const history = turns.map(({ role, content }) => ({ role, content }))
     setTurns(t => [...t, { role: 'user', content: text }])
     setQ(''); setBusy(true); setError(null)
@@ -36,8 +36,8 @@ export function AssistantView({ v2, date }: { v2: V2 | null; date: string }) {
   }
 
   return (
-    <Page title="UrbanClime Intelligence" lede={`Ask about the modelled day ${date}. Answers use only numbers this app computed (hotspots, HVI, validation, plans, outlook) and cite the run they come from. It does not diagnose, forecast officially, or know anything the model does not.`}>
-      {!v2 ? <NeedsServer what="The assistant" /> : <>
+    <Page title="AI Intelligence" lede="Ask about the selected day. Answers use only numbers this app computed (hotspots, vulnerability, accuracy, plans, outlook) and cite the run they come from.">
+      <>
         <div className="space-y-3" aria-live="polite" data-testid="chat">
           {!turns.length && (
             <div>
@@ -71,7 +71,7 @@ export function AssistantView({ v2, date }: { v2: V2 | null; date: string }) {
           <button className="uc-btn uc-btn-primary self-end" disabled={busy || !q.trim()}>Ask</button>
           {turns.length > 0 && <button type="button" className="uc-btn self-end" onClick={() => { setTurns([]); setError(null) }}>Clear</button>}
         </form>
-      </>}
+      </>
     </Page>
   )
 }

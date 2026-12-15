@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { toLatLng } from '../backend/api'
 import type { Component, Hvi, V2 } from '../backend/v2'
 import { ErrorBox, Loading } from '../components/States'
-import { Provenance, Segmented, Table, type MapModuleProps } from '../components/Ui'
+import { More, Provenance, Segmented, Table, type MapModuleProps } from '../components/Ui'
 import { OKABE, steps, type Scale } from '../lib/colors'
 import { fmt, people } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
@@ -40,37 +40,39 @@ export function HviPanel(p: MapModuleProps & { v2: V2 }) {
   return (
     <div className="space-y-5 p-4">
       <p className="text-sm leading-relaxed text-(--ink-2)">
-        Who is most exposed to heat, and why. HVI combines four components, each a percentile rank among populated land cells of this area. It ranks places against each other; it is not a probability of illness or death.
+        Who is most exposed to heat, and why. The index ranks places in this area against each other; it is not a probability of illness or death.
       </p>
-      <fieldset>
-        <legend className="text-sm font-semibold">Component weights</legend>
-        <p className="text-xs text-(--ink-2)">Weights are normalised to sum to 1. Equal weights are the default; change them to test how much the ranking depends on that choice.</p>
-        {COMPS.map(c => (
-          <label key={c} className="mt-2 block text-sm">
-            <span className="flex justify-between"><span>{data?.labels[c] ?? c}</span><span className="tabular-nums text-(--ink-2)">{total ? Math.round((weights[c] / total) * 100) : 0} %</span></span>
-            <input type="range" min={0} max={1} step={0.05} value={weights[c]} className="w-full" data-testid={`w-${c}`}
-              onChange={e => setWeights(w => ({ ...w, [c]: Number(e.target.value) }))} aria-valuetext={`${Math.round((weights[c] / (total || 1)) * 100)} percent`} />
-          </label>
-        ))}
-        {total === 0 && <p role="alert" className="text-xs text-(--err-ink)">At least one weight must be above zero.</p>}
-        <button className="uc-btn mt-2" onClick={() => setWeights({ hazard: 0.25, exposure: 0.25, sensitivity: 0.25, adaptive: 0.25 })}>Reset to equal weights</button>
-      </fieldset>
       <Segmented name="hvi-view" label="Map shows" value={view} onChange={setView}
         options={[['hvi', 'Index'], ['category', 'Category'], ['dominant', 'Main driver'], ['stability', 'Stability']]} />
-      <Segmented name="hvi-comp" value={view} onChange={setView}
-        options={COMPS.map(c => [`component_${c}` as View, (data?.labels[c] ?? c).split(' ').slice(-1)[0].replace(/^./, s => s.toUpperCase())] as const)} />
       {data && <label className="block text-sm font-semibold">Show only
-        <select value={only} onChange={e => setOnly(e.target.value)} data-testid="hvi-only" className="mt-1 w-full rounded border border-(--rule) bg-(--panel) px-2 py-1 font-normal">
+        <select value={only} onChange={e => setOnly(e.target.value)} data-testid="hvi-only" className="mt-1 w-full font-normal">
           <option value="">Every category</option>
           {[...data.categories].reverse().map(c => <option key={c} value={c}>{c} ({data.zones.filter(z => z.category === c).length} zones)</option>)}
         </select>
       </label>}
+      <More label="Components and weights">
+        <p className="text-xs text-(--ink-2)">The index combines four components, each a percentile rank among populated land cells. Equal weights are the default; change them to test how much the ranking depends on that choice.</p>
+        <Segmented name="hvi-comp" label="Map one component" value={view} onChange={setView}
+          options={COMPS.map(c => [`component_${c}` as View, (data?.labels[c] ?? c).split(' ').slice(-1)[0].replace(/^./, s => s.toUpperCase())] as const)} />
+        <fieldset>
+          <legend className="text-sm font-semibold">Weights</legend>
+          {COMPS.map(c => (
+            <label key={c} className="mt-2 block text-sm">
+              <span className="flex justify-between"><span>{data?.labels[c] ?? c}</span><span className="tabular-nums text-(--ink-2)">{total ? Math.round((weights[c] / total) * 100) : 0} %</span></span>
+              <input type="range" min={0} max={1} step={0.05} value={weights[c]} className="w-full" data-testid={`w-${c}`}
+                onChange={e => setWeights(w => ({ ...w, [c]: Number(e.target.value) }))} aria-valuetext={`${Math.round((weights[c] / (total || 1)) * 100)} percent`} />
+            </label>
+          ))}
+          {total === 0 && <p role="alert" className="text-xs text-(--err-ink)">At least one weight must be above zero.</p>}
+          <button className="uc-btn mt-2" onClick={() => setWeights({ hazard: 0.25, exposure: 0.25, sensitivity: 0.25, adaptive: 0.25 })}>Reset to equal weights</button>
+        </fieldset>
+      </More>
       {error && <ErrorBox title="HVI did not load" message={error} onRetry={reload} />}
       {loading && !data && <Loading what="Computing the index and its sensitivity (about 2 s on real data)…" />}
       {data && <>
         <section aria-labelledby="hvi-zones">
           <h2 id="hvi-zones" className="text-sm font-semibold">Most vulnerable 1 km zones{only && `, ${only} only`} {loading && <span className="font-normal text-(--ink-2)">(updating…)</span>}</h2>
-          <p className="text-xs text-(--ink-2)">Click a row to outline the zone. Confidence = share of draws in which the zone stays in the top 20.</p>
+          <p className="text-xs text-(--ink-2)">Select a row to outline the zone. Confidence: share of draws in which the zone stays in the top 20.</p>
           <div className="mt-2"><Table testId="hvi-table" columns={['#', 'Zone', 'HVI', 'Driver', 'Conf.']} numeric={[0, 2, 4]}
             rows={shown.slice(0, 15).map(z => [z.rank, <span className={zone === z.zone_id ? 'font-semibold' : ''}><span className="whitespace-nowrap">{z.name}</span><span className="block text-xs text-(--ink-2)">{z.category}, {people(z.population)} residents</span></span>,
               fmt(z.hvi, 2), z.dominant_label.split(' ').slice(-1)[0].replace(/^./, c => c.toUpperCase()), `${Math.round(z.confidence_top20 * 100)} %`])}
@@ -86,19 +88,17 @@ export function HviPanel(p: MapModuleProps & { v2: V2 }) {
               <p className="mt-2"><span className="font-medium">Suggested first action:</span> {z.recommendation}.</p>
             </div>) })()}
         </section>
-        <section aria-labelledby="hvi-sens" className="text-sm">
-          <h2 id="hvi-sens" className="font-semibold">How robust is the ranking?</h2>
-          <p className="mt-1 text-(--ink-2)">{data.sensitivity.draws} random weight sets plus hazard noise equal to the measured model error ({fmt(data.sensitivity.hazard_noise_c.ts, 2)} °C surface, {fmt(data.sensitivity.hazard_noise_c.ta, 2)} °C air). Rank correlation with the ranking above: median {fmt(data.sensitivity.spearman_median, 2)}, 5th percentile {fmt(data.sensitivity.spearman_p05, 2)}.</p>
-          <ul className="mt-1 space-y-0.5 text-xs">
+        <More label="How robust is the ranking?">
+          <p className="text-sm text-(--ink-2)">{data.sensitivity.draws} random weight sets plus hazard noise equal to the measured model error ({fmt(data.sensitivity.hazard_noise_c.ts, 2)} °C surface, {fmt(data.sensitivity.hazard_noise_c.ta, 2)} °C air). Rank correlation with the ranking above: median {fmt(data.sensitivity.spearman_median, 2)}, 5th percentile {fmt(data.sensitivity.spearman_p05, 2)}.</p>
+          <ul className="space-y-0.5 text-xs">
             {data.sensitivity.one_at_a_time.map(o => <li key={o.dropped}>Without {data.labels[o.dropped as Component]?.toLowerCase() ?? o.dropped}: rank correlation {fmt(o.spearman, 2)}</li>)}
           </ul>
-        </section>
-        <details className="text-xs text-(--ink-2)">
-          <summary className="cursor-pointer font-semibold text-(--ink)">Indicators used, and what is missing</summary>
-          <ul className="mt-1 list-disc pl-4">{COMPS.map(c => <li key={c}>{data.labels[c]}: {data.indicators[c].join(', ').replace(/_/g, ' ')}</li>)}</ul>
-          <p className="mt-1">Not included (no open data at 100 m): {data.excluded.join('; ')}.</p>
-          <p className="mt-1">{data.note}</p>
-        </details>
+        </More>
+        <More label="Indicators used, and what is missing">
+          <ul className="list-disc pl-4 text-xs text-(--ink-2)">{COMPS.map(c => <li key={c}>{data.labels[c]}: {data.indicators[c].join(', ').replace(/_/g, ' ')}</li>)}</ul>
+          <p className="text-xs text-(--ink-2)">Not included (no open data at 100 m): {data.excluded.join('; ')}.</p>
+          <p className="text-xs text-(--ink-2)">{data.note}</p>
+        </More>
         <Provenance p={data.provenance} />
       </>}
     </div>

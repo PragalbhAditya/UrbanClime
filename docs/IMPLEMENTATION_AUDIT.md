@@ -183,6 +183,6 @@ never synthetic numbers).
 | Uncertainty and data quality | **Works**, as two separate maps |
 | Assistant | **Works.** Claude when the server has Anthropic credentials (`ant auth login` or `ANTHROPIC_API_KEY`), grounded rule engine without them; citations verified |
 | Reports | **Works.** 14-section action plan for the whole area or one zone, print or save as PDF, JSON download |
-| UI | **Works.** 12 modules, dark and light, hash links, provenance on every panel |
+| UI | **Works.** 11 modules, dark and light, hash links, provenance on every panel |
 | Still missing | Street-level logger validation (needs the field campaign), separate under-5 and older layers, ward boundaries, sourced unit costs |
 

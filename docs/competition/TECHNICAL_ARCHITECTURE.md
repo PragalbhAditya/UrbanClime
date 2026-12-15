@@ -4,7 +4,7 @@
 
 ```
 ┌──────────────────────── frontend (React 19 · Vite 8 · TypeScript · Tailwind 4 · Leaflet) ───────────────────────┐
-│ 12 modules · hash routes (#/hvi) · canvas raster overlay · provenance on every panel · print-to-PDF reports      │
+│ 11 modules · hash routes (#/hvi) · canvas raster overlay · provenance on every panel · print-to-PDF reports      │
 │ Backend interface ── ApiBackend (FastAPI)  │  BrowserBackend (in-browser synthetic demo, no server)              │
 │ V2 client (server only): HVI, comfort, optimiser, forecast, validation lab, datasets, assistant, action plan     │
 └───────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────┘

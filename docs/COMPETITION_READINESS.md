@@ -140,7 +140,7 @@ Measured numbers are in [`RESULTS.md`](RESULTS.md); the competition pack is in [
 ### 2.11 User interface (§12)
 - **Complete.**
   - Dark scientific theme by default, with a light theme option.
-  - 12 modules, keyboard accessible, with hash links.
+  - 11 modules, keyboard accessible, with hash links.
   - **Overview:** map, day and hour, data badge, run ID, a briefing (hottest zone, residents in heat stress, overlap with HVI, validation status), a hot-zone table and quick links.
   - **Heat Atlas:** Leaflet; surface and air temperature, vegetation, built-cover and population layers; time slider; day picker; opacity; legend; cell inspection.
   - **Cooling Planner:** drawing.

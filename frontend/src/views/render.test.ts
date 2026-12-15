@@ -3,7 +3,8 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup as html } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Legend } from '../components/Legend'
-import { HourBars, NeedsServer, Table } from '../components/Ui'
+import { HourBars, Table } from '../components/Ui'
+import { prettyDate } from '../lib/format'
 import { inRing } from './OptimizerPanel'
 import { ageAt } from './OverviewView'
 
@@ -12,20 +13,21 @@ describe('components render', () => {
     const out = html(h(Legend, { scale: { kind: 'delta', min: -2, max: 2 }, title: 'Change', error: '±1.6 °C' }))
     expect(out).toContain('-2.0 °C')
     expect(out).toContain('Blue: cooler')
-    expect(out).toMatch(/Error:<\/span> ±1.6 °C/)
+    expect(out).toMatch(/Accuracy:<\/span> ±1.6 °C/)
     const cats = html(h(Legend, { scale: { kind: 'seq', min: 0, max: 1, cats: [{ label: 'High', rgb: [1, 2, 3] }] }, title: 'HVI', error: '' }))
     expect(cats).toContain('rgb(1,2,3)')
-    expect(cats).not.toContain('Error:')
+    expect(cats).not.toContain('Accuracy:')
   })
   it('table: headers, numeric columns right-aligned, clickable rows focusable', () => {
     const out = html(h(Table, { columns: ['Zone', 'HVI'], rows: [['A', '0.66']], numeric: [1], onRow: () => {} }))
     expect(out).toContain('<th scope="col" class="p-2 font-medium text-right">HVI</th>')
     expect(out).toContain('tabindex="0"')
   })
-  it('hour bars and the server notice', () => {
+  it('hour bars, and calendar dates that do not shift with the timezone', () => {
     expect(html(h(HourBars, { values: Array.from({ length: 24 }, (_, i) => i), hour: 14, unit: '°C', label: 'UTCI' }))).toContain('UTCI, by hour, 0.0 to 23.0 °C')
     expect(html(h(HourBars, { values: [NaN], hour: 0, unit: '', label: '' }))).toBe('')
-    expect(html(h(NeedsServer, { what: 'The optimiser' }))).toContain('make serve')
+    expect(prettyDate('2025-05-20')).toBe('20 May 2025')
+    expect(prettyDate('2024-01-01')).toBe('1 Jan 2024')
   })
 })
 

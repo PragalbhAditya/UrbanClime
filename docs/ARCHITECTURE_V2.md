@@ -21,7 +21,7 @@ ID and data mode of what they read.**
                                response tables, forecasts); results cached to data/runs/<mode>/…
                                               │  JSON + base64 array envelopes (int16 centi-°C, uint8, float32)
                                               ▼
-                 frontend/  React · Leaflet canvas raster · 12 modules · dark/light theme · print-to-PDF reports
+                 frontend/  React · Leaflet canvas raster · 11 modules · dark/light theme · print-to-PDF reports
 ```
 
 ## Backend modules (v2)
@@ -63,11 +63,11 @@ local. Raw rasters are never sent to the browser; the Data Explorer downloads ca
 
 ```
 src/
-  App.tsx            shell: nav rail (12 modules), top bar (place, day, hour, data badge, run ID), theme
+  App.tsx            shell: nav rail (11 modules), top bar (place, day, hour, data badge, run ID), theme
   backend/           Backend interface (ApiBackend, BrowserBackend) + v2.ts (v2 endpoints, API only)
   components/        MapView (canvas raster + drawing), Legend, Charts (SVG), States, ProvenanceChip, ...
   modules/           Overview, HeatAtlas, Vulnerability, Comfort, Forecast, CoolingPlanner, Optimizer,
-                     ValidationLab, DataExplorer, Intelligence, Reports, Settings
+                     ValidationLab, DataExplorer, Intelligence, Reports
   lib/               colours, formats, geo, csv, exports
 ```
 

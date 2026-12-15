@@ -24,7 +24,7 @@ export function Legend({ scale, title, error, compact = false }: { scale: Scale;
         </div>
       </>}
       {(scale.note || (scale.kind === 'delta' && !scale.cats)) && <p className="mt-1 text-xs text-(--ink-2)">{scale.note ?? 'Blue: cooler than today. Red: warmer.'}</p>}
-      {error && <p className="mt-1.5 text-xs leading-snug text-(--ink-2)"><span className="font-medium text-(--ink)">Error:</span> {error}</p>}
+      {error && <p className="mt-1.5 text-xs leading-snug text-(--ink-2)"><span className="font-medium text-(--ink)">Accuracy:</span> {error}</p>}
     </div>
   )
 }

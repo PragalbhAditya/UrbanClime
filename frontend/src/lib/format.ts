@@ -12,3 +12,5 @@ export function extent(a: ArrayLike<number>): [number, number] {
   for (let i = 0; i < a.length; i++) { const v = a[i]; if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v } }
   return lo <= hi ? [lo, hi] : [0, 1]
 }
+/** "2025-05-20" -> "20 May 2025" (read as a calendar date, not shifted by the viewer's timezone). */
+export const prettyDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })

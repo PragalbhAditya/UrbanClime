@@ -12,7 +12,7 @@ Two timed scripts (3 and 5 minutes), the preparation that makes them reliable, a
 6. **AI assistant.**
    - For Claude answers, sign the server in first (`ant auth login`, or `ANTHROPIC_API_KEY` in the shell running `make serve`).
    - Otherwise the rule engine answers, which works offline.
-7. **Display.** Use the dark theme (Settings → Appearance) on a projector and set browser zoom to 90 %.
+7. **Display.** Use the dark theme (the default; the switch is at the bottom of the sidebar) on a projector and set browser zoom to 90 %.
 8. **Base map.** Tiles need internet. Without it the heat layers still work on a blank background.
 
 ## 3-minute script

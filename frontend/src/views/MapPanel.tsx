@@ -1,6 +1,6 @@
 import { CLASSES, CLASS_LABELS, type GridInfo } from '../backend/types'
-import { fmt, hourLabel, isNight, people } from '../lib/format'
-import type { Layer } from '../components/Ui'
+import { fmt, hourLabel, isNight, people, prettyDate } from '../lib/format'
+import { More, type Layer } from '../components/Ui'
 import type { V2 } from '../backend/v2'
 import { hviScale } from './HviPanel'
 
@@ -102,35 +102,35 @@ export function MapPanel(p: MapPanelProps) {
   return (
     <div className="space-y-5 p-4">
       <p className="text-sm leading-relaxed text-(--ink-2)">
-        Where {p.grid.placeName} heats up, hour by hour, at 100 m. Surface temperature is what a thermal satellite sees; air temperature is what people feel at 2 m.
+        Heat across {p.grid.placeName}, hour by hour, at 100 m. Surface temperature is what a thermal satellite sees; air temperature is what people feel.
       </p>
       <VariableToggle variable={p.variable} setVariable={p.setVariable} />
-      <label className="block text-sm font-semibold">Show instead
-        <select value={p.context} onChange={e => p.setContext(e.target.value as Context)} data-testid="context-layer"
-          className="mt-1 w-full rounded border border-(--rule) bg-(--panel) px-2 py-1 font-normal">
-          <option value="">Temperature (above)</option>
-          {Object.entries(CONTEXT_LABEL).filter(([k]) => p.v2 || !isServerContext(k as Context)).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-        {p.contextError && <span role="alert" className="mt-1 block text-xs font-normal text-(--err-ink)">{p.contextError}</span>}
-      </label>
-      <label className="block text-sm font-semibold">Compare with another day
-        <select value={p.cmpDate} onChange={e => p.setCmpDate(e.target.value)} data-testid="compare-day" disabled={!!p.context}
-          className="mt-1 w-full rounded border border-(--rule) bg-(--panel) px-2 py-1 font-normal">
-          <option value="">No: show this day</option>
-          {p.grid.days.filter(d => d.date !== p.date).map(d => <option key={d.date} value={d.date}>Difference from {d.date}</option>)}
-        </select>
-        <span className="mt-1 block text-xs font-normal text-(--ink-2)">The map then shows this day minus the chosen day, at the same hour.</span>
-      </label>
       <HourControls {...p} />
-      <div>
-        <label htmlFor="opacity" className="text-sm font-semibold">Layer opacity</label>
-        <input id="opacity" type="range" min={0.2} max={1} step={0.05} value={p.opacity} onChange={e => p.setOpacity(Number(e.target.value))}
-          className="mt-1 w-full" aria-valuetext={`${Math.round(p.opacity * 100)} percent`} />
-      </div>
+      <More label="More map options">
+        <label className="block text-sm font-semibold">Show instead
+          <select value={p.context} onChange={e => p.setContext(e.target.value as Context)} data-testid="context-layer" className="mt-1 w-full font-normal">
+            <option value="">Temperature (above)</option>
+            {Object.entries(CONTEXT_LABEL).filter(([k]) => p.v2 || !isServerContext(k as Context)).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+          {p.contextError && <span role="alert" className="mt-1 block text-xs font-normal text-(--err-ink)">{p.contextError}</span>}
+        </label>
+        {p.grid.days.length > 1 && <label className="block text-sm font-semibold">Compare with another day
+          <select value={p.cmpDate} onChange={e => p.setCmpDate(e.target.value)} data-testid="compare-day" disabled={!!p.context} className="mt-1 w-full font-normal">
+            <option value="">No: show this day</option>
+            {p.grid.days.filter(d => d.date !== p.date).map(d => <option key={d.date} value={d.date}>Difference from {prettyDate(d.date)}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-(--ink-2)">The map then shows this day minus the chosen day, at the same hour.</span>
+        </label>}
+        <div>
+          <label htmlFor="opacity" className="text-sm font-semibold">Layer opacity</label>
+          <input id="opacity" type="range" min={0.2} max={1} step={0.05} value={p.opacity} onChange={e => p.setOpacity(Number(e.target.value))}
+            className="mt-1 w-full" aria-valuetext={`${Math.round(p.opacity * 100)} percent`} />
+        </div>
+      </More>
       <section aria-labelledby="cell-h" className="rounded-md border border-(--rule) bg-(--panel) p-3">
         <h2 id="cell-h" className="text-sm font-semibold">Selected cell</h2>
         {p.cell == null || !p.cellValues ? (
-          <p className="mt-1 text-sm text-(--ink-2)">Click the map to see a 100 m cell's temperatures, surface mix and population.</p>
+          <p className="mt-1 text-sm text-(--ink-2)">Click the map to see a 100 m cell's temperatures, surface mix and residents.</p>
         ) : (
           <div className="mt-2 text-sm" data-testid="cell-info">
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1">

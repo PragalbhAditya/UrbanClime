@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { UtciClass, V2 } from '../backend/v2'
 import { ErrorBox, Loading } from '../components/States'
-import { HourBars, Provenance, Segmented, Table, type MapModuleProps } from '../components/Ui'
+import { HourBars, More, Provenance, Segmented, Table, type MapModuleProps } from '../components/Ui'
 import type { RGB, Scale } from '../lib/colors'
 import { extent, fmt, hourLabel, people } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
@@ -48,7 +48,7 @@ export function ComfortPanel(p: MapModuleProps & { v2: V2 }) {
   return (
     <div className="space-y-5 p-4">
       <p className="text-sm leading-relaxed text-(--ink-2)">
-        How hot it feels to a person outdoors. UTCI combines air temperature, humidity, wind and radiation into one felt temperature, then sorts it into heat-stress classes. Click the map for a single spot, in sun and in shade.
+        How hot it feels to a person outdoors. UTCI combines air temperature, humidity, wind and radiation into one felt temperature. Click the map to compare sun and shade at one spot.
       </p>
       <Segmented name="comfort-view" label="Map shows" value={view} onChange={setView}
         options={[['utci', 'Heat stress now'], ['utci_max', 'Daily worst'], ['tmrt', 'Radiant temp.']]} />
@@ -61,9 +61,9 @@ export function ComfortPanel(p: MapModuleProps & { v2: V2 }) {
       {data && <>
         <section aria-labelledby="utci-h">
           <h2 id="utci-h" className="text-sm font-semibold">Residents by heat-stress class {view === 'utci_max' ? '(daily worst)' : `at ${hourLabel(data.hour)}`}</h2>
-          <div className="mt-2"><Table testId="utci-table" columns={['Class', 'UTCI', 'Residents', 'Share', 'Under-5 & older']} numeric={[1, 2, 3, 4]}
+          <div className="mt-2"><Table testId="utci-table" columns={['Heat stress', 'UTCI', 'Residents', 'Share', 'Under 5 or older']} numeric={[1, 2, 3, 4]}
             rows={classes.filter(c => c.cells).map(c => [
-              <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: `rgb(${(UTCI_RGB[c.name] ?? [128, 128, 128]).join(',')})` }} aria-hidden />{c.name}</span>,
+              <span className="flex items-center gap-1.5 whitespace-nowrap"><span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: `rgb(${(UTCI_RGB[c.name] ?? [128, 128, 128]).join(',')})` }} aria-hidden />{c.name.replace(/ (heat )?stress$/, '')}</span>,
               c.max_c == null ? `≥ ${c.min_c} °C` : c.min_c < -100 ? `< ${c.max_c} °C` : `${c.min_c}–${c.max_c} °C`,
               people(c.population), `${Math.round((c.population / total) * 100)} %`, people(c.vulnerable)])} /></div>
           {data.outside_validity_share > 0 && <p className="mt-1 text-xs text-(--ink-2)">{Math.round(data.outside_validity_share * 100)} % of cells are outside UTCI's validity range at this hour and are left blank, not extrapolated.</p>}
@@ -84,7 +84,7 @@ export function ComfortPanel(p: MapModuleProps & { v2: V2 }) {
                 <p className="mt-1 text-xs text-(--ink-2)">{point.data.note}</p>
               </div>)}
         </section>
-        <details className="text-xs text-(--ink-2)"><summary className="cursor-pointer font-semibold text-(--ink)">Method</summary><p className="mt-1">{data.method}</p><p className="mt-1">{data.note}</p></details>
+        <More label="Method"><p className="text-xs text-(--ink-2)">{data.method}</p><p className="text-xs text-(--ink-2)">{data.note}</p></More>
         <Provenance p={data.provenance} />
       </>}
     </div>
