@@ -5,8 +5,11 @@ values it used, so changing one here can't change an old result.
 """
 
 import uuid
+from typing import Annotated
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.scene import RoomUse
 
 _IDS = uuid.UUID("6f0f6a52-3c39-4f7e-9d53-6c1c8f1f5a10")
 
@@ -239,4 +242,34 @@ SURFACES = {
         "Timber": ("seating",),
     }.items()
     for kind in kinds
+}
+
+
+Hour = Annotated[int, Field(ge=0, le=24)]
+
+
+class RoomHours(BaseModel):
+    """When a kind of room is in use, on the clock on its wall. From 21 to 7 runs through the night."""
+
+    people: tuple[Hour, Hour]  # equipment runs in the same hours
+    lights: tuple[Hour, Hour]
+    every_day: bool = True  # or only on working days
+
+
+# Our own starting values, not measurements or a standard's. Everyone running a study can change them.
+HOURS = {
+    RoomUse.BEDROOM: RoomHours(people=(21, 7), lights=(21, 23)),
+    RoomUse.LIVING: RoomHours(people=(17, 22), lights=(18, 22)),
+    RoomUse.KITCHEN: RoomHours(people=(18, 21), lights=(18, 21)),
+    RoomUse.BATHROOM: RoomHours(people=(6, 8), lights=(6, 8)),
+    RoomUse.STUDY: RoomHours(people=(18, 21), lights=(18, 21)),
+    RoomUse.OFFICE: RoomHours(people=(9, 18), lights=(9, 18), every_day=False),
+    RoomUse.CLASSROOM: RoomHours(people=(8, 15), lights=(8, 15), every_day=False),
+    RoomUse.CONFERENCE: RoomHours(people=(10, 16), lights=(10, 16), every_day=False),
+    RoomUse.LABORATORY: RoomHours(people=(9, 18), lights=(9, 18), every_day=False),
+    RoomUse.CORRIDOR: RoomHours(people=(6, 23), lights=(18, 23)),
+    RoomUse.UTILITY: RoomHours(people=(8, 10), lights=(8, 10)),
+    RoomUse.STAIRS: RoomHours(people=(6, 23), lights=(18, 23)),
+    RoomUse.LIFT: RoomHours(people=(6, 23), lights=(6, 23)),
+    RoomUse.OTHER: RoomHours(people=(9, 18), lights=(9, 18)),
 }
