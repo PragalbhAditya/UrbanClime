@@ -13,10 +13,10 @@ import { LibraryDialog } from "./library-dialog"
 import { addBuilding, addOpening, addRoom, CantDo, duplicateBuilding, find, partition, remove, type Defaults } from "./model"
 import { crossesItself, type Scene } from "./plan"
 import { Properties, type Edit } from "./properties"
-import { topOf, VARIABLES, type Result } from "./results"
+import { scaleFor, VARIABLES, type Result } from "./results"
 import { Legend } from "./simulations"
-import { useStudio, useSun, type View } from "./store"
-import { SunPanel, Timeline } from "./sun-panel"
+import { isLit, useStudio, useSun, type View } from "./store"
+import { AnalysisPanel, Timeline } from "./sun-panel"
 import { addObject, duplicateObject, findObject, siteKind } from "./site"
 import { hintFor, Tools, TOOLS } from "./tools"
 
@@ -53,26 +53,44 @@ function Studio({ project, design, library }: { project: Project; design: Design
     setReady(true) // eslint-disable-line react-hooks/set-state-in-effect -- the store must hold this design before anything reads it
   }, [opened])
 
-  const { scene, saved, past, future, tool, view, cutaway, section, revision, set, undo, redo } = useStudio()
+  const { scene, saved, past, future, tool, view, cutaway, section, revision, storeyId, set, undo, redo } = useStudio()
   const around = useQuery(queries.designSurroundings(project.id, design.id))
   const [frame, setFrame] = useState(0)
+  const showEverything = () => {
+    useSun.setState({ focus: null })
+    setFrame((n) => n + 1)
+  }
   const [panel, setPanel] = useState<"none" | "versions" | "materials">("none")
-  const { on: sunny, shown, awaited, opacity, hidden } = useSun()
-  const [tab, setTab] = useState<"sun" | "properties">("sun")
+  const { on: analysing, shown, awaited, opacity, hidden } = useSun()
+  const sunny = useSun(isLit)
+  const [tab, setTab] = useState<"analysis" | "properties">("analysis")
   const zone = around.data?.time_zone ?? "UTC"
-  const jobs = useQuery({ ...queries.simulations(project.id, design.id), enabled: sunny })
+  const jobs = useQuery({ ...queries.simulations(project.id, design.id), enabled: analysing })
   const job = jobs.data?.items.find((j) => j.id === shown?.job)
-  const file = useQuery({ ...queries.surfaces(project.id, shown?.job ?? ""), enabled: !!shown })
+  const file = useQuery({ ...queries.surfaces(project.id, shown?.job ?? "", shown?.file), enabled: !!shown })
   const result = useMemo<Result | null>(() => {
-    if (!sunny || !shown || !file.data) return null
-    const { surfaces, unit, variable } = file.data
-    const grids = surfaces.filter((g) => !hidden.includes(g.kind))
-    return { grids, frame: shown.frame, top: topOf(surfaces), opacity, unit, about: VARIABLES[variable]!.about }
-  }, [sunny, shown, file.data, opacity, hidden])
+    if (!analysing || !shown || !file.data) return null
+    const { surfaces, variable } = file.data
+    // Rooms are looked at one storey at a time, because the storeys above are lifted off.
+    const rooms = scene.buildings.flatMap((b) => b.storeys).find((s) => s.id === storeyId)?.rooms.map((r) => r.id)
+    const grids = surfaces.filter((g) => (g.kind === "workplane" ? rooms?.includes(g.object_id!) : !hidden.includes(g.kind)))
+    return { grids, frame: Math.min(shown.frame, file.data.frames.length - 1), scale: scaleFor(variable, surfaces), opacity, read: VARIABLES[variable]!.read }
+  }, [analysing, shown, file.data, opacity, hidden, scene.buildings, storeyId])
   const finished = jobs.data?.items.some((j) => j.id === awaited && j.status === "completed")
   useEffect(() => {
     if (finished) useSun.setState({ shown: { job: awaited!, frame: 0 }, awaited: null })
   }, [finished, awaited])
+  // A result inside rooms opens the building at their storey.
+  const indoors = useMemo(() => (analysing && shown ? (file.data?.surfaces.filter((g) => g.kind === "workplane") ?? []) : []), [analysing, shown, file.data])
+  const firstRoom = indoors[0]?.object_id
+  useEffect(() => {
+    useSun.setState({ inside: indoors.length > 0, focus: indoors.length > 0 ? indoors : null })
+  }, [indoors])
+  useEffect(() => {
+    const { storeyId, set, scene } = useStudio.getState()
+    const place = find(scene, firstRoom ?? undefined)
+    if (place?.storey && place.storey.id !== storeyId) set({ storeyId: place.storey.id, selected: [] })
+  }, [firstRoom])
   const pointer = useRef<HTMLOutputElement>(null)
   const compass = useRef<HTMLDivElement>(null)
   // These run on every mouse move and camera turn, so they write to the page directly instead of re-rendering it.
@@ -141,7 +159,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
     } else if ((key === "delete" || key === "backspace") && canEdit) {
       const { selected } = useStudio.getState()
       if (selected.length && edit((s) => (selected.forEach((id) => (find(s, id) || findObject(s, id)) && remove(s, id)), true))) set({ selected: [] })
-    } else if (key === "f") setFrame((n) => n + 1)
+    } else if (key === "f") showEverything()
     else if (["1", "2", "3"].includes(key)) set({ view: VIEWS[Number(key) - 1]![0] })
     else if (canEdit) {
       if (key === "t") set({ tool: "tree" })
@@ -211,11 +229,11 @@ function Studio({ project, design, library }: { project: Project; design: Design
             </button>
           ))}
         </div>
-        <Button variant="ghost" size="sm" aria-pressed={sunny} className="aria-pressed:bg-secondary" disabled={!around.data}
+        <Button variant="ghost" size="sm" aria-pressed={analysing} className="aria-pressed:bg-secondary" disabled={!around.data}
           onClick={() => useSun.setState((s) => ({ on: !s.on, playing: false, day: s.day || today(zone) }))}>
-          <Sun aria-hidden /> Sun and shade
+          <Sun aria-hidden /> Analyse
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Show everything" title="Show everything (F)" onClick={() => setFrame(frame + 1)}><Maximize aria-hidden /></Button>
+        <Button variant="ghost" size="icon" aria-label="Show everything" title="Show everything (F)" onClick={showEverything}><Maximize aria-hidden /></Button>
         {canEdit && (
           <>
             <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl or ⌘ Z)" disabled={!past.length} onClick={undo}><Undo2 aria-hidden /></Button>
@@ -243,7 +261,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
             )}
           </Suspense>
           <div className="bg-card/90 absolute top-3 left-3 grid gap-1.5 rounded-md border px-3 py-2 text-sm">
-            {!sunny && <label className="flex items-center gap-2">
+            {!analysing && <label className="flex items-center gap-2">
               <input type="checkbox" className="accent-primary" checked={cutaway} onChange={(e) => set({ cutaway: e.target.checked })} />
               Look inside this storey
             </label>}
@@ -271,20 +289,20 @@ function Studio({ project, design, library }: { project: Project; design: Design
           )}
         </main>
         <aside aria-label="Properties" className="bg-card order-3 p-4 lg:order-none lg:overflow-y-auto lg:border-l">
-          {sunny && panel !== "versions" && (
+          {analysing && panel !== "versions" && (
             <div role="group" aria-label="Panel" className="mb-4 flex rounded-md border p-0.5">
-              {(["sun", "properties"] as const).map((t) => (
+              {(["analysis", "properties"] as const).map((t) => (
                 <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground flex-1 rounded-sm px-2.5 py-1 text-sm">
-                  {t === "sun" ? "Sun" : "Properties"}
+                  {t === "analysis" ? "Analysis" : "Properties"}
                 </button>
               ))}
             </div>
           )}
           {panel === "versions" ? (
             <Versions projectId={project.id} designId={design.id} canEdit={canEdit} onClose={() => setPanel("none")} />
-          ) : sunny && tab === "sun" ? (
-            <SunPanel project={project.id} design={design.id} zone={zone} canRun={project.archived_at === null && design.archived_at === null && project.permissions.includes("simulate")}
-              dirty={dirty && canEdit} save={() => save.mutateAsync(scene)} jobs={jobs.data?.items} engineOn={jobs.data?.engines.solar !== false} />
+          ) : analysing && tab === "analysis" ? (
+            <AnalysisPanel project={project.id} design={design.id} zone={zone} canRun={project.archived_at === null && design.archived_at === null && project.permissions.includes("simulate")}
+              dirty={dirty && canEdit} save={() => save.mutateAsync(scene)} jobs={jobs.data?.items} engines={jobs.data?.engines} />
           ) : (
             <Properties library={library} edit={edit} canEdit={canEdit} onMaterials={() => setPanel("materials")} />
           )}

@@ -90,6 +90,11 @@ export const queries = {
       queryKey: ["project", project_id, "files"],
       queryFn: () => call(http.GET("/api/v1/projects/{project_id}/files", { params: { path: { project_id } } })),
     }),
+  weather: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "weather"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/weather", { params: { path: { project_id } } })),
+    }),
   site: (project_id: string) =>
     queryOptions({
       queryKey: ["project", project_id, "site"],
@@ -150,13 +155,13 @@ export const queries = {
       refetchInterval: ({ state }) => (state.data?.items.some((job) => isActive(job.status)) ? 1000 : false),
     }),
   /** A finished simulation never changes, so its file is fetched once. */
-  surfaces: (project_id: string, job_id: string) =>
+  surfaces: (project_id: string, job_id: string, name = "surfaces.json") =>
     queryOptions({
-      queryKey: ["project", project_id, "simulation", job_id, "surfaces"],
+      queryKey: ["project", project_id, "simulation", job_id, name],
       queryFn: () =>
         call(
           http.GET("/api/v1/projects/{project_id}/simulations/{job_id}/outputs/{name}", {
-            params: { path: { project_id, job_id, name: "surfaces.json" } },
+            params: { path: { project_id, job_id, name } },
           }),
         ) as unknown as Promise<SurfaceFile>,
       staleTime: Infinity,

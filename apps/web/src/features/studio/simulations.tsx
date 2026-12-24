@@ -4,7 +4,9 @@ import { clock } from "@/lib/sun"
 import { timeAgo } from "@/lib/format"
 import { call, http, type Schemas } from "@/services/api"
 import { isActive, useAction } from "@/services/queries"
-import { frameName, SUN_RAMP, VALIDATION, VARIABLES, type Result, type SurfaceFile } from "./results"
+import { DaylightDetails } from "./daylight-panel"
+import { SelectField } from "./fields"
+import { frameName, VALIDATION, VARIABLES, type Result, type SurfaceFile } from "./results"
 import { useSun } from "./store"
 
 export type Job = Schemas["SimulationOut"]
@@ -14,13 +16,23 @@ const KINDS: Record<string, string> = { ground: "Ground", roof: "Roofs", wall: "
 
 type SolarFrame = { label: string; possible_h: number; ground_mean_h?: number; roof_mean_h?: number; wall_mean_h?: number; ground_shade: { time: string; shaded_percent: number }[] } // prettier-ignore
 
-/** "21 Jun 2026", or how many dates there are. */
+/** What a simulation is about, in a few words. */
 function subject(job: Job) {
+  if (job.engine === "daylight") return job.settings.mode === "year" ? "Daylight through a year" : `Daylight, ${frameName(String(job.settings.date))} at ${String(job.settings.time)}`
   const dates = (job.settings.dates ?? []) as string[]
-  return dates.length === 1 ? frameName(dates[0]!) : `${dates.length} dates in ${dates[0]?.slice(0, 4)}`
+  return `Direct sun, ${dates.length === 1 ? frameName(dates[0]!) : `${dates.length} dates in ${dates[0]?.slice(0, 4)}`}`
 }
 
-export function JobList({ project, jobs, canRun, engineOn }: { project: string; jobs: Job[] | undefined; canRun: boolean; engineOn: boolean }) {
+/** The time a map is about. Every map must say this. */
+function period(job: Job, frame: string) {
+  if (job.engine !== "daylight") return frameName(frame)
+  const { mode, date, time, sky, occupied_from: from, occupied_to: to } = job.settings
+  if (mode === "year") return `${String(from)}:00 to ${String(to)}:00 all year, ${String(job.summary.weather)}`
+  const compared = ((job.summary.frames ?? []) as unknown[]).length > 1 ? `, ${frame.toLowerCase()}` : ""
+  return `${frameName(String(date))} at ${String(time)}, ${String(sky)} sky${compared}`
+}
+
+export function JobList({ project, jobs, canRun, engines }: { project: string; jobs: Job[] | undefined; canRun: boolean; engines: Record<string, boolean> | undefined }) {
   const shown = useSun((s) => s.shown)
   const path = (id: string) => ({ params: { path: { project_id: project, job_id: id } } })
   const cancel = useAction((id: string) => call(http.POST("/api/v1/projects/{project_id}/simulations/{job_id}/cancel", path(id))), "Simulation cancelled")
@@ -29,7 +41,7 @@ export function JobList({ project, jobs, canRun, engineOn }: { project: string; 
   return (
     <section aria-labelledby="simulations" className="grid gap-2 border-t pt-4">
       <h2 id="simulations">Simulations</h2>
-      {!engineOn && jobs.some((j) => isActive(j.status)) && <p className="text-sm">The simulation worker isn't running, so these wait until it is.</p>}
+      {jobs.some((j) => isActive(j.status) && engines?.[j.engine] === false) && <p className="text-sm">A simulation worker isn't running, so its simulations wait until it is.</p>}
       <ul className="divide-y">
         {jobs.map((job) => (
           <li key={job.id} className="grid gap-1.5 py-2.5">
@@ -40,7 +52,7 @@ export function JobList({ project, jobs, canRun, engineOn }: { project: string; 
               </span>
               {job.status === "completed" && (
                 <Button variant="outline" size="sm" aria-pressed={shown?.job === job.id} onClick={() => useSun.setState({ shown: shown?.job === job.id ? null : { job: job.id, frame: 0 } })}>
-                  {shown?.job === job.id ? "Hide" : "Show"}<span className="sr-only"> {subject(job)}, version {job.design_revision}</span>
+                  {shown?.job === job.id ? "Hide" : "Show"} <span className="sr-only">{subject(job)}, version {job.design_revision}</span>
                 </Button>
               )}
               {canRun && isActive(job.status) && <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>Cancel</Button>}
@@ -57,24 +69,55 @@ export function JobList({ project, jobs, canRun, engineOn }: { project: string; 
   )
 }
 
+/** A result that has just finished is below the form, so bring it into view. */
+const reveal = (made: HTMLElement | null) => made?.scrollIntoView?.({ block: "nearest" }) // not in jsdom
+
 function Details({ project, job, frame }: { project: string; job: Job; frame: number }) {
-  const frames = (job.summary.frames ?? []) as SolarFrame[]
-  const { opacity, hidden } = useSun()
-  const now = frames[frame]
-  if (!now) return null
-  const means = (["ground", "roof", "wall"] as const).filter((kind) => now[`${kind}_mean_h`] !== undefined)
+  const frames = (job.summary.frames ?? []) as { label: string }[]
+  const maps = (job.summary.maps ?? []) as { file: string; variable: string }[]
+  const { opacity, shown } = useSun()
+  const table = job.outputs.find((o) => o.name.endsWith(".csv"))
   return (
-    <div className="grid gap-3 pt-1 text-sm">
+    <div ref={reveal} className="grid gap-3 pt-1 text-sm">
+      {maps.length > 1 && (
+        <SelectField label="Map" value={shown?.file ?? maps[0]!.file} onChange={(file) => useSun.setState({ shown: { job: job.id, frame, file } })} options={maps.map((m) => [m.file, VARIABLES[m.variable]!.title] as const)} />
+      )}
       {frames.length > 1 && (
-        <div role="group" aria-label="Date shown" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Shown" className="flex flex-wrap gap-1">
           {frames.map((f, i) => (
             <Button key={f.label} variant="outline" size="xs" aria-pressed={i === frame} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              onClick={() => useSun.setState({ shown: { job: job.id, frame: i }, day: f.label })}>
+              onClick={() => useSun.setState({ shown: { ...shown!, frame: i }, ...(job.engine === "solar" && { day: f.label }) })}>
               {frameName(f.label)}
             </Button>
           ))}
         </div>
       )}
+      {job.engine === "daylight" ? <DaylightDetails job={job} frame={frame} /> : <SolarDetails job={job} frame={frame} />}
+      <label className="grid grid-cols-[auto_1fr] items-center gap-3">
+        Strength
+        <input type="range" className="accent-primary" min={0.2} max={1} step={0.05} value={opacity} onChange={(e) => useSun.setState({ opacity: Number(e.target.value) })} />
+      </label>
+      {job.warnings.length > 0 && <ul className="border-input grid gap-1 rounded-md border p-2">{job.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+      <details>
+        <summary className="cursor-pointer">Method and source</summary>
+        <div className="text-muted-foreground grid gap-1.5 pt-1.5">
+          <p>{job.engine_name} {job.engine_version}. {VALIDATION[job.validation]}.</p>
+          <ul className="list-disc pl-4">{job.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
+          <p>{job.engine === "solar" && `Sampled every ${String(job.settings.step_minutes)} minutes. `}Calculated from version {job.design_revision}.</p>
+        </div>
+      </details>
+      {table && <a className="text-primary justify-self-start hover:underline" href={`/api/v1/projects/${project}/simulations/${job.id}/outputs/${table.name}`} download>Download as CSV</a>}
+    </div>
+  )
+}
+
+function SolarDetails({ job, frame }: { job: Job; frame: number }) {
+  const hidden = useSun((s) => s.hidden)
+  const now = ((job.summary.frames ?? []) as SolarFrame[])[frame]
+  if (!now) return null
+  const means = (["ground", "roof", "wall"] as const).filter((kind) => now[`${kind}_mean_h`] !== undefined)
+  return (
+    <>
       <table className="w-full">
         <caption className="text-muted-foreground pb-1 text-left">Average, out of {now.possible_h.toFixed(1)} possible hours</caption>
         <tbody>
@@ -91,22 +134,8 @@ function Details({ project, job, frame }: { project: string; job: Job; frame: nu
           ))}
         </tbody>
       </table>
-      <label className="grid grid-cols-[auto_1fr] items-center gap-3">
-        Strength
-        <input type="range" className="accent-primary" min={0.2} max={1} step={0.05} value={opacity} onChange={(e) => useSun.setState({ opacity: Number(e.target.value) })} />
-      </label>
       {now.ground_shade.length > 0 && <ShadeChart points={now.ground_shade} />}
-      {job.warnings.length > 0 && <ul className="border-input grid gap-1 rounded-md border p-2">{job.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-      <details>
-        <summary className="cursor-pointer">Method and source</summary>
-        <div className="text-muted-foreground grid gap-1.5 pt-1.5">
-          <p>{job.engine_name} {job.engine_version}. {VALIDATION[job.validation]}.</p>
-          <ul className="list-disc pl-4">{job.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
-          <p>Sampled every {String(job.settings.step_minutes)} minutes from version {job.design_revision}.</p>
-        </div>
-      </details>
-      <a className="text-primary justify-self-start hover:underline" href={`/api/v1/projects/${project}/simulations/${job.id}/outputs/direct_sun_hours.csv`} download>Download as CSV</a>
-    </div>
+    </>
   )
 }
 
@@ -161,22 +190,24 @@ function ShadeChart({ points }: { points: { time: string; shaded_percent: number
   }
 }
 
-const GRADIENT = `linear-gradient(to right, ${SUN_RAMP.map((c) => `rgb(${c.join(" ")})`).join(", ")})`
+const tick = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 })
 
 /** Always beside the colours: what is shown, its unit, when, how finely and where it came from. */
 export function Legend({ job, file, result, stale }: { job: Job; file: SurfaceFile; result: Result; stale: boolean }) {
   const [open, setOpen] = useState(window.innerWidth >= 640) // a phone needs the room
   const variable = VARIABLES[file.variable]!
-  const ticks = [0, result.top / 2, result.top]
+  const { ramp, stops, over } = result.scale
+  const gradient = `linear-gradient(to right, ${ramp.map((c) => `rgb(${c.join(" ")})`).join(", ")})`
   return (
     <figure aria-labelledby="legend" className="bg-card/95 absolute bottom-3 left-3 grid w-72 max-w-[calc(100%-1.5rem)] gap-1.5 rounded-md border p-3 text-sm">
       <div className="flex items-baseline justify-between gap-2">
         <figcaption id="legend" className="text-base font-medium">{variable.title}</figcaption>
         <button type="button" className="text-primary hover:underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Less" : "More"}</button>
       </div>
-      <div className="h-3 rounded-sm border" style={{ background: GRADIENT }} />
-      <div className="flex justify-between tabular-nums">{ticks.map((t) => <span key={t}>{Number.isInteger(t) ? t : t.toFixed(1)}</span>)}</div>
-      <p>{variable.unit}, {frameName(file.frames[result.frame]!)}, {String(job.settings.cell_m)} m cells</p>
+      <div className="h-3 rounded-sm border" style={{ background: gradient }} />
+      <div className="flex justify-between tabular-nums">{stops.map((t, i) => <span key={t}>{tick.format(t)}{over && i === stops.length - 1 && "+"}</span>)}</div>
+      <p>{variable.unit}</p>
+      <p>{period(job, file.frames[result.frame]!)}, {String(job.settings.cell_m)} m cells</p>
       <p className="text-muted-foreground">{job.engine_name} {job.engine_version}</p>
       {open && (
         <>

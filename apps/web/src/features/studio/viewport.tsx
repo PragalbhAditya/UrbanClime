@@ -6,8 +6,8 @@ import type { Schemas } from "@/services/api"
 import { elevations, find, moveCorner, rectangleBetween } from "./model"
 import { corners, distance, edges, holes, middle, minus, plus, snap, stretches, toBuilding, toSite, type Building, type Room, type Scene, type Storey, type XY } from "./plan" // prettier-ignore
 import { anchor, findObject, moveObject, siteKind, type SiteObject } from "./site"
-import type { Result } from "./results"
-import { useStudio, useSun, type Tool } from "./store"
+import type { Grid as SurfaceGrid, Result } from "./results"
+import { isLit, useStudio, useSun, type Tool } from "./store"
 import { ResultSurfaces, SunLight } from "./sun-view"
 import { TREE_COLOR } from "./tools"
 
@@ -41,11 +41,20 @@ export function extent(scene: Scene, around: Surroundings | undefined): { center
   const plot = (around?.plot as { coordinates: XY[][] } | null | undefined)?.coordinates[0] ?? []
   const built = scene.buildings.flatMap((b) => b.storeys.flatMap((s) => s.rooms.flatMap((r) => corners(r).map((p) => toSite(b, p)))))
   const things = scene.objects.flatMap((o) => ("points" in o ? o.points : [o.position]))
-  const all = [...plot, ...built, ...things]
+  return bounds([...plot, ...built, ...things])
+}
+
+function bounds(all: XY[]): { center: XY; size: number } {
   if (all.length === 0) return { center: [0, 0], size: 40 }
   const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])]
   const [west, east, south, north] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   return { center: [(west + east) / 2, (south + north) / 2], size: Math.max(east - west, north - south, 10) }
+}
+
+/** The corners of a result's surface, seen from above. */
+function outline({ origin, u, v, cell_u, cell_v, nu, nv }: SurfaceGrid): XY[] {
+  const at = (axis: 0 | 1, a: number, b: number) => origin[axis]! + u[axis]! * a + v[axis]! * b
+  return [0, nu * cell_u].flatMap((a) => [0, nv * cell_v].map((b): XY => [at(0, a, b), at(1, a, b)]))
 }
 
 type Props = {
@@ -63,7 +72,8 @@ export default function Viewport(props: Props) {
   const view = useStudio((s) => s.view)
   const tool = useStudio((s) => s.tool)
   const scene = useStudio((s) => s.scene)
-  const sunny = useSun((s) => s.on)
+  const sunny = useSun(isLit)
+  const focus = useSun((s) => s.focus)
   const fit = useMemo(() => extent(scene, props.around), [scene, props.around])
   return (
     <Canvas
@@ -81,7 +91,7 @@ export default function Viewport(props: Props) {
           <directionalLight position={[-40, -60, 90]} intensity={1.6} />
         </>
       )}
-      <CameraRig key={`${view}-${props.frame}`} around={props.around} onTurn={props.onTurn} />
+      <CameraRig key={`${view}-${props.frame}-${focus?.[0]?.object_id ?? ""}`} around={props.around} onTurn={props.onTurn} />
       <Ground around={props.around} />
       <Section />
       <Buildings {...props} />
@@ -97,8 +107,10 @@ function CameraRig({ around, onTurn }: Pick<Props, "around" | "onTurn">) {
   const dragging = useStudio((s) => s.dragging)
   const size = useThree((s) => s.size)
   const camera = useThree((s) => s.camera)
-  const [fit] = useState(() => extent(useStudio.getState().scene, around))
+  const [focus] = useState(() => useSun.getState().focus)
+  const [fit] = useState(() => (focus ? bounds(focus.flatMap(outline)) : extent(useStudio.getState().scene, around)))
   const [x, y] = fit.center
+  const z = focus?.[0]?.origin[2] ?? 0
   const far = fit.size * 40 + 500
   const back = fit.size * Math.max(1, size.height / size.width) // further away on a tall, narrow screen
   const zoom = Math.min(size.width, size.height) / (fit.size * 1.35)
@@ -107,17 +119,17 @@ function CameraRig({ around, onTurn }: Pick<Props, "around" | "onTurn">) {
     const heading = Math.atan2(ahead.x, ahead.y)
     onTurn(view === "plan" ? 0 : -heading)
   })
-  const target: [number, number, number] = [x, y, 0]
+  const target: [number, number, number] = [x, y, z]
   return (
     <>
       {view === "plan" && (
         <OrthographicCamera makeDefault up={[0, 1, 0]} position={[x, y, 500]} zoom={zoom} near={0.1} far={2000} />
       )}
       {view === "perspective" && (
-        <PerspectiveCamera makeDefault up={UP} fov={40} position={[x - back * 0.85, y - back * 1.35, back * 1.05]} near={0.1} far={far} />
+        <PerspectiveCamera makeDefault up={UP} fov={40} position={[x - back * 0.85, y - back * 1.35, z + back * 1.05]} near={0.1} far={far} />
       )}
       {view === "orthographic" && (
-        <OrthographicCamera makeDefault up={UP} position={[x - fit.size, y - fit.size, fit.size]} zoom={zoom} near={-far} far={far} />
+        <OrthographicCamera makeDefault up={UP} position={[x - fit.size, y - fit.size, z + fit.size]} zoom={zoom} near={-far} far={far} />
       )}
       <OrbitControls
         makeDefault
@@ -275,8 +287,9 @@ function useDrag(enabled: boolean, position: XY, move: (to: XY, key: string) => 
 function BuildingMesh({ building, look, canEdit, actions }: MeshProps & { building: Building }) {
   const storeyId = useStudio((s) => s.storeyId)
   // Hidden storeys would cast no shadow, so buildings stay whole while the sun is on.
-  const sunny = useSun((s) => s.on)
-  const open = useStudio((s) => s.cutaway || s.view === "plan") && !sunny
+  const sunny = useSun(isLit)
+  const inside = useSun((s) => s.on && s.inside)
+  const open = (useStudio((s) => s.cutaway || s.view === "plan") || inside) && !sunny
   const chosen = useStudio((s) => s.selected.includes(building.id))
   const tool = useStudio((s) => s.tool)
   const heights = elevations(building)
@@ -316,7 +329,7 @@ function StoreyMesh({ storey, building, look, actions, roof, active, whole }: St
   const view = useStudio((s) => s.view)
   const cuts = holes(storey)
   const beyond = stretches(storey)
-  const sunny = useSun((s) => s.on)
+  const sunny = useSun(isLit)
   const cutHeight = view === "plan" && active && !sunny ? Math.min(1.5, storey.height_m) : storey.height_m
 
   /** The first click picks the building. Once you are in it, clicks pick its parts. */

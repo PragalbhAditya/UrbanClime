@@ -38,6 +38,7 @@ schema never contains tables nothing writes to.
 
 | Table | Purpose |
 |---|---|
+| `weather_datasets` | A year of hourly weather for a project: source, place, clock, summary, SHA-256. The EPW file is in storage |
 | `simulation_jobs` | One run of one engine on one design version: settings, input checksum, status, progress, engine version, assumptions, warnings, summary |
 | `simulation_outputs` | Files a job read or wrote, each with its size and SHA-256. The files are in storage |
 
@@ -45,7 +46,6 @@ schema never contains tables nothing writes to.
 
 | Phase | Tables |
 |---|---|
-| 7–8 | `weather_datasets` |
 | 9 | `devices`, `sensor_readings` (partitioned by time) |
 | 11 | `raster_datasets`, `interventions` |
 | 12 | `reports`, `subscriptions`, `billing_records` |

@@ -23,7 +23,7 @@ from worker.engines.shade import Crown, Prism, floors, neighbours, on_site, plac
 HOME = Path(pyradiance.__file__).parent
 FRAME_M = 0.06  # width of a window's frame, all round
 GROUND_M = 2000
-VERSION = "Radiance 6.1 (pyradiance 1.3.1)"
+VERSION = "6.1 (pyradiance 1.3.1)"
 
 
 class RadianceFailed(Exception):

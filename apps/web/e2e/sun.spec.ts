@@ -57,7 +57,7 @@ async function dragTree(page: Page, from: XY, to: XY) {
 test("moving a tree moves its shadow on screen", async ({ page }) => {
   const problems = watchForProblems(page)
   await openWithTree(page)
-  await page.getByRole("button", { name: "Sun and shade" }).click()
+  await page.getByRole("button", { name: "Analyse" }).click()
   await page.getByLabel("Date").fill("2026-12-21")
   await page.getByRole("slider", { name: "Time of day" }).fill("703") // 11:43, when the sun is due south at 41°
   // The middle of the crown is 5 m up, so its shadow is 5 / tan 41° = 5.7 m to the north.
@@ -72,7 +72,7 @@ test("moving a tree moves its shadow on screen", async ({ page }) => {
 test("moving a tree changes the calculated hours of sun", async ({ page }) => {
   const problems = watchForProblems(page)
   const { project, design } = await openWithTree(page)
-  await page.getByRole("button", { name: "Sun and shade" }).click()
+  await page.getByRole("button", { name: "Analyse" }).click()
   await page.getByLabel("Date").fill("2026-06-21")
 
   /** The middle of the ground cell with the least sun, once this version's result is on screen. */

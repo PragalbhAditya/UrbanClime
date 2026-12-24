@@ -54,8 +54,8 @@ async function openSun(replies: Parameters<typeof start>[1] = {}, permissions: S
     [`GET ${JOBS}/${JOB}/outputs/surfaces.json`]: { body: surfaces },
     ...replies,
   })
-  await app.user.click(await screen.findByRole("button", { name: "Sun and shade" }))
-  return { ...app, panel: within(await screen.findByRole("region", { name: "Sun and shade" })) }
+  await app.user.click(await screen.findByRole("button", { name: "Analyse" }))
+  return { ...app, panel: within(await screen.findByRole("region", { name: "Analysis" })) }
 }
 
 test("shows where the sun is, on the site's own clock", async () => {

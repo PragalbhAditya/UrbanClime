@@ -3539,6 +3539,147 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/weather": {
+      "get": {
+        "tags": [
+          "weather"
+        ],
+        "summary": "Index",
+        "operationId": "index_api_v1_projects__project_id__weather_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_WeatherOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "weather"
+        ],
+        "summary": "Add",
+        "operationId": "add_api_v1_projects__project_id__weather_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NasaWeatherIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WeatherFileIn"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "source",
+                  "mapping": {
+                    "nasa_power": "#/components/schemas/NasaWeatherIn",
+                    "file": "#/components/schemas/WeatherFileIn"
+                  }
+                },
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/simulations": {
       "get": {
         "tags": [
@@ -4588,6 +4729,149 @@
         ],
         "title": "DashboardOut"
       },
+      "DaylightSettings": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "const": "daylight",
+            "title": "Engine"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "moment",
+              "year"
+            ],
+            "title": "Mode"
+          },
+          "room_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9-]{8,40}$"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Room Ids"
+          },
+          "cell_m": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.1,
+            "title": "Cell M",
+            "default": 0.5
+          },
+          "plane_m": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Plane M",
+            "default": 0.8
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "standard",
+              "fine"
+            ],
+            "title": "Quality",
+            "default": "standard"
+          },
+          "reflectance": {
+            "$ref": "#/components/schemas/Reflectances",
+            "default": {
+              "ceiling": 0.7,
+              "wall": 0.5,
+              "floor": 0.2,
+              "ground": 0.2,
+              "outside": 0.3
+            }
+          },
+          "include_surroundings": {
+            "type": "boolean",
+            "title": "Include Surroundings",
+            "default": true
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "sky": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "overcast"
+            ],
+            "title": "Sky",
+            "default": "clear"
+          },
+          "without_shading": {
+            "type": "boolean",
+            "title": "Without Shading",
+            "default": false
+          },
+          "glare": {
+            "type": "boolean",
+            "title": "Glare",
+            "default": false
+          },
+          "weather_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Id"
+          },
+          "occupied_from": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Occupied From",
+            "default": 8
+          },
+          "occupied_to": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Occupied To",
+            "default": 18
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "mode",
+          "room_ids"
+        ],
+        "title": "DaylightSettings",
+        "description": "Daylight on a level plane in chosen rooms, at one moment or through the working hours of a year."
+      },
       "DesignDetailOut": {
         "properties": {
           "id": {
@@ -4812,7 +5096,8 @@
       "Engine": {
         "type": "string",
         "enum": [
-          "solar"
+          "solar",
+          "daylight"
         ],
         "title": "Engine"
       },
@@ -5850,6 +6135,27 @@
         ],
         "title": "MemberOut"
       },
+      "NasaWeatherIn": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "nasa_power",
+            "title": "Source"
+          },
+          "year": {
+            "type": "integer",
+            "maximum": 2100.0,
+            "minimum": 2001.0,
+            "title": "Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "year"
+        ],
+        "title": "NasaWeatherIn"
+      },
       "NearbyOut": {
         "properties": {
           "id": {
@@ -6371,6 +6677,27 @@
         ],
         "title": "Page[SiteRevisionOut]"
       },
+      "Page_WeatherOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[WeatherOut]"
+      },
       "PlaceOut": {
         "properties": {
           "name": {
@@ -6740,6 +7067,48 @@
         ],
         "title": "RectangleOut"
       },
+      "Reflectances": {
+        "properties": {
+          "ceiling": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Ceiling",
+            "default": 0.7
+          },
+          "wall": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Wall",
+            "default": 0.5
+          },
+          "floor": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Floor",
+            "default": 0.2
+          },
+          "ground": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Ground",
+            "default": 0.2
+          },
+          "outside": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Outside",
+            "default": 0.3
+          }
+        },
+        "type": "object",
+        "title": "Reflectances",
+        "description": "The share of light each kind of surface reflects."
+      },
       "RegisterIn": {
         "properties": {
           "name": {
@@ -7060,7 +7429,22 @@
             "title": "Design Id"
           },
           "settings": {
-            "$ref": "#/components/schemas/SolarSettings"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SolarSettings"
+              },
+              {
+                "$ref": "#/components/schemas/DaylightSettings"
+              }
+            ],
+            "title": "Settings",
+            "discriminator": {
+              "propertyName": "engine",
+              "mapping": {
+                "daylight": "#/components/schemas/DaylightSettings",
+                "solar": "#/components/schemas/SolarSettings"
+              }
+            }
           }
         },
         "type": "object",
@@ -7798,6 +8182,116 @@
           "construction_id"
         ],
         "title": "Wall"
+      },
+      "WeatherFileIn": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "file",
+            "title": "Source"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "file_id"
+        ],
+        "title": "WeatherFileIn"
+      },
+      "WeatherOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "modelled",
+              "user_supplied"
+            ],
+            "title": "Origin"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "elevation_m": {
+            "type": "number",
+            "title": "Elevation M"
+          },
+          "utc_offset_h": {
+            "type": "number",
+            "title": "Utc Offset H"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Summary"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "source",
+          "licence",
+          "latitude",
+          "longitude",
+          "elevation_m",
+          "utc_offset_h",
+          "distance_km",
+          "notes",
+          "summary",
+          "created_at"
+        ],
+        "title": "WeatherOut"
       }
     }
   }

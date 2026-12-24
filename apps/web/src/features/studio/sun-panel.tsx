@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query"
 import { Pause, Play } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { ErrorMessage } from "@/components/feedback"
@@ -7,10 +6,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { clock, sunAt, sunTimes, wallTime } from "@/lib/sun"
 import { compass } from "@/lib/units"
-import { call, http } from "@/services/api"
+import { DaylightForm } from "./daylight-panel"
 import { SelectField } from "./fields"
+import { useRun, type RunProps } from "./run"
 import { JobList, type Job } from "./simulations"
-import { useStudio, useSun } from "./store"
+import { useStudio, useSun, type Study } from "./store"
 
 const SEASONS = [["-03-20", "20 Mar", "March equinox"], ["-06-21", "21 Jun", "June solstice"], ["-09-22", "22 Sep", "September equinox"], ["-12-21", "21 Dec", "December solstice"]] as const // prettier-ignore
 
@@ -20,78 +20,68 @@ function usePlace(zone: string): Place {
   return { zone, latitude, longitude }
 }
 
-type Props = {
-  project: string
-  design: string
-  zone: string
-  canRun: boolean
-  dirty: boolean
-  save: () => Promise<unknown> // a result always belongs to a saved version
-  jobs: Job[] | undefined
-  engineOn: boolean
+type Props = RunProps & { zone: string; canRun: boolean; jobs: Job[] | undefined; engines: Record<string, boolean> | undefined }
+
+const STUDIES: [Study, string][] = [["sun", "Sun and shade"], ["daylight", "Daylight in rooms"]]
+
+/** Everything that can be worked out about this design. One kind of study is open at a time. */
+export function AnalysisPanel({ zone, canRun, jobs, engines, ...run }: Props) {
+  const study = useSun((s) => s.study)
+  return (
+    <section aria-label="Analysis" className="grid gap-5">
+      <SelectField label="Study" value={study} onChange={(study) => useSun.setState({ study })} options={STUDIES} />
+      <SunToday zone={zone} />
+      {canRun && (study === "sun" ? <SunForm {...run} /> : <DaylightForm {...run} />)}
+      <JobList project={run.project} jobs={jobs} canRun={canRun} engines={engines} />
+    </section>
+  )
 }
 
-export function SunPanel({ project, design, zone, canRun, dirty, save, jobs, engineOn }: Props) {
+function SunToday({ zone }: { zone: string }) {
   const place = usePlace(zone)
   const { day } = useSun()
   const year = day.slice(0, 4)
   const { rise, set } = useMemo(() => sunTimes(day, place.zone, place.latitude, place.longitude), [day, place.zone, place.latitude, place.longitude])
   return (
-    <section aria-label="Sun and shade" className="grid gap-5">
-      <div className="grid gap-3">
-        <div className="grid gap-1">
-          <Label htmlFor="sun-day" className="text-muted-foreground text-[0.8125rem] font-normal">Date</Label>
-          <Input id="sun-day" type="date" className="h-8" value={day} onChange={(e) => e.target.value && useSun.setState({ day: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
-        </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Seasons">
-          {SEASONS.map(([end, label, title]) => (
-            <Button key={end} variant="outline" size="xs" title={title} aria-pressed={day === year + end} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground" onClick={() => useSun.setState({ day: year + end })}>
-              {label}
-            </Button>
-          ))}
-        </div>
-        <SunDiagram place={place} />
-        <p>
-          {rise !== null && set !== null ? `Sunrise ${clock(rise)}, sunset ${clock(set)}` : "The sun doesn't rise or set on this day"}
-          <span className="text-muted-foreground block text-sm">{zone.replaceAll("_", " ")} time</span>
-        </p>
+    <div className="grid gap-3">
+      <div className="grid gap-1">
+        <Label htmlFor="sun-day" className="text-muted-foreground text-[0.8125rem] font-normal">Date</Label>
+        <Input id="sun-day" type="date" className="h-8" value={day} onChange={(e) => e.target.value && useSun.setState({ day: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
       </div>
-      {canRun && <RunForm project={project} design={design} dirty={dirty} save={save} />}
-      <JobList project={project} jobs={jobs} canRun={canRun} engineOn={engineOn} />
-    </section>
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Seasons">
+        {SEASONS.map(([end, label, title]) => (
+          <Button key={end} variant="outline" size="xs" title={title} aria-pressed={day === year + end} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground" onClick={() => useSun.setState({ day: year + end })}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      <SunDiagram place={place} />
+      <p>
+        {rise !== null && set !== null ? `Sunrise ${clock(rise)}, sunset ${clock(set)}` : "The sun doesn't rise or set on this day"}
+        <span className="text-muted-foreground block text-sm">{zone.replaceAll("_", " ")} time</span>
+      </p>
+    </div>
   )
 }
 
-function RunForm({ project, design, dirty, save }: Pick<Props, "project" | "design" | "dirty" | "save">) {
+function SunForm(props: RunProps) {
   const day = useSun((s) => s.day)
   const [days, setDays] = useState<"one" | "seasons">("one")
   const [cell, setCell] = useState("1")
   const [margin, setMargin] = useState("0")
   const [around, setAround] = useState(true)
-  const run = useMutation({
-    mutationFn: async () => {
-      if (dirty) await save()
-      return call(
-        http.POST("/api/v1/projects/{project_id}/simulations", {
-          params: { path: { project_id: project } },
-          body: {
-            design_id: design,
-            settings: {
-              engine: "solar",
-              dates: days === "one" ? [day] : SEASONS.map(([end]) => day.slice(0, 4) + end),
-              step_minutes: 10,
-              cell_m: Number(cell),
-              ground_margin_m: Number(margin),
-              include_surroundings: around,
-            },
-          },
-        }),
-      )
-    },
-    onSuccess: (job) => useSun.setState({ awaited: job.id }),
-  })
+  const run = useRun(props)
+  const start = () =>
+    run.mutate({
+      engine: "solar",
+      dates: days === "one" ? [day] : SEASONS.map(([end]) => day.slice(0, 4) + end),
+      step_minutes: 10,
+      cell_m: Number(cell),
+      ground_margin_m: Number(margin),
+      include_surroundings: around,
+    })
   return (
-    <form className="grid gap-3 border-t pt-4" onSubmit={(e) => (e.preventDefault(), run.mutate())}>
+    <form className="grid gap-3 border-t pt-4" onSubmit={(e) => (e.preventDefault(), start())}>
       <div>
         <h2>Hours of direct sun</h2>
         <p className="text-muted-foreground text-sm">Counts how long the ground, roofs and outside walls can see the sun. The shadows on screen are only a picture.</p>
@@ -105,7 +95,7 @@ function RunForm({ project, design, dirty, save }: Pick<Props, "project" | "desi
         <input type="checkbox" className="accent-primary" checked={around} onChange={(e) => setAround(e.target.checked)} />
         Include shadows from nearby buildings
       </label>
-      <Button type="submit" disabled={run.isPending} className="justify-self-start">{run.isPending ? "Starting" : dirty ? "Save and calculate" : "Calculate"}</Button>
+      <Button type="submit" disabled={run.isPending} className="justify-self-start">{run.isPending ? "Starting" : props.dirty ? "Save and calculate" : "Calculate"}</Button>
       <ErrorMessage error={run.error} />
     </form>
   )

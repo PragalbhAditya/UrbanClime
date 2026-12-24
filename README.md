@@ -3,8 +3,8 @@
 **Measure. Predict. Simulate. Cool.** A climate-aware building design and urban heat platform.
 
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
-bringing in their surroundings, a 3D studio for designing buildings and the site around them, and sun and shadow studies.
-Daylight, indoor heat and outdoor comfort are not built yet.
+bringing in their surroundings, a 3D studio for designing buildings and the site around them, sun and shadow studies, and
+daylight in rooms for one moment or a whole year. Indoor heat and outdoor comfort are not built yet.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -36,8 +36,9 @@ uv run python -m app.cli init-storage
 uv run uvicorn app.main:app --reload          # http://localhost:8000/api/docs
 
 uv run python -m worker solar                 # in a second terminal: runs sun simulations
+uv run python -m worker daylight              # in a third: runs daylight simulations
 
-cd apps/web                                   # in a third terminal
+cd apps/web                                   # in another terminal
 pnpm install
 pnpm dev                                      # http://localhost:5173
 ```
@@ -72,7 +73,7 @@ pnpm e2e                      # against the full stack on port 8080
 Set `ENVIRONMENT=production`, an `https://` `WEB_ORIGIN`, new passwords and keys, and a real SMTP server.
 HTTPS termination and database backups are not set up yet. If another proxy sits in front of nginx, set up
 nginx's `real_ip` module for it. Otherwise all visitors share one address and one set of rate limits.
-Replace the free [map services](docs/architecture/overview.md#open-map-data) with your own.
+Replace the free [map services](docs/architecture/overview.md#open-data) with your own.
 
 ## Documentation
 
@@ -81,4 +82,5 @@ Replace the free [map services](docs/architecture/overview.md#open-map-data) wit
 [database](docs/architecture/database.md), [scene model](docs/architecture/scene-model.md), [simulation jobs](docs/architecture/simulation.md),
 [API standards](docs/api/standards.md), [conventions](docs/development/conventions.md),
 [climate variables](docs/scientific-methodology/variables.md),
-[hours of direct sun](docs/scientific-methodology/direct-sun.md)
+[hours of direct sun](docs/scientific-methodology/direct-sun.md),
+[daylight](docs/scientific-methodology/daylight.md), [weather](docs/scientific-methodology/weather.md)

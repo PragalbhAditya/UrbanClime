@@ -1,6 +1,7 @@
 import { produce } from "immer"
 import { create } from "zustand"
 import type { Scene } from "./plan"
+import type { Grid } from "./results"
 import type { SiteKind } from "./site"
 
 export type Tool = "select" | "building" | "outline" | "room" | "partition" | "window" | "door" | SiteKind
@@ -80,18 +81,26 @@ export const useStudio = create<State>((set, get) => ({
   set: (values) => set(values),
 }))
 
+export type Study = "sun" | "daylight"
+
 type SunState = {
-  on: boolean // the 3D view is lit by the real sun
+  on: boolean // analysing, so the 3D view is lit by the real sun
+  study: Study
+  inside: boolean // the result shown is in rooms, so the building is opened up and the sun is put away
+  focus: Grid[] | null // what the camera looks at, instead of everything
   day: string // "2026-06-21", on the site's calendar
   minute: number // after midnight, on the site's clocks
   playing: boolean
   awaited: string | null // shown as soon as it is finished
-  shown: { job: string; frame: number } | null
+  shown: { job: string; frame: number; file?: string } | null
   opacity: number
   hidden: string[] // kinds of surface that aren't drawn
 }
 
 /** What is being looked at. None of it is part of the design, so it is never saved or undone. */
 export const useSun = create<SunState>(() => ({
-  on: false, day: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 0.9, hidden: [],
+  on: false, study: "sun", inside: false, focus: null, day: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 0.9, hidden: [],
 })) // prettier-ignore
+
+/** Whether the 3D view shows the sun and its shadows. */
+export const isLit = (s: SunState) => s.on && !s.inside

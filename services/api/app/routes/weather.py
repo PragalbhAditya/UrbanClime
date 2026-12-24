@@ -27,6 +27,11 @@ from app.weather import BadWeather, Weather, from_power, read_epw, whole_hours
 router = APIRouter(prefix="/projects/{project_id}/weather", tags=["weather"])
 MAX_EPW_BYTES = 10 * 1024 * 1024
 FAR_KM = 50
+# Its own words: https://power.larc.nasa.gov/docs/referencing/
+NASA_CREDIT = (
+    "The data was obtained from National Aeronautics and Space Administration (NASA) Langley Research "
+    "Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the NASA Earth Science Division."
+)
 
 
 def _place(db: Session, project_id: uuid.UUID) -> tuple[float, float] | None:
@@ -112,7 +117,8 @@ def _from_nasa(place: tuple[float, float], year: int) -> tuple[WeatherDataset, b
     # The clock without daylight saving
     ahead = min((zone.utcoffset(datetime(year, month, 15)).total_seconds() / 3600) for month in (1, 7))  # type: ignore[union-attr]
     try:
-        text = from_power(power_year(latitude, longitude, year), year, whole_hours(ahead))
+        answer = power_year(latitude, longitude, year)
+        text = from_power(answer, year, whole_hours(ahead))
         found = read_epw(text)
     except (SourceUnavailable, BadWeather) as reason:
         raise HTTPException(502, str(reason)) from reason
@@ -123,9 +129,9 @@ def _from_nasa(place: tuple[float, float], year: int) -> tuple[WeatherDataset, b
     ]
     if ahead != found.zone_h:
         notes.append(f"Its hours follow the clock UTC{found.zone_h:+.0f}, not local time.")
-    return _row(found, f"NASA POWER, {year}", "modelled",
-                "NASA Langley Research Center, POWER project (MERRA-2 and CERES SYN1deg)",
-                "Free to use, credit requested", notes), text.encode()  # fmt: skip
+    version = str((answer.get("header") or {}).get("api", {}).get("version", "of unknown version"))[:20]
+    source = f"NASA POWER Project's Hourly {version}, obtained {utcnow():%Y/%m/%d}"
+    return _row(found, f"NASA POWER, {year}", "modelled", source, NASA_CREDIT, notes), text.encode()
 
 
 def _row(found: Weather, name: str, origin: str, source: str, licence: str, notes: list[str]):

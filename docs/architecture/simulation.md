@@ -14,7 +14,8 @@ can't change an old result.
 
 **One image per engine:** `infrastructure/docker/worker.Dockerfile` with `ENGINE=solar`, and a service such as
 `worker-solar` in `docker-compose.yml` with its own memory and processor limits, a read-only disk and no extra rights.
-Run more with `docker compose up -d --scale worker-solar=3`.
+Run more with `docker compose up -d --scale worker-solar=3`. Radiance has no build for Linux on Arm, so `worker-daylight` is an
+Intel image. On an Apple computer Docker translates it, which took 1.6 times as long in one test.
 
 **Adding an engine:** a module in `services/api/worker/engines` with
 
@@ -26,7 +27,10 @@ run(input folder, output folder, progress) -> engine, engine_version, validation
 plus a value in `Engine` (`app/models.py`, with a migration), its settings in `app/schemas.py`, a time limit in
 `app/jobs.py` and a dependency group in `pyproject.toml`.
 
-**Surface results** share one file format, `surfaces.json`: the variable, its unit, the dates, and for each flat surface
+**Weather:** jobs that need a year of weather name a `weather_datasets` row. Its file and SHA-256 go into `input.json`, and the
+worker checks the file before the engine sees it as `weather.epw`.
+
+**Surface results** share one file format, `surfaces.json` and others listed in the summary's `maps`: the variable, its unit, the dates, and for each flat surface
 its corner, two directions, cell sizes and one value per cell and date. A cell that isn't on the surface is `null`, never zero.
 
 ## When things go wrong

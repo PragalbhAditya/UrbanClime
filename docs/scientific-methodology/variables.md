@@ -14,6 +14,11 @@ a stand-in for another, in code, in the interface or in reports.
 | `relative_humidity` | Relative humidity | % | Sensor, weather dataset |
 | `solar_irradiance` | Radiant flux on a stated plane | W/m² | Pyranometer, weather dataset, model |
 | `daylight_illuminance` | Luminous flux on a stated plane | lx | Radiance, lux meter |
+| `daylight_factor` | Indoor share of outdoor light under an overcast sky | % | Radiance |
+| `daylight_autonomy` | Share of working hours with 300 lx or more | % | Radiance and a year of weather |
+| `useful_daylight` | Share of working hours from 300 to 3,000 lx | % | Radiance and a year of weather |
+| `sunlight_hours` | Working hours a year above 1,000 lx straight from the sun, indoors | h | Radiance and a year of weather |
+| `glare_probability` | Daylight glare probability for one seat and direction | 0 to 1 | Radiance's evalglare |
 | `direct_sun_hours` | Hours with an unobstructed line to the sun | h | Geometry only. Not daylight, not heat |
 
 ## Provenance

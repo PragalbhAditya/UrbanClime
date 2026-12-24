@@ -52,14 +52,14 @@ export function ResultSurfaces({ result, onPointer }: { result: Result; onPointe
 }
 
 function GridMesh({ grid, result, onPointer }: { grid: Grid; result: Result; onPointer: (text: string) => void }) {
-  const { frame, top, opacity, unit, about } = result
+  const { frame, scale, opacity, read } = result
   const selecting = useStudio((s) => s.tool === "select" && !s.dragging)
   const texture = useMemo(() => {
-    const made = new THREE.DataTexture(paint(grid, frame, top), grid.nu, grid.nv)
+    const made = new THREE.DataTexture(paint(grid, frame, scale), grid.nu, grid.nv)
     made.colorSpace = THREE.SRGBColorSpace
     made.needsUpdate = true
     return made
-  }, [grid, frame, top])
+  }, [grid, frame, scale])
   useEffect(() => () => texture.dispose(), [texture])
   const { width, height, position, quaternion } = useMemo(() => {
     const [u, v] = [new THREE.Vector3(...(grid.u as [number, number, number])), new THREE.Vector3(...(grid.v as [number, number, number]))]
@@ -81,7 +81,7 @@ function GridMesh({ grid, result, onPointer }: { grid: Grid; result: Result; onP
               const value = event.uv && valueAt(grid, frame, event.uv.x, event.uv.y)
               if (value == null) return
               event.stopPropagation()
-              onPointer(`${value.toFixed(1)} ${unit} ${about}, ${grid.name}`)
+              onPointer(`${read(value)}, ${grid.name}`)
             }
           : undefined
       }

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from app import weather
+from app.models import Role
 from app.routes import weather as routes
 from tests.test_site import save
 
@@ -20,7 +21,11 @@ def power_answer(start="2024123100", hours=8784, **changes):
         "ALLSKY_SFC_SW_DIFF": lambda n: 100, "ALLSKY_SFC_LW_DWN": lambda n: 350, **changes,
     }  # fmt: skip
     table = {name: {s: f(n) for n, s in enumerate(stamps)} for name, f in values.items()}
-    return {"geometry": {"coordinates": [85.2, 25.6, 59.4]}, "properties": {"parameter": table}}
+    return {
+        "geometry": {"coordinates": [85.2, 25.6, 59.4]},
+        "properties": {"parameter": table},
+        "header": {"api": {"version": "v2.10.6", "name": "POWER Hourly API"}},
+    }
 
 
 def year_of(text: str) -> list[str]:
@@ -119,7 +124,10 @@ def test_a_year_of_weather_can_be_fetched_for_the_site(person, project, nasa):
     made = asha.http.post(url(campus), json={"source": "nasa_power", "year": 2025})
     assert made.status_code == 201, made.text
     got = made.json()
-    assert "NASA" in got["source"] and got["origin"] == "modelled" and got["utc_offset_h"] == 5
+    # NASA asks to be credited with its version and the day the data was fetched.
+    assert f"Hourly v2.10.6, obtained {datetime.now(UTC):%Y/%m/%d}" in got["source"]
+    assert "Langley Research Center" in got["licence"]
+    assert got["origin"] == "modelled" and got["utc_offset_h"] == 5
     assert got["summary"]["hours"] == 8760 and got["distance_km"] < 60
     assert any("not measured" in n for n in got["notes"])
     # The place sent to NASA is rounded to about 10 km.
@@ -144,13 +152,19 @@ def test_an_uploaded_weather_file_can_be_used(person, project):
     bad = asha.http.post(files, files={"file": ("bad.epw", b"LOCATION,x,y", "text/plain")}).json()
     refused = asha.http.post(url(campus), json={"source": "file", "file_id": bad["id"]})
     assert refused.status_code == 422 and "weather" in refused.json()["detail"].lower()
+    # Weather from far away can be used, but nobody should miss that it is.
+    assert got.json()["distance_km"] < 60 and got.json()["notes"] == []
+    delhi = text.replace(",25.6,85.2,", ",28.6,77.2,").encode()
+    sent_far = asha.http.post(files, files={"file": ("delhi.epw", delhi, "text/plain")}).json()
+    far = asha.http.post(url(campus), json={"source": "file", "file_id": sent_far["id"]}).json()
+    assert 800 < far["distance_km"] < 900 and "from the plot" in far["notes"][0]
     # Deleting the uploaded file doesn't take the weather away from simulations.
     asha.http.delete(f"{files}/{sent['id']}")
-    assert asha.http.get(url(campus)).json()["total"] == 1
+    assert asha.http.get(url(campus)).json()["total"] == 2
 
 
-def test_weather_follows_project_permissions(person, project, nasa, db):
-    asha, stranger = person(), person("Zoya")
+def test_weather_follows_project_permissions(person, project, join, assign, nasa):
+    asha, stranger, viewer = person(), person("Zoya"), person("Vik")
     campus = project(asha)
     save(asha, campus)
     asked = {"source": "nasa_power", "year": 2025}
@@ -162,6 +176,12 @@ def test_weather_follows_project_permissions(person, project, nasa, db):
                             files={"file": ("a.epw", b"LOCATION,x", "text/plain")}).json()  # fmt: skip
     taken = stranger.http.post(url(mine), json={"source": "file", "file_id": theirs["id"]})
     assert taken.status_code == 404
+    join(viewer, asha.organization_id, Role.VIEWER)
+    assign(viewer, campus)
+    assert viewer.http.get(url(campus)).status_code == 200
+    assert viewer.http.post(url(campus), json=asked).status_code == 403
+    asha.http.post(f"/api/v1/projects/{campus['id']}/archive")
+    assert asha.http.post(url(campus), json=asked).status_code == 409
 
 
 def test_sunlight_and_clock_agree_in_the_real_nasa_sample():

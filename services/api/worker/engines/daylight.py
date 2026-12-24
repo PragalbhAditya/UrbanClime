@@ -23,6 +23,7 @@ from worker.engines.solar import sun_positions
 
 NAME = "Radiance"
 LUMENS = 179  # Radiance's own factor from its units to light
+SKY_LUMENS, SUN_LUMENS = 203, 208  # gensky alone uses these on the way in, so its light must be scaled back
 MOST_POINTS = 20_000
 EYE_M = 1.2
 
@@ -123,11 +124,13 @@ def validate(folder: Path) -> list[str]:
         return ["Choose at least one room of this design."]
     if sum(int(grid.keep.sum()) for grid in study.grids) > MOST_POINTS:
         return ["That is too many points. Choose a larger cell or fewer rooms."]
-    if study.asked["mode"] == "moment":
-        if study.sun()[0] <= 0:
-            return ["The sun is down at that time. Choose a time during the day."]
-        if any(study.asked["plane_m"] >= storey.height_m for _, storey, _, _ in study.rooms):
-            return ["The height to measure at is above the ceiling."]
+    if any(
+        study.asked["plane_m"] >= radiance.ceiling_height(building, storey, room, study.thickness)
+        for building, storey, _, room in study.rooms
+    ):
+        return ["The height to measure at is above the ceiling."]
+    if study.asked["mode"] == "moment" and study.sun()[0] <= 0:
+        return ["The sun is down at that time. Choose a time during the day."]
     return []
 
 
@@ -141,7 +144,20 @@ def _points(points: np.ndarray, towards=(0, 0, 1)) -> bytes:
     return "\n".join(" ".join(f"{n:.6f}" for n in row) for row in np.hstack([points, ways])).encode()
 
 
-GLOW = "\nskyfunc glow skyglow\n0\n0\n4 1 1 1 0\n\nskyglow source sky\n0\n0\n4 0 0 1 180\n"
+def _glow(strength: float = 1) -> str:
+    colour = f"{strength:g} " * 3
+    return f"\nskyfunc glow skyglow\n0\n0\n4 {colour}0\n\nskyglow source sky\n0\n0\n4 0 0 1 180\n"
+
+
+def _cie_sky(folder: Path, altitude: float, azimuth: float, clear: bool) -> str:
+    # gensky counts from south towards west; we count from north towards east.
+    place = ["-ang", f"{min(altitude, 86.9):.4f}", f"{azimuth - 180:.4f}"]
+    text = tool(["gensky", *place, "+s" if clear else "-c"], folder).decode()
+    sun = re.compile(r"(?<=void light solar\n0\n0\n)3 (\S+) .*")
+    if clear and not sun.search(text):
+        raise radiance.RadianceFailed(f"gensky: {text[:500]}")
+    text = sun.sub(lambda m: "3" + f" {float(m[1]) * SUN_LUMENS / LUMENS:g}" * 3, text)
+    return text + _glow(SKY_LUMENS / LUMENS)
 
 
 def _light(study: Study, folder: Path, octree: str, points: np.ndarray, towards=(0, 0, 1)) -> np.ndarray:
@@ -159,10 +175,7 @@ def _octree(folder: Path, name: str, files: list[str]) -> str:
 
 def _moment(study: Study, folder: Path, progress: Callable[[float], None]) -> tuple[list[dict], list]:
     altitude, azimuth = study.sun()
-    kind = "+s" if study.asked["sky"] == "clear" else "-c"
-    # gensky counts from south towards west; we count from north towards east.
-    sky = tool(["gensky", "-ang", f"{min(altitude, 86.9):.4f}", f"{azimuth - 180:.4f}", kind], folder)
-    (folder / "sky.rad").write_text(sky.decode() + GLOW)
+    (folder / "sky.rad").write_text(_cie_sky(folder, altitude, azimuth, study.asked["sky"] == "clear"))
     open_sky = _octree(folder, "sky.oct", ["sky.rad"])
     outdoors = float(_light(study, folder, open_sky, np.array([[0.0, 0, 0]]))[0])
     versions = [("As designed", True)]
@@ -234,8 +247,8 @@ def _reach(study: Study, index: int, enough: np.ndarray) -> float | None:
     return round(float(np.min([shapely.distance(points, line) for line in lines], axis=0).max()), 2)
 
 
-def _glare(study: Study, index: int, folder: Path, octree: str) -> float | None:
-    """Daylight glare probability for someone in the middle of the room who looks at its largest window."""
+def viewpoint(study: Study, index: int) -> tuple[np.ndarray, np.ndarray] | None:
+    """The eye of someone in the middle of a room, and the way they look: at its largest outside window."""
     windows = sorted(_outside_windows(study, index), key=lambda w: -w[2].width_m * w[2].height_m)
     if not windows:
         return None
@@ -244,17 +257,25 @@ def _glare(study: Study, index: int, folder: Path, octree: str) -> float | None:
     ((window_x, window_y),) = placed(building, shapely.Point(windows[0][0])).coords
     eye = np.array([x, y, low + EYE_M])
     ahead = np.array([window_x - x, window_y - y, 0])
-    ahead = ahead / np.linalg.norm(ahead)
+    return eye, ahead / np.linalg.norm(ahead)
+
+
+def _glare(study: Study, index: int, folder: Path, octree: str) -> float | None:
+    """Daylight glare probability from there."""
+    found = viewpoint(study, index)
+    if found is None:
+        return None
+    eye, ahead = found
     at_eye = _light(study, folder, octree, eye[None], ahead)[0]
     view = ["-vta", "-vp", *map(str, eye), "-vd", *map(str, ahead), *"-vu 0 0 1 -vh 180 -vv 180".split()]
     settings = "-ab 3 -ad 1024 -as 256 -aa 0.15 -ar 64 -lw 0.001 -ps 2 -pt 0.05 -x 800 -y 800"
     picture = tool(["rpict", *view, *settings.split(), octree], folder)
     (folder / "view.hdr").write_bytes(picture)
     said = tool(["evalglare", "-i", f"{at_eye:.2f}", "view.hdr"], folder).decode()
-    found = re.search(r"dgp,[^:]*:\s*([\d.]+)", said)
-    if found is None:
+    answer = re.search(r"dgp,[^:]*:\s*([\d.]+)", said)
+    if answer is None:
         raise radiance.RadianceFailed(f"evalglare: {said[:500]}")
-    return round(float(found[1]), 4)
+    return round(float(answer[1]), 4)
 
 
 def measures(light: np.ndarray, sun: np.ndarray) -> dict[str, np.ndarray]:
@@ -372,7 +393,7 @@ def one_hour(study: Study, points: np.ndarray, folder: Path, hour: int) -> np.nd
     altitude, azimuth = float(sun.altitude.iloc[0]), float(sun.azimuth.iloc[0])
     power = ["-W", str(weather["direct_w_m2"][hour]), str(weather["diffuse_w_m2"][hour])]
     sky = tool(["gendaylit", "-ang", str(altitude), str(azimuth - 180), *power], folder)
-    (folder / "hour.rad").write_text(sky.decode() + GLOW)
+    (folder / "hour.rad").write_text(sky.decode() + _glow())
     octree = _octree(folder, "hour.oct", ["hour.rad", study.write(folder, "alone")])
     return _light(study, folder, octree, points)
 

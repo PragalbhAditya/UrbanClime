@@ -782,6 +782,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Index */
+        get: operations["index_api_v1_projects__project_id__weather_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_projects__project_id__weather_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/simulations": {
         parameters: {
             query?: never;
@@ -1117,6 +1135,87 @@ export interface components {
             /** Recent Activity */
             recent_activity: components["schemas"]["ActivityOut"][];
         };
+        /**
+         * DaylightSettings
+         * @description Daylight on a level plane in chosen rooms, at one moment or through the working hours of a year.
+         */
+        DaylightSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            engine: "daylight";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "moment" | "year";
+            /** Room Ids */
+            room_ids: string[];
+            /**
+             * Cell M
+             * @default 0.5
+             */
+            cell_m: number;
+            /**
+             * Plane M
+             * @default 0.8
+             */
+            plane_m: number;
+            /**
+             * Quality
+             * @default standard
+             * @enum {string}
+             */
+            quality: "quick" | "standard" | "fine";
+            /**
+             * @default {
+             *       "ceiling": 0.7,
+             *       "wall": 0.5,
+             *       "floor": 0.2,
+             *       "ground": 0.2,
+             *       "outside": 0.3
+             *     }
+             */
+            reflectance: components["schemas"]["Reflectances"];
+            /**
+             * Include Surroundings
+             * @default true
+             */
+            include_surroundings: boolean;
+            /** Date */
+            date?: string | null;
+            /** Time */
+            time?: string | null;
+            /**
+             * Sky
+             * @default clear
+             * @enum {string}
+             */
+            sky: "clear" | "overcast";
+            /**
+             * Without Shading
+             * @default false
+             */
+            without_shading: boolean;
+            /**
+             * Glare
+             * @default false
+             */
+            glare: boolean;
+            /** Weather Id */
+            weather_id?: string | null;
+            /**
+             * Occupied From
+             * @default 8
+             */
+            occupied_from: number;
+            /**
+             * Occupied To
+             * @default 18
+             */
+            occupied_to: number;
+        };
         /** DesignDetailOut */
         DesignDetailOut: {
             /**
@@ -1210,7 +1309,7 @@ export interface components {
          * Engine
          * @enum {string}
          */
-        Engine: "solar";
+        Engine: "solar" | "daylight";
         /** FeatureIn */
         FeatureIn: {
             kind: components["schemas"]["FeatureKind"];
@@ -1586,6 +1685,16 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
+        /** NasaWeatherIn */
+        NasaWeatherIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "nasa_power";
+            /** Year */
+            year: number;
+        };
         /** NearbyOut */
         NearbyOut: {
             /**
@@ -1782,6 +1891,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[WeatherOut] */
+        Page_WeatherOut_: {
+            /** Items */
+            items: components["schemas"]["WeatherOut"][];
+            /** Total */
+            total: number;
+        };
         /** PlaceOut */
         PlaceOut: {
             /** Name */
@@ -1932,6 +2048,37 @@ export interface components {
             };
             measurements: components["schemas"]["Measurements"];
         };
+        /**
+         * Reflectances
+         * @description The share of light each kind of surface reflects.
+         */
+        Reflectances: {
+            /**
+             * Ceiling
+             * @default 0.7
+             */
+            ceiling: number;
+            /**
+             * Wall
+             * @default 0.5
+             */
+            wall: number;
+            /**
+             * Floor
+             * @default 0.2
+             */
+            floor: number;
+            /**
+             * Ground
+             * @default 0.2
+             */
+            ground: number;
+            /**
+             * Outside
+             * @default 0.3
+             */
+            outside: number;
+        };
         /** RegisterIn */
         RegisterIn: {
             /** Name */
@@ -2067,7 +2214,8 @@ export interface components {
              * Format: uuid
              */
             design_id: string;
-            settings: components["schemas"]["SolarSettings"];
+            /** Settings */
+            settings: components["schemas"]["SolarSettings"] | components["schemas"]["DaylightSettings"];
         };
         /** SimulationOut */
         SimulationOut: {
@@ -2193,8 +2341,8 @@ export interface components {
          */
         SolarSettings: {
             /**
-             * Engine
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             engine: "solar";
             /** Dates */
@@ -2362,6 +2510,59 @@ export interface components {
              * @default []
              */
             openings: components["schemas"]["Opening"][];
+        };
+        /** WeatherFileIn */
+        WeatherFileIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "file";
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+        };
+        /** WeatherOut */
+        WeatherOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "modelled" | "user_supplied";
+            /** Source */
+            source: string;
+            /** Licence */
+            licence: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Elevation M */
+            elevation_m: number;
+            /** Utc Offset H */
+            utc_offset_h: number;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Notes */
+            notes: string[];
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -4317,6 +4518,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurroundingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_api_v1_projects__project_id__weather_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_WeatherOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_projects__project_id__weather_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NasaWeatherIn"] | components["schemas"]["WeatherFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherOut"];
                 };
             };
             /** @description Validation Error */

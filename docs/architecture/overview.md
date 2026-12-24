@@ -7,7 +7,7 @@ projects, locations, geometry, weather, materials, simulations and reports.
 Browser (React) ──HTTPS──> nginx ──/api──> FastAPI ──> PostgreSQL + PostGIS
                              │                │  ├───> Redis (rate limits, simulation queue)
                              │                │  ├───> second Redis (disposable copies of map data)
-                             │                │  ├───> Photon, Overpass, terrain tiles (addresses are settings)
+                             │                │  ├───> Photon, Overpass, terrain tiles, NASA POWER (addresses are settings)
                              └─ static app    │  ├───> S3-compatible storage
                                               │  └───> SMTP
 Browser ──signed link, minutes only──> S3-compatible storage
@@ -26,7 +26,7 @@ Simulation workers, one per engine ──files in, files out──> storage + jo
 - **One gate for project access:** `app/auth/permissions.py`. No route checks roles on its own.
 - **No invented results.** A feature without a working engine says it is unavailable.
 
-## Open map data
+## Open data
 
 | Service | Used for | Terms, checked December 2026 |
 |---|---|---|
@@ -34,12 +34,13 @@ Simulation workers, one per engine ──files in, files out──> storage + jo
 | [Photon](https://photon.komoot.io/) | Place search | Fair use of a shared demo server |
 | [Overpass](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html) | Buildings, roads, trees, water | About 10,000 requests and 1 GB a day |
 | [Terrain tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Ground height, hillshade | Attribution required |
+| [NASA POWER](https://power.larc.nasa.gov/docs/referencing/) | A year of weather | Free, credit requested. We found no statement by NASA about commercial use |
 
 OpenStreetMap data is under ODbL 1.0: credit it, and share improvements to the data itself. These are free shared
 servers, so **run your own or pay a provider before serving customers**; every server-side address is a setting. The public
 Nominatim server isn't used because its policy forbids building it in through AI coding tools.
 
-What leaves our servers: the search text, and a box rounded outwards to about 100 m. Never the outline, the
+What leaves our servers: the search text, a box rounded outwards to about 100 m, and for weather a position rounded to about 10 km. Never the outline, the
 project's name or who asked. The browser loads map tiles directly, so that provider sees the visitor's IP
 address and which area they look at.
 
@@ -50,15 +51,15 @@ Licences as declared on PyPI in December 2026. This is an engineering note, not 
 | Package | Licence | Planned use |
 |---|---|---|
 | `pvlib` | BSD-3-Clause | Solar position, in the solar worker |
-| `ladybug-core`, `honeybee-*` | AGPL-3.0 | Isolated worker only |
+| `pyradiance`, with Radiance itself | BSD style, the [Radiance Software License](https://github.com/LBNL-ETA/Radiance/blob/master/License.txt) | Daylight, in the daylight worker |
+| `ladybug-core`, `honeybee-*` | AGPL-3.0 | Not used. We drive Radiance directly |
 | `umep` | AGPL-3.0 | Isolated worker only |
 | `solweig` | GPL-3.0 | Isolated worker only |
 | ENVI-met | Commercial | Customer brings a licence; adapter only |
 
 Copyleft engines run in their own container and exchange files with the platform. The app never imports
-them. Whether that separation is enough for a commercial service **needs legal review before Phase 6**.
-The fallback is to drive Radiance and EnergyPlus directly from our own exporters; check their licences
-at that point.
+them. Whether that separation is enough for a commercial service **needs legal review before any of them is used**.
+That is why daylight drives Radiance from our own exporter instead of through Honeybee.
 
 ## Decisions
 
