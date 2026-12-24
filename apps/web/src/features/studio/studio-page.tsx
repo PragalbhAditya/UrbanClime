@@ -13,7 +13,7 @@ import { LibraryDialog } from "./library-dialog"
 import { addBuilding, addOpening, addRoom, CantDo, duplicateBuilding, elevations, find, partition, remove, type Defaults } from "./model"
 import { corners, crossesItself, toSite, type Scene } from "./plan"
 import { Properties, type Edit } from "./properties"
-import { hourOf, outline, roomScale, scaleFor, VARIABLES, type Result } from "./results"
+import { hourIn, hourOf, outline, roomScale, scaleFor, VARIABLES, type Result } from "./results"
 import { Legend } from "./simulations"
 import { isLit, useStudio, useSun, type View } from "./store"
 import { AnalysisPanel, Timeline } from "./sun-panel"
@@ -61,7 +61,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
     setFrame((n) => n + 1)
   }
   const [panel, setPanel] = useState<"none" | "versions" | "materials">("none")
-  const { on: analysing, shown, awaited, opacity, hidden, day, minute } = useSun()
+  const { on: analysing, shown, awaited, opacity, fitHour, hidden, day, minute } = useSun()
   const sunny = useSun(isLit)
   const [tab, setTab] = useState<"analysis" | "properties">("analysis")
   const zone = around.data?.time_zone ?? "UTC"
@@ -69,8 +69,16 @@ function Studio({ project, design, library }: { project: Project; design: Design
   const job = jobs.data?.items.find((j) => j.id === shown?.job)
   const maps = job?.summary.maps as { file: string }[] | undefined
   const file = useQuery({ ...queries.output(project.id, shown?.job ?? "", shown?.file ?? maps?.[0]?.file), enabled: !!shown && !!job })
-  const scale = useMemo(() => file.data && ("rooms" in file.data ? roomScale(file.data) : scaleFor(file.data.variable, file.data.surfaces)), [file.data])
-  const hour = file.data && "rooms" in file.data && day ? hourOf(file.data, day, minute) : 0
+  // Some results have a value for every hour, so they follow the time slider.
+  const oneDay = file.data && !("rooms" in file.data) && file.data.period === "hour" ? file.data.frames : null
+  const hour = !file.data ? 0 : "rooms" in file.data ? (day ? hourOf(file.data, day, minute) : 0) : oneDay ? hourIn(oneDay, minute) : 0
+  const only = oneDay && fitHour ? hour : null
+  const scale = useMemo(() => {
+    if (!file.data) return undefined
+    if ("rooms" in file.data) return roomScale(file.data)
+    const { variable, surfaces } = file.data
+    return scaleFor(variable, only === null ? surfaces : surfaces.map((g) => ({ ...g, values: [g.values[only]!] })))
+  }, [file.data, only])
   const result = useMemo<Result | null>(() => {
     if (!analysing || !shown || !file.data || !scale) return null
     const { read } = VARIABLES[file.data.variable]!
@@ -81,7 +89,8 @@ function Studio({ project, design, library }: { project: Project; design: Design
       return { grids: [], frame: hour, rooms: here.map(({ id, name, values }) => ({ id, name, value: values[hour]! })), scale, opacity, read }
     }
     const grids = file.data.surfaces.filter((g) => (g.kind === "workplane" ? rooms?.includes(g.object_id!) : !hidden.includes(g.kind)))
-    return { grids, frame: Math.min(shown.frame, file.data.frames.length - 1), rooms: [], scale, opacity, read }
+    const frame = file.data.period === "hour" ? hour : Math.min(shown.frame, file.data.frames.length - 1)
+    return { grids, frame, rooms: [], scale, opacity, read }
   }, [analysing, shown, file.data, scale, hour, opacity, hidden, scene.buildings, storeyId])
   const finished = jobs.data?.items.some((j) => j.id === awaited && j.status === "completed")
   useEffect(() => {
@@ -99,6 +108,11 @@ function Studio({ project, design, library }: { project: Project; design: Design
     })
   }, [showing, file.data])
   const wholeHouse = !!file.data && "rooms" in file.data
+  // The sun and shadows on screen are those of the day in the result.
+  const itsDay = showing ? oneDay?.[0]!.slice(5, 10) : undefined
+  useEffect(() => {
+    if (itsDay) useSun.setState((s) => ({ day: `${s.day.slice(0, 4)}-${itsDay}` }))
+  }, [itsDay, shown?.job])
   const firstRoom = indoors[0]?.object_id
   useEffect(() => {
     useSun.setState({ inside: indoors.length > 0, focus: indoors.length > 0 ? indoors : null })
@@ -326,7 +340,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
         </aside>
       </div>
 
-      {(sunny || (result && wholeHouse)) && <Timeline zone={zone} night={wholeHouse} />}
+      {(sunny || (result && wholeHouse)) && <Timeline zone={zone} night={wholeHouse || !!oneDay} />}
       <footer className="bg-card text-muted-foreground flex flex-wrap justify-between gap-x-6 border-t px-3 py-1.5 text-sm">
         <span role="status">{hintFor(tool)}</span>
         <output ref={pointer} className="tabular-nums" />

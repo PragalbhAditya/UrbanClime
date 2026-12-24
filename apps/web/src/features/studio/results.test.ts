@@ -41,5 +41,5 @@ test("more is always lighter", () => {
 
 test("amber is kept for the sun", () => {
   const amber = Object.entries(VARIABLES).filter(([, v]) => v.ramp === SUN_RAMP)
-  expect(amber.map(([name]) => name)).toEqual(["direct_sun_hours", "sunlight_hours", "solar_gain"])
+  expect(amber.map(([name]) => name)).toEqual(["direct_sun_hours", "sunlight_hours", "solar_gain", "global_radiation"])
 })

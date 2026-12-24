@@ -11,6 +11,10 @@ a stand-in for another, in code, in the interface or in reports.
 | `zone_radiant_temperature` | Mean temperature of the surfaces around a person indoors | °C | EnergyPlus zone |
 | `operative_temperature` | Combined air and radiant temperature felt indoors | °C | EnergyPlus zone |
 | `mean_radiant_temperature` | Uniform surround giving the same radiant exchange | °C | SOLWEIG, globe thermometer |
+| `utci` | Universal Thermal Climate Index: how hot it feels outdoors | °C | SOLWEIG |
+| `strong_heat_stress` | Hours in a day with a UTCI of 32 °C or more | h | SOLWEIG |
+| `shade` | Direct sun kept off a spot outdoors | % | SOLWEIG |
+| `global_radiation` | Direct and scattered sunlight reaching the ground | W/m² | SOLWEIG |
 | `surface_temperature` | Temperature of one modelled or measured surface | °C | EnergyPlus surface, contact or IR sensor |
 | `relative_humidity` | Relative humidity | % | Sensor, weather dataset |
 | `solar_irradiance` | Radiant flux on a stated plane | W/m² | Pyranometer, weather dataset, model |

@@ -7,7 +7,8 @@ import { isActive, useAction } from "@/services/queries"
 import { DaylightDetails } from "./daylight-panel"
 import { SelectField } from "./fields"
 import { HeatDetails, hourName } from "./heat-panel"
-import { frameName, VALIDATION, VARIABLES, type Result, type RoomFile, type SurfaceFile } from "./results"
+import { EnviMetLink, OutdoorDetails } from "./outdoor-panel"
+import { frameName, spanName, VALIDATION, VARIABLES, type Result, type RoomFile, type SurfaceFile } from "./results"
 import { useSun } from "./store"
 
 export type Job = Schemas["SimulationOut"]
@@ -21,12 +22,14 @@ type SolarFrame = { label: string; possible_h: number; ground_mean_h?: number; r
 function subject(job: Job) {
   if (job.engine === "daylight") return job.settings.mode === "year" ? "Daylight through a year" : `Daylight, ${frameName(String(job.settings.date))} at ${String(job.settings.time)}`
   if (job.engine === "energy") return `Heat in rooms${job.summary.weather ? `, ${String(job.summary.weather)}` : ""}`
+  if (job.engine === "outdoor") return `Heat outdoors, ${job.summary.date ? frameName(String(job.summary.date)) : job.settings.date ? frameName(String(job.settings.date)) : "the hottest day"}`
   const dates = (job.settings.dates ?? []) as string[]
   return `Direct sun, ${dates.length === 1 ? frameName(dates[0]!) : `${dates.length} dates in ${dates[0]?.slice(0, 4)}`}`
 }
 
 /** The time a map is about. Every map must say this. */
 function period(job: Job, frame: string) {
+  if (job.engine === "outdoor") return `${frame.includes("T") ? spanName(frame) : `${frameName(frame)}, day and night`}, ${String(job.summary.weather)}`
   if (job.engine !== "daylight") return frameName(frame)
   const { mode, date, time, sky, occupied_from: from, occupied_to: to } = job.settings
   if (mode === "year") return `${String(from)}:00 to ${String(to)}:00 all year, ${String(job.summary.weather)}`
@@ -97,6 +100,7 @@ function Details({ project, job, frame }: { project: string; job: Job; frame: nu
       {job.engine === "daylight" && <DaylightDetails job={job} frame={frame} />}
       {job.engine === "solar" && <SolarDetails job={job} frame={frame} />}
       {job.engine === "energy" && <HeatDetails project={project} job={job} name={shown?.file ?? maps[0]!.file} />}
+      {job.engine === "outdoor" && <OutdoorDetails job={job} variable={(maps.find((m) => m.file === shown?.file) ?? maps[0]!).variable} />}
       <label className="grid grid-cols-[auto_1fr] items-center gap-3">
         Strength
         <input type="range" className="accent-primary" min={0.2} max={1} step={0.05} value={opacity} onChange={(e) => useSun.setState({ opacity: Number(e.target.value) })} />
@@ -110,6 +114,7 @@ function Details({ project, job, frame }: { project: string; job: Job; frame: nu
           <p>{job.engine === "solar" && `Sampled every ${String(job.settings.step_minutes)} minutes. `}Calculated from version {job.design_revision}.</p>
         </div>
       </details>
+      <EnviMetLink project={project} job={job} />
       {table && <a className="text-primary justify-self-start hover:underline" href={`/api/v1/projects/${project}/simulations/${job.id}/outputs/${table.name}`} download>Download as CSV</a>}
     </div>
   )

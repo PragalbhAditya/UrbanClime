@@ -19,11 +19,17 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 6 | Indoor daylight (Radiance) | Tested | Tested | Method tested against a separate integration, sky formulas and trigonometry. No site measurements |
 | 6 | Weather for a year | Tested | Tested | Clock and sun checked on a real NASA sample. No comparison with a weather station |
 | 7 | Heat in rooms (EnergyPlus) | Tested | Tested | Inside the published ranges of six ASHRAE Standard 140 cases. No site measurements |
-| 8 | Outdoor microclimate (SOLWEIG) | Not started | Not started | Not started |
+| 8 | Heat outdoors (SOLWEIG) | Tested | Tested | Compared with measurements at one square in Gothenburg: typical error 3.7 °C. None in a hot climate |
+| 8 | ENVI-met | Tested | Site file only, never opened in ENVI-met | Not started |
 | 9 | IoT monitoring | Not started | Not started | Not started |
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 8 gaps: air temperature, humidity and wind are the same everywhere on the site, so wind around buildings and cooling by plants
+aren't shown. Surface temperature isn't given by SOLWEIG and isn't shown. Ground curves come from Sweden, and the site is flat. SOLWEIG is a
+test release under GPL-3.0, which needs legal review before the service is sold. See
+[the method and what ENVI-met would need](scientific-methodology/outdoor-heat.md).
 
 Phase 7 gaps: each room is one average, with doors closed. Heating and cooling always manage to hold their setting, at one
 efficiency. Hours of use are our own starting values and soil is not measured. OpenStudio isn't used. At most 100 rooms in one

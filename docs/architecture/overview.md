@@ -54,12 +54,13 @@ Licences as declared on PyPI in December 2026. This is an engineering note, not 
 | `pyradiance`, with Radiance itself | BSD style, the [Radiance Software License](https://github.com/LBNL-ETA/Radiance/blob/master/License.txt) | Daylight, in the daylight worker |
 | EnergyPlus | BSD style, [its own licence](https://raw.githubusercontent.com/NREL/EnergyPlus/develop/LICENSE.txt). Its name may not be used in advertising without permission | Heat in rooms, in the energy worker |
 | `ladybug-core`, `honeybee-*` | AGPL-3.0 | Not used. We drive Radiance and EnergyPlus directly |
-| `umep` | AGPL-3.0 | Isolated worker only |
-| `solweig` | GPL-3.0 | Isolated worker only |
-| ENVI-met | Commercial | Customer brings a licence; adapter only |
+| `umep` | AGPL-3.0 | Not used. `solweig` has the part we need |
+| `solweig` | GPL-3.0 | Heat outdoors. Runs as its own GPL-3.0 program, `services/solweig`, in the outdoor worker |
+| ENVI-met | Commercial | Not included. We write a site file for customers who have it |
 
 Copyleft engines run in their own container and exchange files with the platform. The app never imports
-them. Whether that separation is enough for a commercial service **needs legal review before any of them is used**.
+them. Whether that separation is enough for a commercial service **needs legal review before selling it**. SOLWEIG is the only one
+in use. Leaving out `worker-outdoor` and `services/solweig` removes it, and only the outdoor study stops working.
 That is why daylight drives Radiance from our own exporter instead of through Honeybee.
 
 ## Decisions

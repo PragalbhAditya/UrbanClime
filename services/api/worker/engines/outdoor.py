@@ -478,7 +478,7 @@ def _write(study: Study, site: Site, hours: list[dict], found: dict, version: st
             ],
             "date": day, "cell_m": grid.cell, "points": int(keep.sum()), "hours": by_hour, "hottest": hottest,
             "strong_heat_stress_mean_h": round(float(stress[site.shown].mean()), 2),
-            "cover": _cover(site), "weather": study.weather.place,
+            "cover": _cover(site), "weather": study.data["weather"]["name"],
         },
     }  # fmt: skip
 

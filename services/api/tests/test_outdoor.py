@@ -72,6 +72,11 @@ def wall(points, width=0.23, height=2.0, id="strip-0001"):
     }  # fmt: skip
 
 
+def oblong(length, width):
+    x, y = length / 2, width / 2
+    return [[[-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]]]
+
+
 def cube(size=10.0, height=6.0, storeys=1, **fields):
     h = size / 2
     corners = [(-h, -h), (h, -h), (h, h), (-h, h)]
@@ -181,7 +186,7 @@ def test_what_surrounds_the_plot_is_included(tmp_path):
         ring = [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]
         return {"type": "Polygon", "coordinates": [ring]}
 
-    street = {"type": "LineString", "coordinates": [[-90, -30.5], [90, -30.5]]}
+    street = {"type": "LineString", "coordinates": [[-90, -30], [90, -30]]}
     path = {"type": "LineString", "coordinates": [[-90, 90.5], [90, 90.5]]}
     site = site_of(
         tmp_path,
@@ -199,8 +204,14 @@ def test_what_surrounds_the_plot_is_included(tmp_path):
     assert (site.solid[j + 5, i + 35], site.solid[j + 5, i + 55]) == (9, 0)
     assert site.kind[j + 5, i - 55] == outdoor.WATER and site.kind[j + 20, i - 70] == outdoor.GRASS
     assert site.kind[j - 30, i] == outdoor.ASPHALT and site.kind[j + 90, i] == outdoor.SOIL
+    assert (site.kind[:j, i] == outdoor.ASPHALT).sum() == 6
     assert any("no recorded height" in w for w in site.warnings)
     assert any("without a recorded width" in w for w in site.warnings)
+
+
+def test_the_ground_shown_can_reach_beyond_the_plot(tmp_path):
+    site = site_of(tmp_path, ground_margin_m=10)
+    assert (site.shown.sum(), site.plot.sum()) == (60 * 60, 40 * 40)
 
 
 def test_a_thin_wall_makes_an_unbroken_line(tmp_path):
@@ -221,9 +232,10 @@ def test_a_thin_wall_makes_an_unbroken_line(tmp_path):
 
 
 def test_things_too_small_for_the_grid_are_named_not_hidden(tmp_path):
-    site = site_of(tmp_path, block(0, 0, 0.3, 0.3, 5), block(5, 5, 3, 3, 0.5, id="block-0002"))
-    assert not site.solid.any()
-    assert any(w.startswith("2 things are smaller than a cell or lower than 1 m") for w in site.warnings)
+    low = wall([[-9, -9], [9, -9]], width=2, height=0.6)
+    site = site_of(tmp_path, block(0, 0, 0.3, 0.3, 5), block(5, 5, 3, 3, 0.5, id="block-0002"), low)
+    assert not site.solid.any() and (site.kind == outdoor.SOIL).all()
+    assert any(w.startswith("3 things are smaller than a cell or lower than 1 m") for w in site.warnings)
 
 
 def test_a_roof_on_posts_and_a_storey_that_juts_out_leave_the_ground_open(tmp_path):
@@ -262,7 +274,8 @@ def test_the_hours_are_those_of_the_day_asked_for(tmp_path):
 
 
 def test_without_a_date_it_takes_the_hottest_day(tmp_path):
-    heat = summer(air=lambda n: 45 if 24 * 140 <= n < 24 * 141 else 30)
+    # One very hot hour on another day doesn't make it the hottest day.
+    heat = summer(air=lambda n: 48 if n == 24 * 100 + 14 else 45 if 24 * 140 <= n < 24 * 141 else 30)
     study = outdoor.Study.load(given(tmp_path, climate=heat, date=None))
     assert outdoor.climate(study)[0]["ends"].startswith("2025-05-21")
 
@@ -279,6 +292,9 @@ def test_wind_is_kept_within_what_utci_is_made_for(tmp_path):
     [
         ({"plot": None}, "Draw the plot first"),
         ({"cell_m": 0.1}, "too fine"),
+        # 44,100 cells to show, and 528,000 to calculate with only 32,000 of them shown
+        ({"plot": oblong(210, 210)}, "too fine"),
+        ({"plot": oblong(400, 20), "cell_m": 0.5}, "too fine"),
         ({"buildings": [cube(size=50)]}, "no open ground"),
         ({"climate": summer(total=0)}, "no sunlight on the ground"),
     ],
@@ -309,6 +325,11 @@ def test_shade_and_materials_change_what_people_feel(tmp_path):
     assert grass["mean_radiant_temperature"][NIGHT] < under["mean_radiant_temperature"][NIGHT]
     assert abs(grass["mean_radiant_temperature"][NIGHT] - air) < 15
     assert under["strong_heat_stress"][0] < asphalt["strong_heat_stress"][0]
+
+
+def test_trees_keep_their_leaves_in_winter(tmp_path):
+    _, _, maps = calculate(tmp_path, tree(0, 0, through=0.05), date="2025-01-10")
+    assert np.nanmax(maps["shade"][NOON]) == pytest.approx(95, abs=1)
 
 
 def test_open_ground_gets_the_sunlight_of_the_weather_file(tmp_path):
@@ -402,6 +423,8 @@ def test_utci_is_left_blank_where_it_is_not_defined(tmp_path):
     assert result["summary"]["hours"][NOON]["utci_mean_c"] is None
     # 48 °C and 60% is more moisture in the air than the formula was made for.
     assert not outdoor.within_utci(np.array([48.0]), np.array([60.0]), np.full((1, 1, 1), 60.0)).any()
+    for radiant in (95.0, -15.0):  # more than 70 °C above the air, or 30 °C below it
+        assert not outdoor.within_utci(np.array([20.0]), np.array([40.0]), np.full((1, 1, 1), radiant)).any()
     assert outdoor.within_utci(np.array([42.0]), np.array([40.0]), np.full((1, 1, 1), 65.0)).all()
 
 
@@ -412,6 +435,28 @@ def test_a_failure_says_what_happened(monkeypatch, tmp_path):
     grids = {"dsm": site.solid}
     with pytest.raises(outdoor.SolweigFailed, match="canopy"):
         outdoor.solve(grids, asked, lambda share: None)
+
+
+@pytest.mark.parametrize(
+    ("results", "problem"),
+    [("np.zeros((3, 5, 5))", "size of the site"), ("np.full((24, 240, 240), np.nan)", "not numbers")],
+)
+def test_results_that_cannot_be_right_are_refused(monkeypatch, tmp_path, results, problem):
+    (tmp_path / ".venv").symlink_to(outdoor.HOME / ".venv")
+    names = ("tmrt", "utci", "shadow", "kdown")
+    (tmp_path / "run.py").write_text(
+        f"import numpy as np\nnp.savez('results.npz', **dict.fromkeys({names}, {results}))\n"
+        "print('version 1')"
+    )
+    monkeypatch.setattr(outdoor, "HOME", tmp_path)
+    with pytest.raises(outdoor.SolweigFailed, match=problem):
+        outdoor.run(given(tmp_path), tmp_path / "out", lambda share: None)
+
+
+def test_hours_are_named_by_the_clock_on_the_wall_in_summer_too(tmp_path):
+    study = outdoor.Study.load(given(tmp_path, zone="Europe/Paris"))
+    _, first = outdoor.hours_of(study)
+    assert outdoor._clock(study, first).total_seconds() == 2 * 3600
 
 
 def test_the_site_can_go_to_envi_met(tmp_path):

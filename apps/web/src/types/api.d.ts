@@ -1380,7 +1380,7 @@ export interface components {
          * Engine
          * @enum {string}
          */
-        Engine: "solar" | "daylight" | "energy";
+        Engine: "solar" | "daylight" | "energy" | "outdoor";
         /** FeatureIn */
         FeatureIn: {
             kind: components["schemas"]["FeatureKind"];
@@ -1887,6 +1887,45 @@ export interface components {
             /** Latitude */
             latitude: number;
         };
+        /**
+         * OutdoorSettings
+         * @description Heat outdoors for someone on the ground of the plot, hour by hour through one day.
+         */
+        OutdoorSettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            engine: "outdoor";
+            /**
+             * Weather Id
+             * Format: uuid
+             */
+            weather_id: string;
+            /** Date */
+            date?: string | null;
+            /**
+             * Cell M
+             * @default 1
+             */
+            cell_m: number;
+            /**
+             * Ground Margin M
+             * @default 0
+             */
+            ground_margin_m: number;
+            /**
+             * Other Ground
+             * @default soil
+             * @enum {string}
+             */
+            other_ground: "soil" | "grass" | "paving" | "asphalt";
+            /**
+             * Include Surroundings
+             * @default true
+             */
+            include_surroundings: boolean;
+        };
         /** OutputOut */
         OutputOut: {
             /** Name */
@@ -2311,7 +2350,7 @@ export interface components {
              */
             design_id: string;
             /** Settings */
-            settings: components["schemas"]["SolarSettings"] | components["schemas"]["DaylightSettings"] | components["schemas"]["EnergySettings"];
+            settings: components["schemas"]["SolarSettings"] | components["schemas"]["DaylightSettings"] | components["schemas"]["EnergySettings"] | components["schemas"]["OutdoorSettings"];
         };
         /** SimulationOut */
         SimulationOut: {

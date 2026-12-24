@@ -36,14 +36,14 @@ export function along(stops: number[], value: number): number {
   return (next - 1 + (value - stops[next - 1]!) / (stops[next]! - stops[next - 1]!)) / (stops.length - 1)
 }
 
-const highest = (grids: Grid[]) => grids.reduce((most, g) => g.values.reduce((m, frame) => frame.reduce<number>((n, v) => Math.max(n, v ?? 0), m), most), 0)
-
-/** One scale for every date and version of a result, so they can be compared. */
+/** One scale for every date, hour and version of a result, so they can be compared. */
 export function scaleFor(variable: string, grids: Grid[]): Scale {
-  const { ramp, stops } = VARIABLES[variable]!
-  const most = highest(grids)
-  if (stops) return { ramp, stops, over: most > stops.at(-1)! }
-  const top = Math.max(1, Math.ceil(most))
+  const { ramp, stops, spread } = VARIABLES[variable]!
+  let [lowest, highest] = [Infinity, -Infinity]
+  for (const { values } of grids) for (const frame of values) for (const v of frame) if (v !== null) [lowest, highest] = [Math.min(lowest, v), Math.max(highest, v)]
+  if (stops) return { ramp, stops, over: highest > stops.at(-1)! }
+  if (spread && highest >= lowest) return { ramp, stops: evenStops(lowest, highest), over: false }
+  const top = Math.max(1, Math.ceil(highest))
   return { ramp, stops: [0, top / 2, top], over: false }
 }
 
@@ -63,7 +63,17 @@ export function valueAt(grid: Grid, frame: number, u: number, v: number): number
   return grid.values[frame]![j * grid.nu + i] ?? null
 }
 
+/** With "hour" as its period, each frame is one hour of a day, named by when it begins: "2025-06-10T12:30". */
 export type SurfaceFile = { variable: string; unit: string; period: string; frames: string[]; surfaces: Grid[] }
+
+export const minuteOf = (start: string) => Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16))
+/** Which of a day's hours a time falls in. */
+export const hourIn = (starts: string[], minute: number) => (Math.floor((minute - minuteOf(starts[0]!)) / 60) + starts.length) % starts.length
+/** "2025-06-10T12:30" → "10 Jun 2025, 12:30 to 13:30" */
+export function spanName(start: string) {
+  const [from, to] = [minuteOf(start), (minuteOf(start) + 60) % 1440].map((m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`)
+  return `${frameName(start.slice(0, 10))}, ${from} to ${to}`
+}
 
 /** One value for each room and hour of a year. The first hour begins at `start`, on the clock on the wall. */
 export type RoomFile = {
@@ -94,7 +104,7 @@ export function evenStops(lowest: number, highest: number): number[] {
   const neat = (n: number) => Number(n.toPrecision(12)) // 0.1 + 0.2 is not quite 0.3
   for (let ten = 0.1; ; ten *= 10) {
     // How far apart, and what the first must be a multiple of
-    for (const [step, multiple] of [[1, 0.5], [1.5, 1.5], [2, 1], [2.5, 2.5], [4, 2], [5, 5]].map((pair) => pair.map((n) => neat(n * ten)))) {
+    for (const [step, multiple] of [[1, 0.5], [1.5, 1.5], [2, 1], [2.5, 2.5], [4, 2], [5, 5], [6, 2]].map((pair) => pair.map((n) => neat(n * ten)))) {
       const first = Math.floor(lowest / multiple!) * multiple!
       if (neat(first + 4 * step!) >= highest) return [0, 1, 2, 3, 4].map((n) => neat(first + n * step!))
     }
@@ -123,7 +133,14 @@ export type Result = {
 } // prettier-ignore
 
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 })
-type Variable = { title: string; unit: string; ramp: Ramp; stops?: number[]; read: (value: number) => string; not: string }
+type Variable = {
+  title: string; unit: string; ramp: Ramp; read: (value: number) => string; not: string
+  stops?: number[]
+  spread?: boolean // the scale starts near the lowest value instead of at zero
+} // prettier-ignore
+
+/** The names of UTCI's own steps. */
+export const heatStress = (utci: number) => (utci < 9 ? "Cold stress" : utci < 26 ? "No heat stress" : utci < 32 ? "Moderate heat stress" : utci < 38 ? "Strong heat stress" : utci < 46 ? "Very strong heat stress" : "Extreme heat stress")
 
 /** How each variable is named, and what it must not be mistaken for. See docs/scientific-methodology/variables.md. */
 export const VARIABLES: Record<string, Variable> = {
@@ -222,6 +239,46 @@ export const VARIABLES: Record<string, Variable> = {
     ramp: HEAT_RAMP,
     read: (v) => `${whole.format(v)} W`,
     not: "From the numbers in each room's properties and the hours of use.",
+  },
+  utci: {
+    title: "How hot it feels",
+    unit: "°C, Universal Thermal Climate Index (UTCI)",
+    ramp: HEAT_RAMP,
+    spread: true,
+    read: (v) => `Feels like ${v.toFixed(1)} °C (UTCI), ${heatStress(v).toLowerCase()}`,
+    not: "Combines air, sun, warmth from surfaces, humidity and wind for someone walking. It is not the air temperature or how hot the ground is.",
+  },
+  mean_radiant_temperature: {
+    title: "Mean radiant temperature",
+    unit: "°C, for someone standing",
+    ramp: HEAT_RAMP,
+    spread: true,
+    read: (v) => `${v.toFixed(1)} °C mean radiant temperature`,
+    not: "Sun and warmth from every direction, as one number. It is often far above the air temperature, and is not the temperature of the ground.",
+  },
+  shade: {
+    title: "Shade",
+    unit: "% of direct sun kept off, in the middle of the hour",
+    ramp: [...SUN_RAMP].reverse(),
+    stops: [0, 25, 50, 75, 100],
+    read: (v) => `${whole.format(v)}% shade`,
+    not: "Direct sun only. Light from the rest of the sky still reaches shaded ground. After sunset there is nothing to show.",
+  },
+  global_radiation: {
+    title: "Sunlight reaching the ground",
+    unit: "W/m²",
+    ramp: SUN_RAMP,
+    spread: true,
+    read: (v) => `${whole.format(v)} W/m² of sunlight`,
+    not: "Direct and scattered sunlight together, averaged over the hour. It is not heat felt or a temperature.",
+  },
+  strong_heat_stress: {
+    title: "Hours of strong heat stress",
+    unit: "hours in the day at 32 °C UTCI or more",
+    ramp: HEAT_RAMP,
+    spread: true,
+    read: (v) => `${v.toFixed(v % 1 ? 1 : 0)} hours of strong heat stress or worse`,
+    not: "Counts hours, not how far above the limit they are. It is about how it feels, not the air temperature.",
   },
 }
 

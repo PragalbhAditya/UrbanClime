@@ -80,7 +80,7 @@ export const useStudio = create<State>((set, get) => ({
   set: (values) => set(values),
 }))
 
-export type Study = "sun" | "daylight" | "heat"
+export type Study = "sun" | "daylight" | "heat" | "outdoor"
 
 type SunState = {
   on: boolean // analysing, so the 3D view is lit by the real sun
@@ -93,12 +93,13 @@ type SunState = {
   awaited: string | null // shown as soon as it is finished
   shown: { job: string; frame: number; file?: string } | null
   opacity: number
+  fitHour: boolean // colours span one hour's values instead of the whole day's
   hidden: string[] // kinds of surface that aren't drawn
 }
 
 /** What is being looked at. None of it is part of the design, so it is never saved or undone. */
 export const useSun = create<SunState>(() => ({
-  on: false, study: "sun", inside: false, focus: null, day: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 0.9, hidden: [],
+  on: false, study: "sun", inside: false, focus: null, day: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 1, fitHour: false, hidden: [],
 })) // prettier-ignore
 
 /** Whether the 3D view shows the sun and its shadows. */

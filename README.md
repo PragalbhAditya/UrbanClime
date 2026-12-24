@@ -4,7 +4,7 @@
 
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
 bringing in their surroundings, a 3D studio for designing buildings and the site around them, sun and shadow studies, and
-daylight in rooms for one moment or a whole year, and heat in rooms through a year. Outdoor comfort is not built yet.
+daylight in rooms for one moment or a whole year, heat in rooms through a year, and heat outdoors through a day.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -41,6 +41,9 @@ uv run python -m worker daylight              # in a third: runs daylight simula
 ../../infrastructure/energyplus.sh .energyplus     # once: downloads EnergyPlus for this computer
 ENGINE_ENERGYPLUS=$PWD/.energyplus uv run python -m worker energy   # in a fourth: runs heat simulations
 
+uv sync --project ../solweig                  # once: installs SOLWEIG, which is kept apart (GPL-3.0)
+ENGINE_SOLWEIG=$PWD/../solweig uv run python -m worker outdoor      # in a fifth: runs outdoor simulations
+
 cd apps/web                                   # in another terminal
 pnpm install
 pnpm dev                                      # http://localhost:5173
@@ -54,6 +57,7 @@ All ports are only reachable from your own machine.
 ```sh
 cd services/api
 ../../infrastructure/bestest.sh   # once: the weather that ASHRAE Standard 140 uses
+../../infrastructure/solweig-field.sh   # once: measurements from Gothenburg
 uv run pytest -n 4            # uses its own databases, never your development data
 uv run ruff check . && uv run mypy app worker
 
@@ -87,4 +91,5 @@ Replace the free [map services](docs/architecture/overview.md#open-data) with yo
 [API standards](docs/api/standards.md), [conventions](docs/development/conventions.md),
 [climate variables](docs/scientific-methodology/variables.md),
 [hours of direct sun](docs/scientific-methodology/direct-sun.md),
-[daylight](docs/scientific-methodology/daylight.md), [heat in rooms](docs/scientific-methodology/indoor-heat.md), [weather](docs/scientific-methodology/weather.md)
+[daylight](docs/scientific-methodology/daylight.md), [heat in rooms](docs/scientific-methodology/indoor-heat.md),
+[heat outdoors](docs/scientific-methodology/outdoor-heat.md), [weather](docs/scientific-methodology/weather.md)

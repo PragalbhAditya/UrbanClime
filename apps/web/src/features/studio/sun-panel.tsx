@@ -10,6 +10,7 @@ import type { Schemas } from "@/services/api"
 import { DaylightForm } from "./daylight-panel"
 import { SelectField } from "./fields"
 import { HeatForm } from "./heat-panel"
+import { OutdoorForm } from "./outdoor-panel"
 import { useRun, type RunProps } from "./run"
 import { JobList, type Job } from "./simulations"
 import { useStudio, useSun, type Study } from "./store"
@@ -24,7 +25,7 @@ function usePlace(zone: string): Place {
 
 type Props = RunProps & { zone: string; canRun: boolean; jobs: Job[] | undefined; engines: Record<string, boolean> | undefined; hours: Schemas["LibraryOut"]["hours"] }
 
-const STUDIES: [Study, string][] = [["sun", "Sun and shade"], ["daylight", "Daylight in rooms"], ["heat", "Heat in rooms"]]
+const STUDIES: [Study, string][] = [["sun", "Sun and shade"], ["daylight", "Daylight in rooms"], ["heat", "Heat in rooms"], ["outdoor", "Heat outdoors"]]
 
 /** Everything that can be worked out about this design. One kind of study is open at a time. */
 export function AnalysisPanel({ zone, canRun, jobs, engines, hours, ...run }: Props) {
@@ -36,6 +37,7 @@ export function AnalysisPanel({ zone, canRun, jobs, engines, hours, ...run }: Pr
       {canRun && study === "sun" && <SunForm {...run} />}
       {canRun && study === "daylight" && <DaylightForm {...run} />}
       {canRun && study === "heat" && <HeatForm {...run} usual={hours} />}
+      {canRun && study === "outdoor" && <OutdoorForm {...run} />}
       <JobList project={run.project} jobs={jobs} canRun={canRun} engines={engines} />
     </section>
   )

@@ -8,6 +8,7 @@ import { queries } from "@/services/queries"
 import { NumberField, SelectField } from "./fields"
 import { find } from "./model"
 import { USES } from "./properties"
+import { LineChart, LineKey } from "./line-chart"
 import { evenStops, hourOf, startOf, VARIABLES, type RoomFile } from "./results"
 import { useRun, type RunProps } from "./run"
 import type { Job } from "./simulations"
@@ -164,14 +165,9 @@ function RoomChart({ file, rooms, chosen }: { file: RoomFile; rooms: RoomYear[];
   const hour = hourOf(file, day, minute)
   const at = span === "day" ? (hour - midnight + length) % length : Math.floor(hour / 24)
   const point = Math.min(at, lines[0]!.values.length - 1)
-  const stops = evenStops(Math.min(...lines.flatMap((l) => l.values)), Math.max(...lines.flatMap((l) => l.values)))
-  const x = (i: number) => 26 + (i / (lines[0]!.values.length - 1)) * 226
-  const y = (v: number) => 100 - ((v - stops[0]!) / (stops[4]! - stops[0]!)) * 92
   const ticks = span === "day" ? [0, 6, 12, 18, 23].map((h) => [h, clock(startOf(file, midnight + h).minute)] as const) : [0, 3, 6, 9].map((m) => [Math.round(m * 30.4), monthName(m + 1)] as const)
-  const go = (e: React.PointerEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    const share = Math.min(1, Math.max(0, (((e.clientX - box.left) / box.width) * 256 - 26) / 226))
-    const to = startOf(file, span === "day" ? midnight + Math.round(share * 23) : Math.round(share * (lines[0]!.values.length - 1)) * 24 + 12)
+  const go = (index: number) => {
+    const to = startOf(file, span === "day" ? midnight + index : index * 24 + 12)
     useSun.setState({ playing: false, ...(span === "day" ? { minute: to.minute } : { day: `${day.slice(0, 4)}-${to.date}` }) })
   }
   return (
@@ -184,27 +180,9 @@ function RoomChart({ file, rooms, chosen }: { file: RoomFile; rooms: RoomYear[];
       </div>
       <figcaption className="grid gap-0.5">
         <span>{title}, {span === "day" ? hourName(file, hour) : `highest hour of each day, ${dateName(startOf(file, at * 24 + 12).date)}`}</span>
-        {lines.map((l) => (
-          <span key={l.name} className="flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-4" style={{ background: l.color }} />
-            {l.name}<span className="ml-auto font-medium tabular-nums">{read(l.values[point]!)}</span>
-          </span>
-        ))}
+        <LineKey lines={lines} at={point} read={read} />
       </figcaption>
-      <svg viewBox="0 0 256 114" className="w-full cursor-crosshair touch-pan-y" role="img" aria-label={`${title} in ${chosen.name}, ${span === "day" ? "hour by hour" : "highest hour of each day"}`}
-        onPointerDown={go} onPointerMove={(e) => e.buttons > 0 && go(e)}
-      >
-        {stops.map((s) => (
-          <g key={s}>
-            <path d={`M26 ${y(s)}H252`} stroke="var(--border)" />
-            <text x="22" y={y(s)} fontSize="8" textAnchor="end" dominantBaseline="central" className="fill-muted-foreground">{s.toLocaleString("en-GB")}</text>
-          </g>
-        ))}
-        {ticks.map(([i, label], n) => <text key={label} x={x(i)} y="111" fontSize="8" textAnchor={n === 0 ? "start" : span === "day" && n === ticks.length - 1 ? "end" : "middle"} className="fill-muted-foreground">{label}</text>)}
-        {[...lines].reverse().map((l) => <polyline key={l.name} points={l.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")} fill="none" stroke={l.color} strokeWidth={span === "day" ? 2 : 1} strokeLinejoin="round" strokeLinecap="round" />)}
-        <path d={`M${x(point)} 8V100`} stroke="var(--foreground)" strokeWidth="0.75" />
-        {lines.map((l) => <circle key={l.name} cx={x(point)} cy={y(l.values[point]!)} r="3.5" fill={l.color} stroke="var(--card)" strokeWidth="1.5" />)}
-      </svg>
+      <LineChart label={`${title} in ${chosen.name}, ${span === "day" ? "hour by hour" : "highest hour of each day"}`} lines={lines} at={point} ticks={ticks} thin={span === "year"} onSeek={go} />
       <Button variant="outline" size="xs" className="justify-self-start"
         onClick={() => useSun.setState({ playing: false, day: day.slice(0, 5) + chosen.hottest_at.slice(5, 10), minute: Number(chosen.hottest_at.slice(11, 13)) * 60 + Number(chosen.hottest_at.slice(14, 16)) })}>
         Go to the hottest hour

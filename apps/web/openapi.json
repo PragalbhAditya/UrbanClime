@@ -5206,7 +5206,8 @@
         "enum": [
           "solar",
           "daylight",
-          "energy"
+          "energy",
+          "outdoor"
         ],
         "title": "Engine"
       },
@@ -6564,6 +6565,69 @@
         ],
         "title": "Origin"
       },
+      "OutdoorSettings": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "const": "outdoor",
+            "title": "Engine"
+          },
+          "weather_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Weather Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "cell_m": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Cell M",
+            "default": 1
+          },
+          "ground_margin_m": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Ground Margin M",
+            "default": 0
+          },
+          "other_ground": {
+            "type": "string",
+            "enum": [
+              "soil",
+              "grass",
+              "paving",
+              "asphalt"
+            ],
+            "title": "Other Ground",
+            "default": "soil"
+          },
+          "include_surroundings": {
+            "type": "boolean",
+            "title": "Include Surroundings",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "weather_id"
+        ],
+        "title": "OutdoorSettings",
+        "description": "Heat outdoors for someone on the ground of the plot, hour by hour through one day."
+      },
       "OutputOut": {
         "properties": {
           "name": {
@@ -7610,6 +7674,9 @@
               },
               {
                 "$ref": "#/components/schemas/EnergySettings"
+              },
+              {
+                "$ref": "#/components/schemas/OutdoorSettings"
               }
             ],
             "title": "Settings",
@@ -7618,6 +7685,7 @@
               "mapping": {
                 "daylight": "#/components/schemas/DaylightSettings",
                 "energy": "#/components/schemas/EnergySettings",
+                "outdoor": "#/components/schemas/OutdoorSettings",
                 "solar": "#/components/schemas/SolarSettings"
               }
             }
