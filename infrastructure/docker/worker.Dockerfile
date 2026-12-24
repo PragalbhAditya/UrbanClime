@@ -12,6 +12,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends libx11-6 && rm 
 COPY --from=download /opt/energyplus /opt/energyplus
 RUN /opt/energyplus/energyplus --version
 
+# The base for the outdoor engine. SOLWEIG has its own licence and environment, and is only started as a program.
+FROM python:3.13-slim AS solweig
+RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
+COPY --from=solweig-runner pyproject.toml uv.lock run.py LICENSE README.md /opt/solweig/
+RUN cd /opt/solweig && UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy uv sync --frozen --no-cache
+RUN /opt/solweig/.venv/bin/python -c "import solweig"
+
 FROM $BASE
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 WORKDIR /srv

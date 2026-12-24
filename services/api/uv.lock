@@ -1192,6 +1192,7 @@ dev = [
     { name = "types-shapely", specifier = ">=2.2.0.20261224" },
 ]
 energy = [{ name = "pvlib", specifier = ">=0.16.2" }]
+outdoor = []
 solar = [{ name = "pvlib", specifier = ">=0.16.2" }]
 
 [[package]]

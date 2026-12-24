@@ -128,6 +128,15 @@ services:
       args: {ENGINE: energy, BASE: energyplus}
     cpus: 1  # EnergyPlus uses one
 
+  worker-outdoor:
+    <<: *worker
+    build:
+      context: services/api
+      dockerfile: ../../infrastructure/docker/worker.Dockerfile
+      additional_contexts: {infrastructure: infrastructure, solweig-runner: services/solweig}
+      args: {ENGINE: outdoor, BASE: solweig}
+    mem_limit: 3g
+
   web:
     build:
       context: .

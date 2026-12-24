@@ -113,7 +113,15 @@ def building(*storeys, base=3.0, turned=0.0, height=3.0, lowest=0, at=(0, 0), ke
 
 
 def weather(
-    air=10.0, direct=0.0, diffuse=0.0, humidity=50, sky=None, zone=5, latitude=LATITUDE, longitude=LONGITUDE
+    air=10.0,
+    direct=0.0,
+    diffuse=0.0,
+    humidity=50,
+    sky=None,
+    zone=5,
+    latitude=LATITUDE,
+    longitude=LONGITUDE,
+    total=0,
 ):
     """A year of made-up weather. Each value is a number, or a function of the hour. The sky is as warm as the
     air unless told otherwise."""
@@ -148,7 +156,7 @@ def weather(
                         9999,
                         9999,
                         round(warm, 2),
-                        0,
+                        at(total, n),
                         at(direct, n),
                         at(diffuse, n),
                         999999,

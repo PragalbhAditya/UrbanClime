@@ -15,7 +15,7 @@ from app.rate_limit import redis
 from app.routes.designs import in_metres, load_library
 from app.scene import Scene, used_constructions
 
-TIME_LIMIT_S = {Engine.SOLAR: 900, Engine.DAYLIGHT: 3600, Engine.ENERGY: 1800}
+TIME_LIMIT_S = {Engine.SOLAR: 900, Engine.DAYLIGHT: 3600, Engine.ENERGY: 1800, Engine.OUTDOOR: 900}
 
 
 def freeze(

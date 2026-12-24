@@ -338,9 +338,10 @@ def test_people_can_see_whether_an_engine_is_running(studio, monkeypatch):
         "solar": False,
         "daylight": False,
         "energy": False,
+        "outdoor": False,
     }
     monkeypatch.setattr("app.jobs.Worker.count", lambda **k: 1)
-    assert asha.http.get(url(campus)).json()["engines"] == {"solar": True, "daylight": True, "energy": True}
+    assert set(asha.http.get(url(campus)).json()["engines"].values()) == {True}
 
 
 def test_when_a_worker_dies_its_engine_is_stopped_and_the_job_fails(studio, db, monkeypatch):
@@ -533,3 +534,45 @@ def test_questions_about_heat_start_from_the_library_and_must_make_sense(studio,
     assert ask(cooling_cop=0).status_code == 422
     assert ask(windows_ach=-1).status_code == 422
     assert ask(windows_ach=None).status_code == 201
+
+
+OUTDOOR = {"engine": "outdoor", "cell_m": 2}
+
+
+def test_heat_outdoors_runs_from_request_to_results(studio, work, year):
+    """The acceptance criterion of Phase 8, through the queue."""
+    asha, campus, design = studio
+    asked = {
+        "design_id": design["id"],
+        "settings": {**OUTDOOR, "weather_id": year["id"], "date": "2025-05-20"},
+    }
+    job = asha.http.post(url(campus), json=asked)
+    assert job.status_code == 201, job.text
+    done = work(job.json())
+    assert done.status == JobStatus.COMPLETED, done.error
+    assert (done.engine_name, done.engine_version, done.validation) == ("SOLWEIG", "0.1.0b106", "benchmarked")
+    felt = asha.http.get(url(campus, job.json(), "/outputs/utci.json")).json()
+    assert (felt["variable"], felt["unit"], felt["period"], len(felt["frames"])) == ("utci", "°C", "hour", 24)
+    assert felt["frames"][0].startswith("2025-05-20T00")
+    (ground,) = felt["surfaces"]
+    assert any(v is not None for v in ground["values"][12])
+    assert done.summary["hottest"]["utci_mean_c"] > done.summary["hours"][3]["utci_mean_c"]
+    names = {o["name"] for o in asha.http.get(url(campus, job.json())).json()["outputs"]}
+    assert {"input.json", "hourly.csv", "places.csv", "shade.json", "mean_radiant_temperature.json"} < names
+
+
+def test_questions_about_heat_outdoors_must_make_sense(studio, year):
+    asha, campus, design = studio
+
+    def ask(**changes):
+        settings = {**OUTDOOR, "weather_id": year["id"], **changes}
+        return asha.http.post(url(campus), json={"design_id": design["id"], "settings": settings})
+
+    made = ask()
+    assert made.status_code == 201 and made.json()["settings"]["date"] is None
+    assert made.json()["settings"]["other_ground"] == "soil"
+    assert ask(weather_id=None).status_code == 422
+    assert ask(weather_id=str(uuid.uuid4())).status_code == 404
+    assert ask(cell_m=0.1).status_code == 422
+    assert ask(ground_margin_m=-1).status_code == 422
+    assert ask(other_ground="lava").status_code == 422

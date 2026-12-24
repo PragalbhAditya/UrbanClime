@@ -385,6 +385,7 @@ class Engine(StrEnum):
     SOLAR = "solar"
     DAYLIGHT = "daylight"
     ENERGY = "energy"
+    OUTDOOR = "outdoor"
 
 
 class JobStatus(StrEnum):

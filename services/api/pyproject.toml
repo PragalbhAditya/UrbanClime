@@ -61,6 +61,7 @@ dev = [
 energy = [  # EnergyPlus itself is a program, not a package: see infrastructure/energyplus.sh
     "pvlib>=0.16.2",
 ]
+outdoor = []  # SOLWEIG is a program of its own: see services/solweig
 solar = [
     "pvlib>=0.16.2",
 ]

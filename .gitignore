@@ -16,3 +16,4 @@ test-results/
 .playwright-mcp/
 .energyplus/
 services/api/tests/data/bestest/
+services/api/tests/data/gothenburg/

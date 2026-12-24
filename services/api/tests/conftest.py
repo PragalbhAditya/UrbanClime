@@ -24,6 +24,7 @@ _cache_url = _env.get("CACHE_URL", "redis://localhost:6381/0")
 os.environ["CACHE_URL"] = f"{_cache_url.rsplit('/', 1)[0]}/{_worker + 1}"
 os.environ["S3_BUCKET"] = "urbanclime-test"
 os.environ.setdefault("ENGINE_ENERGYPLUS", str(Path(__file__).resolve().parents[1] / ".energyplus"))
+os.environ.setdefault("ENGINE_SOLWEIG", str(Path(__file__).resolve().parents[2] / "solweig"))
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

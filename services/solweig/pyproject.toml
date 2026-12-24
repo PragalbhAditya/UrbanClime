@@ -1,0 +1,11 @@
+[project]
+name = "solweig-runner"
+version = "1.0.0"
+description = "Runs SOLWEIG on files, as a program of its own"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = "==3.13.*"
+dependencies = ["solweig==0.1.0b106"]  # pinned: it is still changing, and our tests are for this version
+
+[tool.uv]
+package = false

@@ -544,9 +544,23 @@ class EnergySettings(BaseModel):
         return self
 
 
+class OutdoorSettings(BaseModel):
+    """Heat outdoors for someone on the ground of the plot, hour by hour through one day."""
+
+    engine: Literal["outdoor"]
+    weather_id: uuid.UUID
+    date: dt.date | None = None  # The weather has its own year. None: its hottest day
+    cell_m: Annotated[float, Field(ge=0.5, le=10, allow_inf_nan=False)] = 1
+    ground_margin_m: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] = 0
+    other_ground: Literal["soil", "grass", "paving", "asphalt"] = "soil"  # where nothing is drawn or known
+    include_surroundings: bool = True
+
+
 class SimulationIn(BaseModel):
     design_id: uuid.UUID
-    settings: Annotated[SolarSettings | DaylightSettings | EnergySettings, Field(discriminator="engine")]
+    settings: Annotated[
+        SolarSettings | DaylightSettings | EnergySettings | OutdoorSettings, Field(discriminator="engine")
+    ]
 
 
 class OutputOut(BaseModel):
