@@ -359,3 +359,30 @@ def test_a_ground_surface_cant_be_a_wall(person):
             "layers": [{"material_id": str(grass.id), "thickness_m": 0.1}]}  # fmt: skip
     response = asha.http.post(f"/api/v1/organizations/{asha.organization_id}/constructions", json=body)
     assert response.status_code == 422 and "ground surface" in response.json()["detail"]
+
+
+def pile_of_rooms(walls: int, rooms: int = 500):
+    """Many-sided rooms, all in the same place: cheap to send, expensive to compare with each other."""
+    data = scene()
+    template = data["buildings"][0]["storeys"][0]
+    room = template["rooms"][1]
+    pile = []
+    for i in range(rooms):
+        corners = [(10 * math.cos(2 * math.pi * j / walls), 10 * math.sin(2 * math.pi * j / walls))
+                   for j in range(walls)]  # fmt: skip
+        pile.append({**room, "id": f"room-{i:06}", "walls": [
+            {**room["walls"][0], "id": f"wall-{i:06}-{j}", "start": at} for j, at in enumerate(corners)
+        ]})  # fmt: skip
+    template["rooms"] = pile
+    return Scene.model_validate(data)
+
+
+@pytest.mark.parametrize(("walls", "reason"), [(200, "walls"), (36, "overlap")])
+def test_a_design_made_to_be_slow_is_refused_quickly(walls, reason):
+    import time
+
+    parsed = pile_of_rooms(walls)
+    started = time.perf_counter()
+    found = problems(parsed)
+    assert time.perf_counter() - started < 1
+    assert len(found) == 1 and reason in found[0].message

@@ -23,6 +23,8 @@ from shapely.validation import explain_validity
 
 TOLERANCE_M = 0.01  # closer than this counts as touching
 MAX_ROOMS = 3000
+MAX_WALLS = 20_000
+MAX_OPENINGS = 20_000
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{8,40}$")]
 Label = Annotated[
@@ -235,9 +237,16 @@ def problems(scene: Scene) -> list[Problem]:
             say(part, "Two parts of this design have the same ID.")
         seen.add(part.id)
 
-    rooms = sum(len(storey.rooms) for building in scene.buildings for storey in building.storeys)
-    if rooms > MAX_ROOMS:
-        return [Problem(object_id="", message=f"This design has {rooms} rooms. The limit is {MAX_ROOMS}.")]
+    rooms = [room for building in scene.buildings for storey in building.storeys for room in storey.rooms]
+    walls = [wall for room in rooms for wall in room.walls]
+    openings = sum(len(wall.openings) for wall in walls)
+    for count, limit, what in (
+        (len(rooms), MAX_ROOMS, "rooms"),
+        (len(walls), MAX_WALLS, "walls"),
+        (openings, MAX_OPENINGS, "windows and doors"),
+    ):
+        if count > limit:
+            return [Problem(object_id="", message=f"This design has {count} {what}. The limit is {limit}.")]
     for building in scene.buildings:
         new(building)
         levels = [storey.level for storey in building.storeys]
@@ -264,18 +273,24 @@ def _check_storey(storey: Storey, new, say) -> None:
             return
         if shape.area < 0.5:
             say(room, f"{room.name}: rooms must be at least half a square metre.")
+            return
         if not shape.exterior.is_ccw:
             say(room, f"{room.name}: walls must be listed anticlockwise.")
             return
         if any(math.dist(a, b) < 0.1 for _, a, b in edges(room)):
             say(room, f"{room.name}: walls must be at least 0.1 m long.")
+            return
         shapes.append(shape)
 
+    # Stop at the first overlap: comparing the walls below is only fast when rooms lie side by side.
     if shapes:
-        for first, second in STRtree(shapes).query(shapes, predicate="intersects").T:
-            if first < second and shapes[first].intersection(shapes[second]).area > 0.01:
-                a, b = storey.rooms[first], storey.rooms[second]
-                say(a, f"{a.name} and {b.name} overlap on {storey.name}.")
+        tree = STRtree(shapes)
+        for first, shape in enumerate(shapes):
+            for second in tree.query(shape):
+                if first < second and shape.intersection(shapes[second]).area > 0.01:
+                    one, other = storey.rooms[first], storey.rooms[second]
+                    say(one, f"{one.name} and {other.name} overlap on {storey.name}.")
+                    return
 
     # Holes in each wall, including those cut from the room on the other side.
     holes: dict[str, list[tuple[float, float, float, float, str]]] = defaultdict(list)
