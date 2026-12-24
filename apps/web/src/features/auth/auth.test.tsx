@@ -35,12 +35,22 @@ test("a wrong password explains itself and keeps the email", async () => {
   expect(screen.getByLabelText("Email")).toHaveValue("asha@example.com")
 })
 
-test("an emailed link sends its token only when the button is pressed", async () => {
+test("a verification link asks you to sign in first, then waits for the button", async () => {
+  let signedIn = false
   const { calls, user } = start("/verify-email#token=abc_123", {
-    "GET /auth/me": signedOut,
+    "GET /auth/me": () => (signedIn ? { body: me() } : signedOut),
+    "POST /auth/login": () => {
+      signedIn = true
+      return { body: me() }
+    },
     "POST /auth/verify-email": { status: 204 },
   })
+  await user.type(await screen.findByLabelText("Email"), "asha@example.com")
+  await user.type(screen.getByLabelText("Password"), "correct horse battery")
+  await user.click(screen.getByRole("button", { name: "Sign in" }))
+
   const button = await screen.findByRole("button", { name: "Verify email" })
+  expect(screen.getByText(/asha@example\.com/)).toBeVisible()
   expect(calls.some((c) => c.key === "POST /auth/verify-email")).toBe(false)
   await user.click(button)
   expect(await screen.findByText("Your email is verified.")).toBeVisible()

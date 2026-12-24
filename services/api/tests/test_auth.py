@@ -79,6 +79,17 @@ def test_email_verification_link_works_once(person):
     assert asha.http.post("/api/v1/auth/verify-email", json={"token": token}).status_code == 400
 
 
+def test_a_verification_link_needs_the_account_it_was_sent_for(person, browser):
+    """Otherwise someone could register your address with their own password and have you verify it."""
+    asha, other = person("Asha", verified=False), person("Other", verified=False)
+    body = {"token": mailed_token(asha.email, "verify-email")}
+    assert browser().post("/api/v1/auth/verify-email", json=body).status_code == 401
+    assert other.http.post("/api/v1/auth/verify-email", json=body).status_code == 403
+    assert asha.http.get(ME).json()["email_verified"] is False
+    assert other.http.get(ME).json()["email_verified"] is False
+    assert asha.http.post("/api/v1/auth/verify-email", json=body).status_code == 204  # and it wasn't used up
+
+
 def test_expired_verification_link_is_refused(person, db):
     asha = person(verified=False)
     db.execute(update(AuthToken).values(expires_at=utcnow() - timedelta(seconds=1)))

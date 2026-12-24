@@ -56,8 +56,8 @@ def mail_verification(db: Session, background: BackgroundTasks, user: User) -> N
         user.email,
         "Verify your email for UrbanClime",
         f"Hello {user.name},\n\nOpen this link to verify your email address:\n"
-        f"{link('verify-email', token)}\n\nIt works once, for two days. If you didn't create an "
-        "UrbanClime account, you can ignore this message.\n",
+        f"{link('verify-email', token)}\n\nIt works once, for two days, while you're signed in. If you "
+        "didn't create an UrbanClime account, don't open it. Someone may have used your address.\n",
     )
 
 
@@ -128,8 +128,11 @@ def resend_verification(db: Db, user: CurrentUser, background: BackgroundTasks) 
 
 
 @router.post("/verify-email", status_code=204)
-def verify_email(body: TokenIn, db: Db) -> None:
-    user = db.get_one(User, use_token(db, body.token, TokenPurpose.VERIFY_EMAIL))
+def verify_email(body: TokenIn, db: Db, user: CurrentUser) -> None:
+    """Needs the account's own session. Otherwise someone could register an address they don't own and
+    have its real owner verify it for them. The owner can take the account back by resetting the password."""
+    if use_token(db, body.token, TokenPurpose.VERIFY_EMAIL) != user.id:
+        raise HTTPException(403, "This link is for a different account. Sign in to that one first.")
     user.email_verified_at = user.email_verified_at or utcnow()
 
 

@@ -6,6 +6,7 @@ import { Field } from "@/components/field"
 import { Button } from "@/components/ui/button"
 import { AccountLayout } from "@/layouts/account-layout"
 import { call, http, type Schemas } from "@/services/api"
+import { useSession } from "@/services/session"
 
 const PASSWORD = { type: "password", minLength: 10, maxLength: 128, required: true, autoComplete: "new-password" }
 
@@ -160,6 +161,7 @@ export function ResetPassword() {
 /** Waits for a click, because some mail scanners open links and would use the token up. */
 export function VerifyEmail() {
   const token = useLinkToken()
+  const { email } = useSession()
   const verify = useMutation({
     mutationFn: () => call(http.POST("/api/v1/auth/verify-email", { body: { token } })),
   })
@@ -171,7 +173,7 @@ export function VerifyEmail() {
     )
   }
   return (
-    <AccountLayout title="Verify your email" intro="This confirms the address belongs to you.">
+    <AccountLayout title="Verify your email" intro={`This confirms that ${email} belongs to you.`}>
       <ErrorMessage error={verify.error} />
       <Button size="lg" disabled={verify.isPending} onClick={() => verify.mutate()}>
         Verify email

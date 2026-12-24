@@ -25,9 +25,9 @@ export function App() {
         </Route>
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />
-        <Route path="verify-email" element={<VerifyEmail />} />
         <Route element={<RequireSession />}>
           <Route index element={<Home />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
           <Route path="accept-invitation" element={<AcceptInvitation />} />
           <Route path="new-organization" element={<NewOrganization />} />
           <Route path="o/:organizationId" element={<OrganizationLayout />}>

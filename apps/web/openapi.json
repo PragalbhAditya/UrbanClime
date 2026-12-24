@@ -390,16 +390,35 @@
           "accounts"
         ],
         "summary": "Verify Email",
+        "description": "Needs the account's own session. Otherwise someone could register an address they don't own and\nhave its real owner verify it for them. The owner can take the account back by resetting the password.",
         "operationId": "verify_email_api_v1_auth_verify_email_post",
+        "parameters": [
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TokenIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "204": {

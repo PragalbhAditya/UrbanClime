@@ -150,7 +150,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify Email */
+        /**
+         * Verify Email
+         * @description Needs the account's own session. Otherwise someone could register an address they don't own and
+         *     have its real owner verify it for them. The owner can take the account back by resetting the password.
+         */
         post: operations["verify_email_api_v1_auth_verify_email_post"];
         delete?: never;
         options?: never;
@@ -1178,7 +1182,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                uc_session?: string | null;
+            };
         };
         requestBody: {
             content: {
