@@ -3,7 +3,8 @@
 **Measure. Predict. Simulate. Cool.** A climate-aware building design and urban heat platform.
 
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
-bringing in their surroundings, and a 3D studio for designing buildings and the site around them. Simulations are not built yet.
+bringing in their surroundings, a 3D studio for designing buildings and the site around them, and sun and shadow studies.
+Daylight, indoor heat and outdoor comfort are not built yet.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -29,12 +30,14 @@ You also need [uv](https://docs.astral.sh/uv/), Node 26 and pnpm 10.
 docker compose up -d --wait db redis cache storage mail
 
 cd services/api
-uv sync
+uv sync --all-groups
 uv run alembic upgrade head
 uv run python -m app.cli init-storage
 uv run uvicorn app.main:app --reload          # http://localhost:8000/api/docs
 
-cd apps/web                                   # in a second terminal
+uv run python -m worker solar                 # in a second terminal: runs sun simulations
+
+cd apps/web                                   # in a third terminal
 pnpm install
 pnpm dev                                      # http://localhost:5173
 ```
@@ -47,7 +50,7 @@ All ports are only reachable from your own machine.
 ```sh
 cd services/api
 uv run pytest -n 4            # uses its own databases, never your development data
-uv run ruff check . && uv run mypy app
+uv run ruff check . && uv run mypy app worker
 
 cd apps/web
 pnpm test && pnpm lint && pnpm build
@@ -77,4 +80,5 @@ Replace the free [map services](docs/architecture/overview.md#open-map-data) wit
 [licensing of scientific engines](docs/architecture/overview.md#licensing-of-scientific-engines),
 [database](docs/architecture/database.md), [scene model](docs/architecture/scene-model.md), [simulation jobs](docs/architecture/simulation.md),
 [API standards](docs/api/standards.md), [conventions](docs/development/conventions.md),
-[climate variables](docs/scientific-methodology/variables.md)
+[climate variables](docs/scientific-methodology/variables.md),
+[hours of direct sun](docs/scientific-methodology/direct-sun.md)

@@ -1,18 +1,22 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { ChevronLeft, History, Maximize, Redo2, Save, Undo2 } from "lucide-react"
+import { ChevronLeft, History, Maximize, Redo2, Save, Sun, Undo2 } from "lucide-react"
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { Link, useParams } from "react-router"
 import { toast } from "sonner"
 import { ErrorMessage, Loaded } from "@/components/feedback"
 import { Button } from "@/components/ui/button"
 import { dateTime } from "@/lib/format"
+import { today } from "@/lib/sun"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 import { queries } from "@/services/queries"
 import { LibraryDialog } from "./library-dialog"
 import { addBuilding, addOpening, addRoom, CantDo, duplicateBuilding, find, partition, remove, type Defaults } from "./model"
 import { crossesItself, type Scene } from "./plan"
 import { Properties, type Edit } from "./properties"
-import { useStudio, type View } from "./store"
+import { topOf, VARIABLES, type Result } from "./results"
+import { Legend } from "./simulations"
+import { useStudio, useSun, type View } from "./store"
+import { SunPanel, Timeline } from "./sun-panel"
 import { addObject, duplicateObject, findObject, siteKind } from "./site"
 import { hintFor, Tools, TOOLS } from "./tools"
 
@@ -45,6 +49,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
   const [ready, setReady] = useState(false)
   useEffect(() => {
     useStudio.getState().open(opened.scene, opened.revision)
+    useSun.setState(useSun.getInitialState(), true)
     setReady(true) // eslint-disable-line react-hooks/set-state-in-effect -- the store must hold this design before anything reads it
   }, [opened])
 
@@ -52,6 +57,22 @@ function Studio({ project, design, library }: { project: Project; design: Design
   const around = useQuery(queries.designSurroundings(project.id, design.id))
   const [frame, setFrame] = useState(0)
   const [panel, setPanel] = useState<"none" | "versions" | "materials">("none")
+  const { on: sunny, shown, awaited, opacity, hidden } = useSun()
+  const [tab, setTab] = useState<"sun" | "properties">("sun")
+  const zone = around.data?.time_zone ?? "UTC"
+  const jobs = useQuery({ ...queries.simulations(project.id, design.id), enabled: sunny })
+  const job = jobs.data?.items.find((j) => j.id === shown?.job)
+  const file = useQuery({ ...queries.surfaces(project.id, shown?.job ?? ""), enabled: !!shown })
+  const result = useMemo<Result | null>(() => {
+    if (!sunny || !shown || !file.data) return null
+    const { surfaces, unit, variable } = file.data
+    const grids = surfaces.filter((g) => !hidden.includes(g.kind))
+    return { grids, frame: shown.frame, top: topOf(surfaces), opacity, unit, about: VARIABLES[variable]!.about }
+  }, [sunny, shown, file.data, opacity, hidden])
+  const finished = jobs.data?.items.some((j) => j.id === awaited && j.status === "completed")
+  useEffect(() => {
+    if (finished) useSun.setState({ shown: { job: awaited!, frame: 0 }, awaited: null })
+  }, [finished, awaited])
   const pointer = useRef<HTMLOutputElement>(null)
   const compass = useRef<HTMLDivElement>(null)
   // These run on every mouse move and camera turn, so they write to the page directly instead of re-rendering it.
@@ -175,7 +196,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
   const conflict = save.error instanceof ApiError && save.error.status === 409
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_1fr_auto]">
+    <div className="grid h-dvh grid-rows-[auto_1fr_auto_auto]">
       <header className="bg-card flex flex-wrap items-center gap-x-2 gap-y-2 border-b px-3 py-2">
         <Link to={`/o/${project.organization_id}/projects/${project.id}`} className="text-primary flex min-w-0 items-center gap-1 rounded-md font-medium hover:underline">
           <ChevronLeft aria-hidden className="size-4 shrink-0" />
@@ -190,6 +211,10 @@ function Studio({ project, design, library }: { project: Project; design: Design
             </button>
           ))}
         </div>
+        <Button variant="ghost" size="sm" aria-pressed={sunny} className="aria-pressed:bg-secondary" disabled={!around.data}
+          onClick={() => useSun.setState((s) => ({ on: !s.on, playing: false, day: s.day || today(zone) }))}>
+          <Sun aria-hidden /> Sun and shade
+        </Button>
         <Button variant="ghost" size="icon" aria-label="Show everything" title="Show everything (F)" onClick={() => setFrame(frame + 1)}><Maximize aria-hidden /></Button>
         {canEdit && (
           <>
@@ -214,14 +239,14 @@ function Studio({ project, design, library }: { project: Project; design: Design
         <main id="content" className="relative min-h-0 min-w-0">
           <Suspense fallback={<p className="text-muted-foreground p-6">Loading the 3D view</p>}>
             {!around.isPending && (
-              <Viewport library={library} around={around.data} canEdit={canEdit} actions={actions} onPointer={showPointer} onTurn={turnCompass} frame={frame} />
+              <Viewport library={library} around={around.data} canEdit={canEdit} actions={actions} onPointer={showPointer} onTurn={turnCompass} frame={frame} result={result} />
             )}
           </Suspense>
           <div className="bg-card/90 absolute top-3 left-3 grid gap-1.5 rounded-md border px-3 py-2 text-sm">
-            <label className="flex items-center gap-2">
+            {!sunny && <label className="flex items-center gap-2">
               <input type="checkbox" className="accent-primary" checked={cutaway} onChange={(e) => set({ cutaway: e.target.checked })} />
               Look inside this storey
-            </label>
+            </label>}
             <label className="flex items-center gap-2">
               <input type="checkbox" className="accent-primary" checked={section !== null} onChange={(e) => set({ section: e.target.checked ? 0 : null })} />
               Cut through
@@ -237,6 +262,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
               <text x="20" y="19" textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff">N</text>
             </svg>
           </div>
+          {result && job && file.data && <Legend job={job} file={file.data} result={result} stale={dirty || job.design_revision !== revision} />}
           {save.error && (
             <div className="absolute inset-x-3 bottom-3 max-w-lg">
               <ErrorMessage error={save.error} />
@@ -245,14 +271,27 @@ function Studio({ project, design, library }: { project: Project; design: Design
           )}
         </main>
         <aside aria-label="Properties" className="bg-card order-3 p-4 lg:order-none lg:overflow-y-auto lg:border-l">
+          {sunny && panel !== "versions" && (
+            <div role="group" aria-label="Panel" className="mb-4 flex rounded-md border p-0.5">
+              {(["sun", "properties"] as const).map((t) => (
+                <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className="aria-pressed:bg-primary aria-pressed:text-primary-foreground flex-1 rounded-sm px-2.5 py-1 text-sm">
+                  {t === "sun" ? "Sun" : "Properties"}
+                </button>
+              ))}
+            </div>
+          )}
           {panel === "versions" ? (
             <Versions projectId={project.id} designId={design.id} canEdit={canEdit} onClose={() => setPanel("none")} />
+          ) : sunny && tab === "sun" ? (
+            <SunPanel project={project.id} design={design.id} zone={zone} canRun={project.archived_at === null && design.archived_at === null && project.permissions.includes("simulate")}
+              dirty={dirty && canEdit} save={() => save.mutateAsync(scene)} jobs={jobs.data?.items} engineOn={jobs.data?.engines.solar !== false} />
           ) : (
             <Properties library={library} edit={edit} canEdit={canEdit} onMaterials={() => setPanel("materials")} />
           )}
         </aside>
       </div>
 
+      {sunny && <Timeline zone={zone} />}
       <footer className="bg-card text-muted-foreground flex flex-wrap justify-between gap-x-6 border-t px-3 py-1.5 text-sm">
         <span role="status">{hintFor(tool)}</span>
         <output ref={pointer} className="tabular-nums" />

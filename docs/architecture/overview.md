@@ -5,13 +5,13 @@ projects, locations, geometry, weather, materials, simulations and reports.
 
 ```text
 Browser (React) ──HTTPS──> nginx ──/api──> FastAPI ──> PostgreSQL + PostGIS
-                             │                │  ├───> Redis (rate limits; job queue from Phase 5)
+                             │                │  ├───> Redis (rate limits, simulation queue)
                              │                │  ├───> second Redis (disposable copies of map data)
                              │                │  ├───> Photon, Overpass, terrain tiles (addresses are settings)
                              └─ static app    │  ├───> S3-compatible storage
                                               │  └───> SMTP
 Browser ──signed link, minutes only──> S3-compatible storage
-Simulation workers (Phase 5+) ──files in, files out──> storage + job records
+Simulation workers, one per engine ──files in, files out──> storage + job records
 ```
 
 ## Rules that hold in every phase
@@ -49,7 +49,7 @@ Licences as declared on PyPI in December 2026. This is an engineering note, not 
 
 | Package | Licence | Planned use |
 |---|---|---|
-| `pvlib` | BSD-3-Clause | Solar position, can be used in the main app |
+| `pvlib` | BSD-3-Clause | Solar position, in the solar worker |
 | `ladybug-core`, `honeybee-*` | AGPL-3.0 | Isolated worker only |
 | `umep` | AGPL-3.0 | Isolated worker only |
 | `solweig` | GPL-3.0 | Isolated worker only |

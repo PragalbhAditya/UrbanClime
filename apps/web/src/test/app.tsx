@@ -25,7 +25,7 @@ export function me(role: Schemas["Role"] = "owner"): Schemas["MeOut"] {
 }
 
 export function project(
-  permissions: Schemas["Action"][] = ["view", "edit", "create", "assign", "archive", "manage_members"],
+  permissions: Schemas["Action"][] = ["view", "edit", "simulate", "create", "assign", "archive", "manage_members"],
   changes: Partial<Schemas["ProjectDetailOut"]> = {},
 ): Schemas["ProjectDetailOut"] {
   return {

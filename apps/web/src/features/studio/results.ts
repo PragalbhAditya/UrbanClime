@@ -35,3 +35,28 @@ export function valueAt(grid: Grid, frame: number, u: number, v: number): number
   const j = Math.min(grid.nv - 1, Math.floor(v * grid.nv))
   return grid.values[frame]![j * grid.nu + i] ?? null
 }
+
+export type SurfaceFile = { variable: string; unit: string; period: string; frames: string[]; surfaces: Grid[] }
+
+/** What the 3D view needs to draw a result. */
+export type Result = { grids: Grid[]; frame: number; top: number; opacity: number; unit: string; about: string }
+
+/** How each variable is named, and what it must not be mistaken for. See docs/scientific-methodology/variables.md. */
+export const VARIABLES: Record<string, { title: string; unit: string; about: string; not: string }> = {
+  direct_sun_hours: {
+    title: "Hours of direct sun",
+    unit: "hours in the day",
+    about: "of direct sun",
+    not: "Geometry under a clear sky. It is not daylight, temperature or heat.",
+  },
+}
+
+export const VALIDATION: Record<string, string> = {
+  unvalidated: "Not checked against a reference",
+  benchmarked: "Method checked against reference cases, not against measurements here",
+  field_validated: "Checked against measurements on site",
+}
+
+const days = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+/** "2026-06-21" → "21 Jun 2026". Anything else stays as it is. */
+export const frameName = (label: string) => (/^\d{4}-\d\d-\d\d$/.test(label) ? days.format(new Date(label)) : label)

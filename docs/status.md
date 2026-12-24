@@ -15,7 +15,7 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 2 | Surroundings from open data | Tested | Tested | Not started |
 | 3 | 3D building design | Tested | Tested | Areas, facings and U-values tested against hand calculations |
 | 4 | Site objects | Tested | Tested | Ground areas tested against hand calculations |
-| 5 | Solar and shadows | Not started | Not started | Not started |
+| 5 | Solar and shadows | Tested | Tested | Method tested against NREL's example, hand calculations and a second ray tracer. No site measurements |
 | 6 | Indoor daylight (Radiance) | Not started | Not started | Not started |
 | 7 | Thermal and energy (EnergyPlus) | Not started | Not started | Not started |
 | 8 | Outdoor microclimate (SOLWEIG) | Not started | Not started | Not started |
@@ -23,6 +23,10 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 5 gaps: results are for a clear sky on a flat site. Nearby trees, and nearby buildings without a recorded height, cast no
+shadow, and each result says how many were left out. Results cover the ground, roofs and outside walls, not rooms or balconies.
+See [the method](scientific-methodology/direct-sun.md).
 
 Phase 4 gaps: the site is flat at the ground height of the plot, so slopes aren't modelled. Hedges and flower beds
 have no height of their own. A solar carport shades the ground, but its electricity isn't calculated.

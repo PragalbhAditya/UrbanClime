@@ -12,7 +12,7 @@ import { queries } from "@/services/queries"
 import { useOrganization } from "@/services/session"
 
 const PLANNED = [
-  { name: "Simulations", about: "Sun and shadow first, then daylight, energy and outdoor comfort.", phase: "Phases 5 to 8" },
+  { name: "Daylight, indoor heat and outdoor comfort", about: "Simulations beyond sun and shade.", phase: "Phases 6 to 8" },
   { name: "Monitoring stations", about: "Live readings from sensors on site.", phase: "Phase 9" },
   { name: "Reports", about: "Documents with the methods and assumptions behind every result.", phase: "Phase 12" },
 ]
@@ -76,7 +76,7 @@ export function Dashboard() {
         <ul className="divide-y border-y">
           {PLANNED.map((item) => (
             <li key={item.name} className="flex flex-wrap items-baseline gap-x-4 py-3">
-              <span className="w-44 font-medium">{item.name}</span>
+              <span className="w-72 font-medium">{item.name}</span>
               <span className="text-muted-foreground flex-1 basis-64">{item.about}</span>
               <span className="text-muted-foreground">{item.phase}</span>
             </li>
@@ -92,6 +92,7 @@ function Figures({ data }: { data: Schemas["DashboardOut"] }) {
     ["Active projects", data.projects_active],
     ["Archived projects", data.projects_archived],
     ["People", data.members],
+    ["Simulations finished", data.simulations_completed],
     ["Files stored", bytes(data.storage_bytes)],
     ...(data.pending_invitations === null ? [] : [["Pending invitations", data.pending_invitations]]),
   ] as const
@@ -126,6 +127,7 @@ const SENTENCES: Record<string, (d: Detail) => string> = {
   "design.saved": (d) => `saved the design ${d.name}`,
   "design.archived": (d) => `archived the design ${d.name}`,
   "design.restored": (d) => `restored the design ${d.name}`,
+  "simulation.started": (d) => `started a simulation of ${d.name}`,
   "library.material_added": (d) => `added the material ${d.name}`,
   "library.construction_added": (d) => `added ${d.name} to the library`,
   "project.edited": (d) => `edited ${d.name}`,

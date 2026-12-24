@@ -8,6 +8,7 @@ const board = {
   projects_archived: 1,
   members: 4,
   storage_bytes: 1_572_864,
+  simulations_completed: 7,
   pending_invitations: 2,
   recent_projects: [],
   recent_activity: [],
@@ -18,12 +19,14 @@ test("shows the real figures", async () => {
   expect((await screen.findByText("Active projects")).closest("div")).toHaveTextContent("3")
   expect(screen.getByText("Files stored").closest("div")).toHaveTextContent("1.5 MB")
   expect(screen.getByText("Pending invitations").closest("div")).toHaveTextContent("2")
+  expect(screen.getByText("Simulations finished").closest("div")).toHaveTextContent("7")
 })
 
 test("features that don't exist yet show no numbers", async () => {
   start(`/o/${ORG}`, { "GET /auth/me": { body: me() }, [`GET /organizations/${ORG}/dashboard`]: { body: board } })
   const planned = await screen.findByRole("region", { name: "Not available yet" })
-  expect(within(planned).getByText("Simulations")).toBeVisible()
+  expect(within(planned).getByText("Reports")).toBeVisible()
+  expect(within(planned).queryByText("Simulations")).not.toBeInTheDocument()
   expect(within(planned).queryByText(/^\d+$/)).not.toBeInTheDocument()
 })
 

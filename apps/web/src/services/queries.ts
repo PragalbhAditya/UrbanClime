@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, queryOptions, useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
+import type { SurfaceFile } from "@/features/studio/results"
 import type { Polygon } from "@/lib/geojson"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 
@@ -27,6 +28,8 @@ export function useAction<Input = void>(run: (input: Input) => Promise<unknown>,
     onError: (error) => toast.error(error.message),
   })
 }
+
+export const isActive = (status: Schemas["JobStatus"]) => status === "queued" || status === "validating" || status === "running"
 
 export const queries = {
   me: () =>
@@ -138,6 +141,25 @@ export const queries = {
             params: { path: { project_id, design_id } },
           }),
         ),
+    }),
+  simulations: (project_id: string, design_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "design", design_id, "simulations"],
+      queryFn: () =>
+        call(http.GET("/api/v1/projects/{project_id}/simulations", { params: { path: { project_id }, query: { design_id } } })),
+      refetchInterval: ({ state }) => (state.data?.items.some((job) => isActive(job.status)) ? 1000 : false),
+    }),
+  /** A finished simulation never changes, so its file is fetched once. */
+  surfaces: (project_id: string, job_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "simulation", job_id, "surfaces"],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/projects/{project_id}/simulations/{job_id}/outputs/{name}", {
+            params: { path: { project_id, job_id, name: "surfaces.json" } },
+          }),
+        ) as unknown as Promise<SurfaceFile>,
+      staleTime: Infinity,
     }),
   designSurroundings: (project_id: string, design_id: string) =>
     queryOptions({

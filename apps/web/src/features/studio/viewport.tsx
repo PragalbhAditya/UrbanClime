@@ -6,7 +6,9 @@ import type { Schemas } from "@/services/api"
 import { elevations, find, moveCorner, rectangleBetween } from "./model"
 import { corners, distance, edges, holes, middle, minus, plus, snap, stretches, toBuilding, toSite, type Building, type Room, type Scene, type Storey, type XY } from "./plan" // prettier-ignore
 import { anchor, findObject, moveObject, siteKind, type SiteObject } from "./site"
-import { useStudio, type Tool } from "./store"
+import type { Result } from "./results"
+import { useStudio, useSun, type Tool } from "./store"
+import { ResultSurfaces, SunLight } from "./sun-view"
 import { TREE_COLOR } from "./tools"
 
 type Library = Schemas["LibraryOut"]
@@ -54,26 +56,38 @@ type Props = {
   onPointer: (text: string) => void
   onTurn: (radians: number) => void
   frame: number // change it to look at everything again
+  result: Result | null
 }
 
 export default function Viewport(props: Props) {
   const view = useStudio((s) => s.view)
   const tool = useStudio((s) => s.tool)
+  const scene = useStudio((s) => s.scene)
+  const sunny = useSun((s) => s.on)
+  const fit = useMemo(() => extent(scene, props.around), [scene, props.around])
   return (
     <Canvas
+      shadows="percentage"
       gl={{ antialias: true, preserveDrawingBuffer: true }}
       style={{ cursor: tool === "select" ? "default" : "crosshair", touchAction: "none" }}
       data-testid="canvas"
     >
       <color attach="background" args={["#eef2f2"]} />
-      <hemisphereLight args={["#ffffff", "#b9c4c0", 2.2]} up={UP} />
-      <directionalLight position={[-40, -60, 90]} intensity={1.6} />
+      {sunny ? (
+        <SunLight zone={props.around?.time_zone ?? "UTC"} fit={fit} />
+      ) : (
+        <>
+          <hemisphereLight args={["#ffffff", "#b9c4c0", 2.2]} up={UP} />
+          <directionalLight position={[-40, -60, 90]} intensity={1.6} />
+        </>
+      )}
       <CameraRig key={`${view}-${props.frame}`} around={props.around} onTurn={props.onTurn} />
       <Ground around={props.around} />
       <Section />
       <Buildings {...props} />
       <SiteObjects {...props} />
       <Drawing {...props} />
+      {props.result && <ResultSurfaces result={props.result} onPointer={props.onPointer} />}
     </Canvas>
   )
 }
@@ -167,7 +181,7 @@ function Ground({ around }: Pick<Props, "around">) {
       />
       <axesHelper args={[3]} position={[0, 0, 0.03]} />
       {land && (
-        <mesh geometry={land} position={[0, 0, -0.01]}>
+        <mesh geometry={land} position={[0, 0, -0.01]} receiveShadow>
           <meshStandardMaterial color="#dfe8dc" />
         </mesh>
       )}
@@ -190,7 +204,7 @@ function Neighbour({ feature }: { feature: Schemas["NearbyOut"] }) {
     const flat = FLAT[kind]
     return (
       <group raycast={() => null}>
-        <mesh geometry={solid} position={[0, 0, flat?.z ?? 0.014]} raycast={() => null}>
+        <mesh geometry={solid} position={[0, 0, flat?.z ?? 0.014]} raycast={() => null} castShadow={kind === "building" && !!height} receiveShadow>
           <meshStandardMaterial color={flat?.color ?? "#c6cdcf"} transparent={kind === "building" && !height} opacity={height || flat ? 1 : 0.5} />
         </mesh>
       </group>
@@ -260,7 +274,9 @@ function useDrag(enabled: boolean, position: XY, move: (to: XY, key: string) => 
 
 function BuildingMesh({ building, look, canEdit, actions }: MeshProps & { building: Building }) {
   const storeyId = useStudio((s) => s.storeyId)
-  const open = useStudio((s) => s.cutaway || s.view === "plan")
+  // Hidden storeys would cast no shadow, so buildings stay whole while the sun is on.
+  const sunny = useSun((s) => s.on)
+  const open = useStudio((s) => s.cutaway || s.view === "plan") && !sunny
   const chosen = useStudio((s) => s.selected.includes(building.id))
   const tool = useStudio((s) => s.tool)
   const heights = elevations(building)
@@ -300,7 +316,8 @@ function StoreyMesh({ storey, building, look, actions, roof, active, whole }: St
   const view = useStudio((s) => s.view)
   const cuts = holes(storey)
   const beyond = stretches(storey)
-  const cutHeight = view === "plan" && active ? Math.min(1.5, storey.height_m) : storey.height_m
+  const sunny = useSun((s) => s.on)
+  const cutHeight = view === "plan" && active && !sunny ? Math.min(1.5, storey.height_m) : storey.height_m
 
   /** The first click picks the building. Once you are in it, clicks pick its parts. */
   const pick = (event: ThreeEvent<MouseEvent>, wanted: string) => {
@@ -355,19 +372,19 @@ function StoreyMesh({ storey, building, look, actions, roof, active, whole }: St
                   const x = o.offset_m + o.width_m / 2
                   return (
                     <group key={o.id} onClick={(e) => pick(e, o.id)}>
-                      <mesh position={[x, o.sill_m + height / 2, 0]}>
+                      <mesh position={[x, o.sill_m + height / 2, 0]} castShadow={!kind?.glass} receiveShadow>
                         <boxGeometry args={[o.width_m, height, kind?.glass ? 0.04 : 0.06]} />
                         <meshStandardMaterial color={chosen ? SELECTED : (kind?.color ?? "#9cc4cc")} transparent={kind?.glass} opacity={kind?.glass ? 0.45 : 1} side={THREE.DoubleSide} />
                         <Edges color={chosen ? SELECTED : "#5b6d72"} />
                       </mesh>
                       {o.overhang_m > 0 && o.sill_m + o.height_m <= cutHeight && (
-                        <mesh position={[x, o.sill_m + o.height_m + 0.04, t / 2 + o.overhang_m / 2]}>
+                        <mesh position={[x, o.sill_m + o.height_m + 0.04, t / 2 + o.overhang_m / 2]} castShadow receiveShadow>
                           <boxGeometry args={[o.width_m, 0.08, o.overhang_m]} />
                           <meshStandardMaterial color="#c3c8c7" />
                         </mesh>
                       )}
                       {o.fin_m > 0 && [o.offset_m - 0.03, o.offset_m + o.width_m + 0.03].map((at) => (
-                        <mesh key={at} position={[at, o.sill_m + height / 2, t / 2 + o.fin_m / 2]}>
+                        <mesh key={at} position={[at, o.sill_m + height / 2, t / 2 + o.fin_m / 2]} castShadow receiveShadow>
                           <boxGeometry args={[0.06, height, o.fin_m]} />
                           <meshStandardMaterial color="#c3c8c7" />
                         </mesh>
@@ -397,7 +414,7 @@ function Slab(props: { points: XY[]; thickness: number; z: number; color: string
   const key = JSON.stringify(points)
   const geometry = useMemo(() => slab(JSON.parse(key) as XY[], thickness), [key, thickness])
   return (
-    <mesh geometry={geometry} position={[0, 0, props.z]} onClick={props.onClick}>
+    <mesh geometry={geometry} position={[0, 0, props.z]} onClick={props.onClick} castShadow receiveShadow>
       <meshStandardMaterial color={props.color} />
       <Edges color="#66777b" threshold={30} />
     </mesh>
@@ -422,7 +439,7 @@ function WallPart({ start, end, height, inner, outer, cuts, color, onClick }: Wa
     return new THREE.ExtrudeGeometry(shape, { depth: inner + outer, bevelEnabled: false }).translate(0, 0, -inner)
   }, [start, end, height, inner, outer, open])
   return (
-    <mesh geometry={geometry} onClick={onClick}>
+    <mesh geometry={geometry} onClick={onClick} castShadow receiveShadow>
       <meshStandardMaterial color={color} />
       <Edges color="#66777b" threshold={30} />
     </mesh>
@@ -632,14 +649,14 @@ function SiteMesh({ object, color, level, canEdit }: { object: SiteObject; color
           <group key={i} position={[at[0], at[1], object.height_m ? 0 : level]}>
             {next && (
               <group rotation={[0, 0, Math.atan2(next[1] - at[1], next[0] - at[0])]}>
-                <mesh position={[distance(at, next) / 2, 0, tall / 2]}>
+                <mesh position={[distance(at, next) / 2, 0, tall / 2]} castShadow={object.height_m > 0} receiveShadow>
                   <boxGeometry args={[distance(at, next), object.width_m, tall]} />
                   {paint}
                 </mesh>
               </group>
             )}
             {bend && (
-              <mesh position={[0, 0, tall / 2]} rotation={[Math.PI / 2, 0, 0]}>
+              <mesh position={[0, 0, tall / 2]} rotation={[Math.PI / 2, 0, 0]} castShadow={object.height_m > 0} receiveShadow>
                 <cylinderGeometry args={[object.width_m / 2, object.width_m / 2, tall, 24]} />
                 {paint}
               </mesh>
@@ -653,7 +670,7 @@ function SiteMesh({ object, color, level, canEdit }: { object: SiteObject; color
             <cylinderGeometry args={[object.crown_m * 0.03 + 0.03, object.crown_m * 0.04 + 0.04, (object.crown_base_m + object.height_m) / 2, 10]} />
             <meshStandardMaterial color="#7b6650" />
           </mesh>
-          <mesh position={[0, 0, (object.crown_base_m + object.height_m) / 2]} scale={[object.crown_m / 2, object.crown_m / 2, (object.height_m - object.crown_base_m) / 2]}>
+          <mesh position={[0, 0, (object.crown_base_m + object.height_m) / 2]} scale={[object.crown_m / 2, object.crown_m / 2, (object.height_m - object.crown_base_m) / 2]} castShadow receiveShadow>
             <sphereGeometry args={[1, 24, 16]} />
             <meshStandardMaterial color={chosen ? "#d9826d" : color} transparent={plan} opacity={plan ? 0.6 : 1} />
           </mesh>
@@ -661,7 +678,7 @@ function SiteMesh({ object, color, level, canEdit }: { object: SiteObject; color
       )}
       {object.shape === "block" && (
         <group position={[object.position[0], object.position[1], 0]} rotation={[0, 0, (object.rotation_deg * Math.PI) / 180]}>
-          <mesh position={[0, 0, (object.height_m + object.clearance_m) / 2]}>
+          <mesh position={[0, 0, (object.height_m + object.clearance_m) / 2]} castShadow receiveShadow>
             <boxGeometry args={[object.length_m, object.width_m, object.height_m - object.clearance_m]} />
             {paint}
             <Edges color={edge} />
@@ -682,7 +699,7 @@ function SiteMesh({ object, color, level, canEdit }: { object: SiteObject; color
 function Flat({ points, level, color }: { points: XY[]; level: number; color: string }) {
   const geometry = useMemo(() => new THREE.ShapeGeometry(shapeOf(points)), [points])
   return (
-    <mesh geometry={geometry} position={[0, 0, level]}>
+    <mesh geometry={geometry} position={[0, 0, level]} receiveShadow>
       <meshStandardMaterial color={color} side={THREE.DoubleSide} />
     </mesh>
   )

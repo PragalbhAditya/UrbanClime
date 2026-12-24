@@ -224,3 +224,29 @@ def test_the_browser_and_the_engine_share_reference_sun_positions():
         sun = solar.sun_positions(when, row["latitude"], row["longitude"])
         assert sun.altitude.iloc[0] == pytest.approx(row["altitude"], abs=1e-3)
         assert sun.azimuth.iloc[0] == pytest.approx(row["azimuth"], abs=1e-3)
+
+
+def straight_house(**changes):
+    """The house from house.json at the middle of the site, facing north. Its living room is 5 m by 4 m."""
+    return {**copy.deepcopy(SCENE["buildings"][0]), "position": [0, 0], "rotation_deg": 0, **changes}
+
+
+def beside_house(points, **changes):
+    model = solar.Scene.model_validate(scene(buildings=[straight_house(**changes)]))
+    return arriving(np.array(points, float), SOUTH_45, *obstacles(model, {})).tolist()
+
+
+def test_a_window_overhang_shades_the_wall_under_it():
+    # It sticks out 0.6 m at 2.1 m up, so at 45° it shades the wall from 1.5 m to 2.1 m, over the window only.
+    wall = [[2, -0.01, z] for z in (1.45, 1.55, 2.05, 2.5)]
+    assert beside_house([*wall, [0.5, -0.01, 1.55]], base_m=0) == [1, 0, 0, 1, 1]
+
+
+def test_a_raised_building_casts_a_longer_shadow():
+    # The roof is 3 m above the floor, and the floor is 0.45 m above the ground.
+    assert beside_house([[1, 4 + 3.40, 0], [1, 4 + 3.50, 0]], base_m=0.45) == [0, 1]
+    assert beside_house([[1, 4 + 2.95, 0], [1, 4 + 3.05, 0]], base_m=0) == [0, 1]
+
+
+def test_no_direct_sun_arrives_from_below_the_horizon():
+    assert light([[50, 50, 5]], [], sun=(0, -1, -0.01)).tolist() == [0]

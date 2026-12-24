@@ -79,3 +79,19 @@ export const useStudio = create<State>((set, get) => ({
   },
   set: (values) => set(values),
 }))
+
+type SunState = {
+  on: boolean // the 3D view is lit by the real sun
+  day: string // "2026-06-21", on the site's calendar
+  minute: number // after midnight, on the site's clocks
+  playing: boolean
+  awaited: string | null // shown as soon as it is finished
+  shown: { job: string; frame: number } | null
+  opacity: number
+  hidden: string[] // kinds of surface that aren't drawn
+}
+
+/** What is being looked at. None of it is part of the design, so it is never saved or undone. */
+export const useSun = create<SunState>(() => ({
+  on: false, day: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 0.9, hidden: [],
+})) // prettier-ignore

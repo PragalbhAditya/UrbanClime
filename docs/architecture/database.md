@@ -34,11 +34,18 @@ schema never contains tables nothing writes to.
 | `design_revisions` | One row per save, never changed: the whole [scene](scene-model.md) as JSON, a note, and who saved it |
 | `materials`, `constructions` | An organization's own, never changed after adding. The built-in ones live in `app/library.py` |
 
+## Phase 5 (built)
+
+| Table | Purpose |
+|---|---|
+| `simulation_jobs` | One run of one engine on one design version: settings, input checksum, status, progress, engine version, assumptions, warnings, summary |
+| `simulation_outputs` | Files a job read or wrote, each with its size and SHA-256. The files are in storage |
+
 ## Planned
 
 | Phase | Tables |
 |---|---|
-| 5–8 | `weather_datasets`, `simulation_jobs`, `simulation_outputs` |
+| 7–8 | `weather_datasets` |
 | 9 | `devices`, `sensor_readings` (partitioned by time) |
 | 11 | `raster_datasets`, `interventions` |
 | 12 | `reports`, `subscriptions`, `billing_records` |

@@ -54,7 +54,7 @@ function open(scene: unknown, replies: Parameters<typeof start>[1] = {}, permiss
     "GET /auth/me": { body: me() },
     [`GET /projects/${PROJECT}`]: { body: project(permissions) },
     [`GET ${BASE}`]: { body: design(scene) },
-    [`GET ${BASE}/surroundings`]: { body: { plot: null, features: [] } },
+    [`GET ${BASE}/surroundings`]: { body: { plot: null, features: [], time_zone: "Asia/Kolkata" } },
     [`GET ${BASE}/revisions`]: { body: NOTHING },
     [`GET /organizations/${ORG}/library`]: { body: LIBRARY() },
     ...replies,

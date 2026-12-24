@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import signal
 import subprocess
@@ -156,8 +157,21 @@ def test_a_running_job_stops_when_cancelled(studio, work, db, monkeypatch):
             cancelled.append(asha.http.post(url(campus, job, "/cancel")).status_code)
 
     monkeypatch.setattr(worker.time, "sleep", cancel_soon)
+    began = time.monotonic()
     assert work(job).status == JobStatus.CANCELLED
     assert cancelled == [200]
+    assert time.monotonic() - began < 10  # it didn't wait for the engine to finish
+
+
+def test_an_input_file_that_was_changed_is_not_used(studio, work):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    given = json.loads(storage.get(f"simulations/{job['id']}/input.json").read())
+    changed = json.dumps({**given, "neighbours": []}, indent=1).encode()
+    storage.put(f"simulations/{job['id']}/input.json", io.BytesIO(changed), len(changed), "application/json")
+    failed = work(job)
+    assert failed.status == JobStatus.FAILED
+    assert "checksum" in failed.error
 
 
 @pytest.mark.parametrize(
