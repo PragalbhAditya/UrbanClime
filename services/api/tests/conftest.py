@@ -8,13 +8,14 @@ import os
 import re
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx2 as httpx
 import pytest
 from dotenv import dotenv_values
 
-from app.config import ROOT_ENV
-
+# Set before anything from `app` is imported: importing it reads the settings.
+ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 _worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
 _env = {**dotenv_values(ROOT_ENV), **os.environ}
 os.environ["DATABASE_URL"] = f"{_env['DATABASE_URL'].rsplit('/', 1)[0]}/urbanclime_test_{_worker}"
@@ -36,6 +37,9 @@ PASSWORD = "correct horse battery"
 
 
 def recreate_database() -> None:
+    name = engine.url.database or ""
+    if not name.startswith("urbanclime_test_"):
+        raise RuntimeError(f"refusing to erase {name!r}: tests may only use their own databases")
     admin = create_engine(engine.url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
         connection.execute(text(f'DROP DATABASE IF EXISTS "{engine.url.database}" WITH (FORCE)'))

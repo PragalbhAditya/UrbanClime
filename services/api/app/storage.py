@@ -1,3 +1,4 @@
+from contextlib import suppress
 from typing import BinaryIO
 from urllib.parse import quote
 
@@ -35,7 +36,8 @@ def ensure_bucket() -> None:
     try:
         _s3.head_bucket(Bucket=settings.s3_bucket)
     except ClientError:
-        _s3.create_bucket(Bucket=settings.s3_bucket)
+        with suppress(_s3.exceptions.BucketAlreadyOwnedByYou):  # another API server got there first
+            _s3.create_bucket(Bucket=settings.s3_bucket)
 
 
 def check() -> None:
