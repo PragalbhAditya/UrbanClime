@@ -384,6 +384,7 @@ class WeatherDataset(Base):
 class Engine(StrEnum):
     SOLAR = "solar"
     DAYLIGHT = "daylight"
+    ENERGY = "energy"
 
 
 class JobStatus(StrEnum):

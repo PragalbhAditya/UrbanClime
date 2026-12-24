@@ -124,7 +124,8 @@ def _watch(id: uuid.UUID, engine: str, given: Path, out: Path) -> None:
         child = subprocess.Popen(  # noqa: S603 -- our own command with our own paths
             command(engine, str(given), str(out)),
             cwd=ROOT,
-            env=surroundings_for_engine(),
+            # Its temporary files go where they are removed with the job, even if it is killed.
+            env=surroundings_for_engine() | {"TMPDIR": str(out.parent)},
             stdout=output,
             stderr=subprocess.STDOUT,
             start_new_session=True,
@@ -144,7 +145,7 @@ def _watch(id: uuid.UUID, engine: str, given: Path, out: Path) -> None:
                 if time.monotonic() > deadline and child.poll() is None:
                     minutes = TIME_LIMIT_S[engine] / 60
                     raise Failed(
-                        f"It took longer than {minutes:.0f} minutes. Try larger cells or fewer dates."
+                        f"It took longer than {minutes:.0f} minutes. Try a smaller or coarser simulation."
                     )
         finally:
             if child.poll() is None:

@@ -383,7 +383,7 @@ def test_a_shared_wall_uses_the_layers_in_the_right_order(tmp_path):
 
 
 def tangle():
-    """Rooms that test the geometry: an L, a room with a courtyard through it, storeys that overlap in part."""
+    """Rooms that test the geometry: an L, a room round a courtyard, storeys that overlap in part."""
     ell = room("Ell", [(0, 0), (6, 0), (6, 3), (3, 3), (3, 7), (0, 7)], {0: [window(1, 2, 0.9, 1.2)]})
     nook = room("Nook", rectangle(3, 3, 3, 4), {1: [window(1, 1, 0, 2.1, "door", "door")]})
     ring = [

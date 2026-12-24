@@ -31,6 +31,7 @@ from app.models import (
     WeatherDataset,
 )
 from app.routes import weather as weather_routes
+from app.scene import RoomUse
 from tests.test_design import SCENE, new_design, put
 from tests.test_site import save
 from tests.test_weather import power_answer
@@ -198,6 +199,18 @@ def test_an_engine_that_fails_is_reported_and_never_replaced(studio, work, monke
     assert failed.summary == {}
 
 
+def test_an_engine_that_is_stopped_leaves_no_files_behind(studio, work, monkeypatch, tmp_path):
+    """It is killed at once, so it can't clean up after itself."""
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    monkeypatch.setattr(worker, "TIME_LIMIT_S", {"solar": 1.5})
+    note = tmp_path / "note"
+    make = f"import pathlib, tempfile, time; pathlib.Path({str(note)!r}).write_text(tempfile.mkdtemp())"
+    sleeper(monkeypatch, f"{make}; time.sleep(30)")
+    assert "longer than" in work(job).error
+    assert note.read_text() and not Path(note.read_text()).exists()
+
+
 def test_the_engine_never_sees_passwords_or_keys(monkeypatch):
     monkeypatch.setenv("S3_SECRET_KEY", "hidden")
     monkeypatch.setenv("DATABASE_URL", "hidden")
@@ -321,9 +334,13 @@ def test_jobs_lost_in_a_crash_are_ended_or_queued_again(studio, db, monkeypatch)
 
 def test_people_can_see_whether_an_engine_is_running(studio, monkeypatch):
     asha, campus, _ = studio
-    assert asha.http.get(url(campus)).json()["engines"] == {"solar": False, "daylight": False}
+    assert asha.http.get(url(campus)).json()["engines"] == {
+        "solar": False,
+        "daylight": False,
+        "energy": False,
+    }
     monkeypatch.setattr("app.jobs.Worker.count", lambda **k: 1)
-    assert asha.http.get(url(campus)).json()["engines"] == {"solar": True, "daylight": True}
+    assert asha.http.get(url(campus)).json()["engines"] == {"solar": True, "daylight": True, "energy": True}
 
 
 def test_when_a_worker_dies_its_engine_is_stopped_and_the_job_fails(studio, db, monkeypatch):
@@ -475,3 +492,44 @@ def test_daylight_questions_must_be_complete(studio, person, project, year):
     save(zoya, theirs)
     other = new_design(zoya, theirs)
     assert ask(zoya, theirs, other, mode="year", weather_id=year["id"]).status_code == 404
+
+
+ENERGY = {"engine": "energy", "cooling_cop": 3.5}
+
+
+def test_heat_in_rooms_runs_from_request_to_results(studio, work, year):
+    """The acceptance criterion of Phase 7, through the queue."""
+    asha, campus, design = studio
+    asked = {"design_id": design["id"], "settings": {**ENERGY, "weather_id": year["id"]}}
+    job = asha.http.post(url(campus), json=asked)
+    assert job.status_code == 201, job.text
+    done = work(job.json())
+    assert done.status == JobStatus.COMPLETED, done.error
+    assert (done.engine_name, done.engine_version) == ("EnergyPlus", "26.2.0")
+    rooms = {r["room_id"]: r["name"] for r in done.summary["rooms"]}
+    assert rooms["living-1"] == "Living room"
+    hourly = asha.http.get(url(campus, job.json(), "/outputs/operative_temperature.json")).json()
+    assert [len(r["values"]) for r in hourly["rooms"]] == [8760] * len(rooms) and hourly["unit"] == "°C"
+    names = {o["name"] for o in asha.http.get(url(campus, job.json())).json()["outputs"]}
+    assert {"input.json", "hourly.csv", "model.epJSON", "messages.txt"} < names
+
+
+def test_questions_about_heat_start_from_the_library_and_must_make_sense(studio, year):
+    asha, campus, design = studio
+
+    def ask(**changes):
+        settings = {**ENERGY, "weather_id": year["id"], **changes}
+        return asha.http.post(url(campus), json={"design_id": design["id"], "settings": settings})
+
+    standard = asha.http.get(f"/api/v1/organizations/{asha.organization_id}/library").json()["hours"]
+    assert set(standard) == set(RoomUse)
+    own = {"people": [10, 14], "lights": [0, 0], "every_day": False}
+    used = ask(hours={"living": own}).json()["settings"]["hours"]
+    assert used == {**standard, "living": own}
+    assert ask(weather_id=None).status_code == 422
+    assert ask(weather_id=str(uuid.uuid4())).status_code == 404
+    assert ask(hours={"living": {**own, "people": [10, 25]}}).status_code == 422
+    assert ask(hours={"spaceship": own}).status_code == 422
+    assert ask(cooling_cop=0).status_code == 422
+    assert ask(windows_ach=-1).status_code == 422
+    assert ask(windows_ach=None).status_code == 201

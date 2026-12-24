@@ -60,6 +60,7 @@ def load_library(db: Session, organization_id: uuid.UUID) -> LibraryOut:
         ],
         defaults=library.DEFAULTS,
         surfaces=library.SURFACES,
+        hours=library.HOURS,
     )
 
 

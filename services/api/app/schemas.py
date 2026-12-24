@@ -425,6 +425,7 @@ class LibraryOut(BaseModel):
     constructions: list[library.Construction]
     defaults: dict[str, uuid.UUID]  # constructions
     surfaces: dict[str, uuid.UUID]  # materials, by kind of site object
+    hours: dict[scene.RoomUse, library.RoomHours]  # when each kind of room is in use, to start from
 
 
 # Simulations
@@ -520,9 +521,32 @@ class DaylightSettings(BaseModel):
         return self
 
 
+class EnergySettings(BaseModel):
+    """Heat in every room, hour by hour through a year."""
+
+    engine: Literal["energy"]
+    weather_id: uuid.UUID
+    hours: dict[scene.RoomUse, library.RoomHours] = {}  # those left out are as in the library
+    closed: Literal["weekend", "sunday", "never"] = "weekend"  # for rooms not used every day
+    hvac_hours: Literal["in_use", "always"] = "in_use"
+    # Heat moved for each unit of electricity
+    cooling_cop: Annotated[float, Field(ge=1, le=10, allow_inf_nan=False)] = 3
+    heating_cop: Annotated[float, Field(ge=0.5, le=10, allow_inf_nan=False)] = 1
+    windows_ach: Annotated[float, Field(gt=0, le=50, allow_inf_nan=False)] | None = 5  # None: kept shut
+    too_hot_c: Annotated[float, Field(ge=20, le=45, allow_inf_nan=False)] = 30
+    terrain: Literal["country", "suburbs", "city"] = "suburbs"
+    ground_reflectance: Annotated[float, Field(ge=0, le=0.95, allow_inf_nan=False)] = 0.2
+    include_surroundings: bool = True
+
+    @model_validator(mode="after")
+    def fill_in(self) -> Self:
+        self.hours = library.HOURS | self.hours
+        return self
+
+
 class SimulationIn(BaseModel):
     design_id: uuid.UUID
-    settings: Annotated[SolarSettings | DaylightSettings, Field(discriminator="engine")]
+    settings: Annotated[SolarSettings | DaylightSettings | EnergySettings, Field(discriminator="engine")]
 
 
 class OutputOut(BaseModel):
