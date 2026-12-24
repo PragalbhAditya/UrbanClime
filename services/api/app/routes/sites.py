@@ -15,7 +15,7 @@ from app.config import settings
 from app.db import Db
 from app.geometry import MAX_AREA_M2, MIN_AREA_M2, Measurements, measure, problem, rectangle
 from app.models import FeatureKind, FeatureOrigin, HeightSource, Project, Site, SiteFeature, utcnow
-from app.rate_limit import limit
+from app.rate_limit import limit, one_at_a_time
 from app.routes.projects import require_active
 from app.schemas import (
     BoundaryIn,
@@ -89,9 +89,10 @@ def map_config(user: CurrentUser) -> MapConfigOut:
 
 @router.get("/geo/search")
 def search(
-    q: Annotated[str, Query(min_length=2, max_length=200, pattern=r"\S.*\S")], user: CurrentUser
+    q: Annotated[str, Query(min_length=2, max_length=200, pattern=r"\S.*\S")], db: Db, user: CurrentUser
 ) -> Page[PlaceOut]:
     limit(f"geo-search:{user.id}", 30, 60)
+    db.commit()  # nothing to save: this frees the connection while we wait
     try:
         places = external.search_places(" ".join(q.split()).lower())
     except external.SourceUnavailable as error:
@@ -242,38 +243,62 @@ def remove_feature(project_id: uuid.UUID, feature_id: uuid.UUID, db: Db, user: C
     record(db, user, "project.surroundings_changed", project.organization_id, project.id, name=project.name)
 
 
+def _box_around(boundary: dict[str, Any], radius_m: int) -> tuple[float, float, float, float]:
+    """West, south, east, north. Rounded outwards to about 100 m, so it doesn't give away the exact plot."""
+    outline = boundary["coordinates"][0]
+    longitudes, latitudes = [p[0] for p in outline], [p[1] for p in outline]
+    up = radius_m / 110_574
+    across = radius_m / (111_320 * max(math.cos(math.radians(max(map(abs, latitudes)))), 0.01))
+    west, south = (math.floor(n * 1000) / 1000 for n in (min(longitudes) - across, min(latitudes) - up))
+    east, north = (math.ceil(n * 1000) / 1000 for n in (max(longitudes) + across, max(latitudes) + up))
+    return west, south, east, north
+
+
 @router.post("/projects/{project_id}/site/features/import")
 def import_features(project_id: uuid.UUID, body: ImportIn, db: Db, user: CurrentUser) -> ImportOut:
     """Bring in OpenStreetMap features and ground heights. Anything a person added or corrected is kept."""
-    project = _editable(db, user, project_id)
+    _editable(db, user, project_id)
     site = current_site(db, project_id)
     if site is None:
         raise HTTPException(409, "Save the plot first, so we know where to look.")
     limit(f"surroundings:{user.id}", 20, 3600)
-
     outline = site.boundary["coordinates"][0]
-    longitudes, latitudes = [p[0] for p in outline], [p[1] for p in outline]
-    up = body.radius_m / 110_574
-    across = body.radius_m / (111_320 * max(math.cos(math.radians(max(map(abs, latitudes)))), 0.01))
-    # Rounded outwards to about 100 m, so the request doesn't give away the exact plot.
-    west, south = (math.floor(n * 1000) / 1000 for n in (min(longitudes) - across, min(latitudes) - up))
-    east, north = (math.ceil(n * 1000) / 1000 for n in (max(longitudes) + across, max(latitudes) + up))
-    try:
-        found, skipped = external.surroundings(west, south, east, north)
-    except external.SourceUnavailable as error:
-        raise HTTPException(502, str(error)) from error
-
-    problems: list[str] = []
     corners = outline[:-1][:: max(1, math.ceil((len(outline) - 1) / 50))]
     points = [*corners, measure(db, site.boundary).center]
-    try:
-        heights = external.elevations(points)
-    except external.SourceUnavailable as error:
-        problems.append(str(error))
-        points, heights = [], []
+    box, revision = _box_around(site.boundary, body.radius_m), site.revision
 
+    busy = "You're already bringing in surroundings. Wait for that to finish."
+    with one_at_a_time(f"surroundings:{user.id}", 120, busy):
+        db.commit()  # frees the connection while we wait
+        problems: list[str] = []
+        try:
+            found, skipped = external.surroundings(*box)
+        except external.SourceUnavailable as error:
+            raise HTTPException(502, str(error)) from error
+        try:
+            heights = external.elevations(points)
+        except external.SourceUnavailable as error:
+            problems.append(str(error))
+            points, heights = [], []
+
+        # Minutes may have passed: check access and the plot again before changing anything.
+        project = _editable(db, user, project_id)
+        latest = current_site(db, project_id)
+        if latest is None or latest.revision != revision:
+            raise HTTPException(409, "The plot changed while we were looking. Try again.")
+        _replace_imported(db, project_id, found, list(zip(points, heights, strict=True)))
+        record(
+            db, user, "project.surroundings_changed", project.organization_id, project.id, name=project.name
+        )
+        db.commit()  # before the way is clear for another import
+    return ImportOut(added=len(found), elevations=len(heights), skipped=skipped, problems=problems)
+
+
+def _replace_imported(
+    db: Session, project_id: uuid.UUID, found: list[dict[str, Any]], ground: list[tuple[list[float], float]]
+) -> None:
     now = utcnow()
-    replaced = [FeatureOrigin.OPENSTREETMAP, *([FeatureOrigin.TERRAIN_TILES] if points else [])]
+    replaced = [FeatureOrigin.OPENSTREETMAP, *([FeatureOrigin.TERRAIN_TILES] if ground else [])]
     db.execute(
         delete(SiteFeature).where(
             SiteFeature.project_id == project_id,
@@ -281,7 +306,7 @@ def import_features(project_id: uuid.UUID, body: ImportIn, db: Db, user: Current
             SiteFeature.edited_at.is_(None),
         )
     )
-    rows: list[dict[str, Any]] = [
+    imported: list[dict[str, Any]] = [
         {
             **feature,
             "project_id": project_id,
@@ -292,7 +317,7 @@ def import_features(project_id: uuid.UUID, body: ImportIn, db: Db, user: Current
         }
         for feature in found
     ]
-    ground: list[dict[str, Any]] = [
+    heights: list[dict[str, Any]] = [
         {
             "project_id": project_id,
             "kind": FeatureKind.ELEVATION,
@@ -305,10 +330,8 @@ def import_features(project_id: uuid.UUID, body: ImportIn, db: Db, user: Current
             "resolution_m": external.TERRAIN_RESOLUTION_M,
             "acquired_at": now,
         }
-        for number, (point, height) in enumerate(zip(points, heights, strict=True))
+        for number, (point, height) in enumerate(ground)
     ]
-    for batch in (rows, ground):
+    for batch in (imported, heights):
         if batch:
             db.execute(insert(SiteFeature).on_conflict_do_nothing(), batch)
-    record(db, user, "project.surroundings_changed", project.organization_id, project.id, name=project.name)
-    return ImportOut(added=len(rows), elevations=len(ground), skipped=skipped, problems=problems)

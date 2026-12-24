@@ -12,9 +12,12 @@ SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
 def get_db() -> Iterator[Session]:
-    """One transaction per request: committed when the route returns, rolled back when it raises."""
-    with SessionLocal() as session, session.begin():
+    """One transaction per request: committed when the route returns, rolled back when it raises.
+
+    A route that waits for something outside calls db.commit() first, which hands the connection back."""
+    with SessionLocal() as session:
         yield session
+        session.commit()
 
 
 # scope="function" commits before the response is sent, so a failed commit can't be reported as success.

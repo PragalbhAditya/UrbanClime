@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     web_origin: str
     database_url: str
     redis_url: str
+    cache_url: str
 
     s3_endpoint_url: str
     s3_public_url: str  # the address browsers use; it is part of every signed link

@@ -5,20 +5,25 @@ import io
 import json
 import math
 import re
+import time
+from contextlib import suppress
 from typing import Any
 
 import httpx2 as httpx
 from PIL import Image
+from redis import Redis
 from redis.exceptions import RedisError
 
 from app.config import settings
-from app.rate_limit import redis
 
+# A separate Redis: this one may drop old entries when it fills up, the one with the sign-in limits may not.
+cache = Redis.from_url(settings.cache_url, socket_timeout=2, socket_connect_timeout=2)
 client = httpx.Client(
     timeout=httpx.Timeout(30, connect=5), headers={"User-Agent": settings.external_user_agent}
 )
 
 DAY = 86400
+DEADLINE_S = 45  # for a whole answer; the client's own timeout only covers each step
 MAX_ANSWER = 30 * 1024 * 1024
 MAX_FEATURES = 5000
 STOREY_M = 3.0  # assumed when OpenStreetMap has a number of levels but no height
@@ -37,21 +42,26 @@ class SourceUnavailable(Exception):
 
 
 def _fetch(name: str, method: str, url: str, **request: Any) -> bytes:
-    key = "outside:" + hashlib.sha256(json.dumps([method, url, request], sort_keys=True).encode()).hexdigest()
-    if (cached := redis.get(key)) is not None:
-        return cached  # type: ignore[return-value]
+    key = hashlib.sha256(json.dumps([method, url, request], sort_keys=True).encode()).hexdigest()
+    with suppress(RedisError):
+        if (cached := cache.get(key)) is not None:
+            return cached  # type: ignore[return-value]
+    content = bytearray()
+    deadline = time.monotonic() + DEADLINE_S
     try:
-        response = client.request(method, url, **request)
-        response.raise_for_status()
+        with client.stream(method, url, **request) as response:
+            response.raise_for_status()
+            for chunk in response.iter_bytes():
+                content += chunk
+                if len(content) > MAX_ANSWER:
+                    raise SourceUnavailable(f"{name} sent more data than we can use. Choose a smaller area.")
+                if time.monotonic() > deadline:
+                    raise SourceUnavailable(f"{name} is too slow right now. Try again in a few minutes.")
     except httpx.HTTPError as error:
         raise SourceUnavailable(f"{name} didn't answer. Try again in a few minutes.") from error
-    if len(response.content) > MAX_ANSWER:
-        raise SourceUnavailable(f"{name} sent more data than we can use. Choose a smaller area.")
-    try:
-        redis.set(key, response.content, ex=DAY)
-    except RedisError:
-        pass  # too big for the cache: the answer itself is still good
-    return response.content
+    with suppress(RedisError):
+        cache.set(key, bytes(content), ex=DAY)
+    return bytes(content)
 
 
 def _json(name: str, content: bytes) -> dict[str, Any]:

@@ -5,6 +5,7 @@ import re
 import httpx2 as httpx
 import pytest
 from pyproj import Geod
+from redis.exceptions import RedisError
 
 from app import external
 from app.models import Role
@@ -342,7 +343,7 @@ def test_importing_again_keeps_what_people_corrected(person, project, outside):
         base, json={"kind": "tree", "geometry": {"type": "Point", "coordinates": [85.1435, 25.6175]}}
     )
     before = len(features(asha, campus))
-    redis.flushdb()
+    external.cache.flushdb()
     bring_in(asha, campus)
     after = {f["external_id"]: f for f in features(asha, campus)}
     assert len(features(asha, campus)) == before
@@ -365,7 +366,7 @@ def test_a_failing_source_is_reported_and_loses_nothing(person, project, outside
     save(asha, campus)
     bring_in(asha, campus)
     before = features(asha, campus)
-    redis.flushdb()
+    external.cache.flushdb()
     outside[1]["overpass"] = lambda r: httpx.Response(504)
     outside[1]["terrain"] = lambda r: httpx.Response(200, content=b"not an image")
     response = bring_in(asha, campus)
@@ -409,3 +410,98 @@ def test_utm_zone_of_the_southern_hemisphere(person):
     assert measured["utm_epsg"] == 32756
     assert math.isclose(measured["center"][1], -33.8697, abs_tol=0.001)
     assert json.dumps(measured)
+
+
+def test_searches_are_not_written_to_the_logs(person, outside, caplog):
+    outside[1]["search"] = lambda r: httpx.Response(200, json={"features": []})
+    asha = person()
+    with caplog.at_level("INFO"):
+        assert asha.http.get("/api/v1/geo/search", params={"q": "secret riverside plot"}).status_code == 200
+    assert "riverside" not in caplog.text
+
+
+def test_an_endless_answer_is_cut_off_early(outside, monkeypatch):
+    sent = 0
+
+    def endless():
+        nonlocal sent
+        for _ in range(1000):
+            sent += 1
+            yield b"x" * 65536
+
+    monkeypatch.setattr(external, "MAX_ANSWER", 1024 * 1024)
+    outside[1]["search"] = lambda r: httpx.Response(200, content=endless())
+    with pytest.raises(external.SourceUnavailable):
+        external.search_places("anywhere")
+    assert sent < 30
+
+
+def test_a_slow_answer_is_given_up_on(outside, monkeypatch):
+    monkeypatch.setattr(external, "DEADLINE_S", 0)
+    outside[1]["search"] = lambda r: httpx.Response(200, content=iter([b"{", b"}"]))
+    with pytest.raises(external.SourceUnavailable):
+        external.search_places("anywhere")
+
+
+def test_cached_map_data_stays_away_from_the_sign_in_limits(person, project, outside, monkeypatch):
+    asha = person()
+    campus = project(asha)
+    save(asha, campus)
+    bring_in(asha, campus)
+    assert not [k for k in redis.scan_iter("*") if b"outside" in k]
+    assert external.cache.dbsize() > 0
+
+    class Down:
+        def get(self, *_):
+            raise RedisError("cache is down")
+
+        def set(self, *_, **__):
+            raise RedisError("cache is down")
+
+    monkeypatch.setattr(external, "cache", Down())
+    assert bring_in(asha, campus).status_code == 200
+
+
+def test_the_database_is_free_while_waiting_for_outside_services(app, person, project, outside):
+    asha = person()
+    campus = project(asha)
+    save(asha, campus)
+    busy = []
+
+    def watch(request):
+        busy.append(app.state.session.in_transaction())
+        return httpx.Response(200, json=OSM)
+
+    outside[1]["overpass"] = watch
+    assert bring_in(asha, campus).status_code == 200
+    assert busy == [False]
+
+
+def test_access_is_checked_again_after_waiting(person, project, outside):
+    asha = person()
+    campus = project(asha)
+    save(asha, campus)
+
+    def archived_meanwhile(request):
+        asha.http.post(f"/api/v1/projects/{campus['id']}/archive")
+        return httpx.Response(200, json=OSM)
+
+    outside[1]["overpass"] = archived_meanwhile
+    assert bring_in(asha, campus).status_code == 409
+    assert features(asha, campus) == []
+
+
+def test_one_import_at_a_time(person, project, outside):
+    asha = person()
+    campus = project(asha)
+    save(asha, campus)
+    second = []
+
+    def meanwhile(request):
+        second.append(bring_in(asha, campus).status_code)
+        return httpx.Response(200, json=OSM)
+
+    outside[1]["overpass"] = meanwhile
+    assert bring_in(asha, campus).status_code == 200
+    assert second == [409]
+    assert bring_in(asha, campus).status_code == 200  # and the way is clear again afterwards

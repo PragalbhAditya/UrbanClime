@@ -20,6 +20,8 @@ _worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
 _env = {**dotenv_values(ROOT_ENV), **os.environ}
 os.environ["DATABASE_URL"] = f"{_env['DATABASE_URL'].rsplit('/', 1)[0]}/urbanclime_test_{_worker}"
 os.environ["REDIS_URL"] = f"{_env['REDIS_URL'].rsplit('/', 1)[0]}/{_worker + 1}"
+_cache_url = _env.get("CACHE_URL", "redis://localhost:6381/0")
+os.environ["CACHE_URL"] = f"{_cache_url.rsplit('/', 1)[0]}/{_worker + 1}"
 os.environ["S3_BUCKET"] = "urbanclime-test"
 
 from alembic import command  # noqa: E402
@@ -69,19 +71,20 @@ def db(connection):
 
 @pytest.fixture
 def app(connection):
+    from app.external import cache
     from app.main import app
     from app.rate_limit import redis
     from app.storage import ensure_bucket
 
     def one_request():
-        with (
-            Session(connection, join_transaction_mode="create_savepoint", expire_on_commit=False) as session,
-            session.begin(),
-        ):
+        with Session(connection, join_transaction_mode="create_savepoint", expire_on_commit=False) as session:
+            app.state.session = session
             yield session
+            session.commit()
 
     ensure_bucket()
     redis.flushdb()
+    cache.flushdb()
     app.dependency_overrides[get_db] = one_request
     yield app
     app.dependency_overrides.clear()

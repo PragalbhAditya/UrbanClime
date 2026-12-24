@@ -13,6 +13,7 @@ from app.config import settings
 from app.routes import admin, auth, dashboard, files, health, organizations, projects, sites
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logging.getLogger("httpx2").setLevel(logging.WARNING)  # it logs what people search for
 log = logging.getLogger("urbanclime.http")
 
 development = settings.environment == "development"
