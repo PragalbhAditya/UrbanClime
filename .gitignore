@@ -1,0 +1,16 @@
+.env
+.DS_Store
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.superpowers/
+.playwright-mcp/
