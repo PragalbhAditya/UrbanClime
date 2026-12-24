@@ -23,15 +23,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     grant = args.command == "grant-platform-admin"
+    change = update(User).where(User.email == args.email.lower()).values(is_platform_admin=grant)
+    if grant:  # anyone can register an address they don't own, so only trust verified ones
+        change = change.where(User.email_verified_at.is_not(None))
     with SessionLocal() as db, db.begin():
-        found = db.scalar(
-            update(User)
-            .where(User.email == args.email.lower())
-            .values(is_platform_admin=grant)
-            .returning(User.id)
-        )
+        found = db.scalar(change.returning(User.id))
     if found is None:
-        print(f"No user has the email {args.email}.", file=sys.stderr)
+        print(f"No {'verified ' if grant else ''}user has the email {args.email}.", file=sys.stderr)
         return 1
     print(f"{args.email} is {'now' if grant else 'no longer'} a platform administrator.")
     return 0

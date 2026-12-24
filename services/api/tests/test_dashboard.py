@@ -1,7 +1,10 @@
-from sqlalchemy import select
+import uuid
+
+from sqlalchemy import delete, select, update
 
 from app.cli import main
-from app.models import Role, User
+from app.db import SessionLocal
+from app.models import Role, User, utcnow
 
 
 def test_counts_are_real(person, project):
@@ -36,7 +39,7 @@ def test_people_only_see_figures_for_their_own_projects(person, join, project, a
     assert "Secret tower" not in response.text
 
 
-def test_platform_admins_see_usage_but_not_projects(person, project, db, monkeypatch, connection):
+def test_platform_admins_see_usage_but_not_projects(person, project, db):
     asha, staff = person("Asha"), person("Staff")
     campus = project(asha, "Confidential")
     assert staff.http.get("/api/v1/admin/organizations").status_code == 403
@@ -51,9 +54,30 @@ def test_platform_admins_see_usage_but_not_projects(person, project, db, monkeyp
     assert staff.http.get(f"/api/v1/projects/{campus['id']}").status_code == 404
 
 
-def test_command_line_reports_an_unknown_user(database, capsys):
-    assert main(["grant-platform-admin", "nobody@example.com"]) == 1
-    assert "No user" in capsys.readouterr().err
+def test_only_verified_accounts_become_platform_admins(database, capsys):
+    """The command opens its own connection, so this account is really saved and then removed."""
+    email = f"staff-{uuid.uuid4().hex}@example.com"
+
+    def is_admin():
+        with SessionLocal() as session:
+            return session.scalar(select(User.is_platform_admin).where(User.email == email))
+
+    assert main(["grant-platform-admin", email]) == 1
+    assert "No verified user" in capsys.readouterr().err
+    try:
+        with SessionLocal() as session, session.begin():
+            session.add(User(email=email, name="Staff", password_hash="unused"))
+        assert main(["grant-platform-admin", email]) == 1
+        assert is_admin() is False
+        with SessionLocal() as session, session.begin():
+            session.execute(update(User).where(User.email == email).values(email_verified_at=utcnow()))
+        assert main(["grant-platform-admin", email.upper()]) == 0
+        assert is_admin() is True
+        assert main(["revoke-platform-admin", email]) == 0
+        assert is_admin() is False
+    finally:
+        with SessionLocal() as session, session.begin():
+            session.execute(delete(User).where(User.email == email))
 
 
 def test_health(browser):

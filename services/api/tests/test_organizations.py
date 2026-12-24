@@ -169,3 +169,19 @@ def test_any_member_can_leave(person, join):
     ravi = join(person("Ravi"), asha.organization_id, Role.VIEWER)
     assert ravi.http.delete(url(asha, "members", ravi.id)).status_code == 204
     assert role_of(asha, asha, ravi) is None
+
+
+@pytest.mark.parametrize("change", ["removed", "demoted"])
+def test_an_invitation_dies_with_its_senders_right_to_send_it(person, join, change):
+    asha, friend = person("Asha"), person("Friend")
+    admin = join(person("Ravi"), asha.organization_id, Role.ADMIN)
+    admin.http.post(url(asha, "invitations"), json={"email": friend.email, "role": "admin"})
+    token = mailed_token(friend.email, "accept-invitation")
+
+    if change == "removed":
+        assert asha.http.delete(url(asha, "members", admin.id)).status_code == 204
+    else:
+        demoted = asha.http.patch(url(asha, "members", admin.id), json={"role": "viewer"})
+        assert demoted.status_code == 200
+    assert friend.http.post("/api/v1/invitations/accept", json={"token": token}).status_code == 400
+    assert role_of(asha, asha, friend) is None

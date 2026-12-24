@@ -165,7 +165,6 @@ class ActivityOut(BaseModel):
 
 class DashboardOut(BaseModel):
     organization: OrganizationOut
-    can_create_projects: bool
     projects_active: int
     projects_archived: int
     members: int

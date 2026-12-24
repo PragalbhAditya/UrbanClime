@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.audit import record
-from app.auth.permissions import Action, may_change_member, may_grant, require_membership
+from app.auth.permissions import Action, allowed, may_change_member, may_grant, require_membership
 from app.auth.sessions import CurrentUser
 from app.auth.tokens import hash_token, new_token
 from app.db import Db
@@ -222,6 +222,14 @@ def accept(body: TokenIn, db: Db, user: CurrentUser) -> OrganizationOut:
         raise HTTPException(400, "This invitation has expired or was withdrawn. Ask for a new one.")
     if invitation.email != user.email:
         raise HTTPException(403, "This invitation was sent to a different email address.")
+    sender = db.scalar(
+        select(Membership.role).where(
+            Membership.organization_id == invitation.organization_id,
+            Membership.user_id == invitation.invited_by,
+        )
+    )
+    if sender is None or not allowed(sender, Action.MANAGE_MEMBERS) or not may_grant(sender, invitation.role):
+        raise HTTPException(400, "This invitation is no longer valid. Ask for a new one.")
     invitation.accepted_at = utcnow()
     user.email_verified_at = user.email_verified_at or utcnow()  # the link proved they own the address
     db.add(Membership(organization_id=invitation.organization_id, user_id=user.id, role=invitation.role))

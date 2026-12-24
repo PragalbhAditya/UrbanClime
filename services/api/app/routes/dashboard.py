@@ -62,7 +62,6 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
     )
     return DashboardOut(
         organization=describe(membership),
-        can_create_projects=allowed(membership.role, Action.CREATE),
         projects_active=active,
         projects_archived=total - active,
         members=members or 0,

@@ -1,0 +1,89 @@
+import { MutationCache, QueryCache, QueryClient, queryOptions, useMutation } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { ApiError, call, http, type Schemas } from "@/services/api"
+
+export function makeQueryClient(): QueryClient {
+  const client: QueryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: (count, error) => error instanceof ApiError && error.status === 0 && count < 2 },
+    },
+    // Nothing here is expensive to load, so any change refreshes whatever is on screen.
+    mutationCache: new MutationCache({ onSuccess: () => void client.invalidateQueries() }),
+    queryCache: new QueryCache({
+      onError: (error) => {
+        if (error instanceof ApiError && error.status === 401) client.setQueryData(["me"], null)
+      },
+    }),
+  })
+  return client
+}
+
+/** For one-click actions. Forms use useMutation directly and show the error in place. */
+export function useAction<Input = void>(run: (input: Input) => Promise<unknown>, done: string) {
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => toast.success(done),
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+export const queries = {
+  me: () =>
+    queryOptions({
+      queryKey: ["me"],
+      queryFn: async (): Promise<Schemas["MeOut"] | null> => {
+        try {
+          return await call(http.GET("/api/v1/auth/me"))
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) return null
+          throw error
+        }
+      },
+    }),
+  dashboard: (organization_id: string) =>
+    queryOptions({
+      queryKey: ["organization", organization_id, "dashboard"],
+      queryFn: () =>
+        call(http.GET("/api/v1/organizations/{organization_id}/dashboard", { params: { path: { organization_id } } })),
+    }),
+  members: (organization_id: string) =>
+    queryOptions({
+      queryKey: ["organization", organization_id, "members"],
+      queryFn: () =>
+        call(http.GET("/api/v1/organizations/{organization_id}/members", { params: { path: { organization_id } } })),
+    }),
+  invitations: (organization_id: string) =>
+    queryOptions({
+      queryKey: ["organization", organization_id, "invitations"],
+      queryFn: () =>
+        call(http.GET("/api/v1/organizations/{organization_id}/invitations", { params: { path: { organization_id } } })),
+    }),
+  projects: (
+    organization_id: string,
+    query: { q?: string; type?: Schemas["ProjectType"]; archived?: boolean; limit?: number; offset?: number },
+  ) =>
+    queryOptions({
+      queryKey: ["organization", organization_id, "projects", query],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/organizations/{organization_id}/projects", {
+            params: { path: { organization_id }, query },
+          }),
+        ),
+    }),
+  project: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}", { params: { path: { project_id } } })),
+    }),
+  projectMembers: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "members"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/members", { params: { path: { project_id } } })),
+    }),
+  files: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "files"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/files", { params: { path: { project_id } } })),
+    }),
+}

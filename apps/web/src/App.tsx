@@ -1,0 +1,47 @@
+import { QueryClientProvider } from "@tanstack/react-query"
+import { useState } from "react"
+import { Route, Routes } from "react-router"
+import { Toaster } from "@/components/ui/sonner"
+import { Home, NotFound, RequireSession, SignedOutOnly } from "@/features/auth/guards"
+import { AcceptInvitation, ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from "@/features/auth/pages"
+import { Dashboard } from "@/features/dashboard/dashboard"
+import { NewOrganization } from "@/features/organizations/new-organization"
+import { People } from "@/features/organizations/people"
+import { Profile } from "@/features/profile/profile"
+import { NewProject } from "@/features/projects/new-project"
+import { ProjectList } from "@/features/projects/project-list"
+import { ProjectPage } from "@/features/projects/project-page"
+import { OrganizationLayout } from "@/layouts/organization-layout"
+import { makeQueryClient } from "@/services/queries"
+
+export function App() {
+  const [client] = useState(makeQueryClient)
+  return (
+    <QueryClientProvider client={client}>
+      <Routes>
+        <Route element={<SignedOutOnly />}>
+          <Route path="sign-in" element={<SignIn />} />
+          <Route path="register" element={<Register />} />
+        </Route>
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
+        <Route element={<RequireSession />}>
+          <Route index element={<Home />} />
+          <Route path="accept-invitation" element={<AcceptInvitation />} />
+          <Route path="new-organization" element={<NewOrganization />} />
+          <Route path="o/:organizationId" element={<OrganizationLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="projects" element={<ProjectList />} />
+            <Route path="projects/new" element={<NewProject />} />
+            <Route path="projects/:projectId" element={<ProjectPage />} />
+            <Route path="people" element={<People />} />
+            <Route path="profile" element={<Profile />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <Toaster />
+    </QueryClientProvider>
+  )
+}
