@@ -1,0 +1,42 @@
+# Database design
+
+PostgreSQL 18 with PostGIS. UUIDv7 primary keys, `timestamptz` everywhere, foreign keys on every
+relationship, Alembic for every change. Tables are created by the phase that first uses them, so the
+schema never contains tables nothing writes to.
+
+## Phase 1 (built)
+
+| Table | Purpose |
+|---|---|
+| `users` | Account, password hash, email verification time, platform administrator flag |
+| `sessions` | Hashed session token, expiry |
+| `auth_tokens` | Hashed single-use tokens for email verification and password reset |
+| `organizations` | Tenant. Everything a customer owns belongs to one |
+| `memberships` | User + organization + role, unique per pair |
+| `invitations` | Hashed token, invited email, role, expiry |
+| `projects` | Belongs to one organization. Type, description, archive time |
+| `project_members` | Assignment that gives designers, analysts and viewers access |
+| `project_files` | Metadata for an object in storage |
+| `audit_logs` | Who did what, to which record, when. Append-only by convention |
+
+## Planned
+
+| Phase | Tables |
+|---|---|
+| 2 | `sites` (plot as `geometry(Polygon, 4326)`, GiST index), `site_features` (source, acquired date, CRS, resolution) |
+| 3–4 | `designs`, `design_revisions` (immutable scene JSON), `materials`, `constructions` |
+| 5–8 | `weather_datasets`, `simulation_jobs`, `simulation_outputs` |
+| 9 | `devices`, `sensor_readings` (partitioned by time) |
+| 11 | `raster_datasets`, `interventions` |
+| 12 | `reports`, `subscriptions`, `billing_records` |
+
+The spec lists buildings, floors, rooms, walls, openings, trees, roads, parking, gardens and pools as
+separate entities. They will be typed objects inside a design revision, each with its own ID and
+validated by a schema. A revision is then saved, restored and compared as one unit. Objects that need
+querying across projects can be projected into tables later.
+
+## Tenant isolation
+
+Every customer record reaches an organization through `projects.organization_id` or its own
+`organization_id`. Isolation is enforced in `app/auth/permissions.py` and covered by tests for access
+across organizations.

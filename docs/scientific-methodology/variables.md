@@ -1,0 +1,30 @@
+# Climate variables
+
+These are different physical quantities. Each has its own field name, unit and source. None may be used as
+a stand-in for another, in code, in the interface or in reports.
+
+| Field | Quantity | Unit | Valid source |
+|---|---|---|---|
+| `land_surface_temperature` | Radiometric skin temperature seen by satellite | °C | Landsat or similar thermal retrieval |
+| `air_temperature` | Near-surface air temperature | °C | Shielded sensor, weather dataset |
+| `indoor_air_temperature` | Mean air temperature of a thermal zone | °C | EnergyPlus zone, indoor sensor |
+| `operative_temperature` | Combined air and radiant temperature felt indoors | °C | EnergyPlus zone |
+| `mean_radiant_temperature` | Uniform surround giving the same radiant exchange | °C | SOLWEIG, globe thermometer |
+| `surface_temperature` | Temperature of one modelled or measured surface | °C | EnergyPlus surface, contact or IR sensor |
+| `relative_humidity` | Relative humidity | % | Sensor, weather dataset |
+| `solar_irradiance` | Radiant flux on a stated plane | W/m² | Pyranometer, weather dataset, model |
+| `daylight_illuminance` | Luminous flux on a stated plane | lx | Radiance, lux meter |
+| `direct_sun_hours` | Hours with an unobstructed line to the sun | h | Geometry only. Not daylight, not heat |
+
+## Provenance
+
+Every stored value or map carries its origin: `measured`, `remotely_sensed`, `modelled` or `user_supplied`.
+Modelled values also carry method, input geometry and materials, location, weather, period, model version,
+assumptions, spatial and temporal resolution, and validation status.
+
+## Limits we state openly
+
+- A single EnergyPlus zone gives one air temperature for the zone. It says nothing about corners of a room.
+- Low-cost sensors such as the SHT31 are not reference instruments. Store calibration offsets and dates.
+- A simulated improvement is never described as verified. Verification needs before and after measurements
+  and a control location.
