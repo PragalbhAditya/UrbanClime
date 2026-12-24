@@ -30,7 +30,8 @@ FAR_KM = 50
 # Its own words: https://power.larc.nasa.gov/docs/referencing/
 NASA_CREDIT = (
     "The data was obtained from National Aeronautics and Space Administration (NASA) Langley Research "
-    "Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the NASA Earth Science Division."
+    "Center's Prediction Of Worldwide Energy Resources (POWER) project funded through the NASA Earth "
+    "Science Division."
 )
 
 
