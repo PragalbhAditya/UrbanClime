@@ -7,12 +7,16 @@ a stand-in for another, in code, in the interface or in reports.
 |---|---|---|---|
 | `land_surface_temperature` | Radiometric skin temperature seen by satellite | °C | Landsat or similar thermal retrieval |
 | `air_temperature` | Near-surface air temperature | °C | Shielded sensor, weather dataset |
-| `indoor_air_temperature` | Mean air temperature of a thermal zone | °C | EnergyPlus zone, indoor sensor |
+| `zone_air_temperature` | Mean air temperature of a room | °C | EnergyPlus zone, indoor sensor |
+| `zone_radiant_temperature` | Mean temperature of the surfaces around a person indoors | °C | EnergyPlus zone |
 | `operative_temperature` | Combined air and radiant temperature felt indoors | °C | EnergyPlus zone |
 | `mean_radiant_temperature` | Uniform surround giving the same radiant exchange | °C | SOLWEIG, globe thermometer |
 | `surface_temperature` | Temperature of one modelled or measured surface | °C | EnergyPlus surface, contact or IR sensor |
 | `relative_humidity` | Relative humidity | % | Sensor, weather dataset |
 | `solar_irradiance` | Radiant flux on a stated plane | W/m² | Pyranometer, weather dataset, model |
+| `solar_gain` | Sunlight that comes through a room's windows | W | EnergyPlus zone |
+| `internal_gain` | Heat from people, lights and equipment | W | EnergyPlus zone |
+| `cooling_load`, `heating_load` | Heat taken out of or put into a room to hold its setting. Not electricity | W | EnergyPlus zone |
 | `daylight_illuminance` | Luminous flux on a stated plane | lx | Radiance, lux meter |
 | `daylight_factor` | Indoor share of outdoor light under an overcast sky | % | Radiance |
 | `daylight_autonomy` | Share of working hours with 300 lx or more | % | Radiance and a year of weather |

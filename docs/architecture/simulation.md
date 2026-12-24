@@ -33,6 +33,11 @@ worker checks the file before the engine sees it as `weather.epw`.
 **Surface results** share one file format, `surfaces.json` and others listed in the summary's `maps`: the variable, its unit, the dates, and for each flat surface
 its corner, two directions, cell sizes and one value per cell and date. A cell that isn't on the surface is `null`, never zero.
 
+**Room results** have one file for each variable: its unit, when the first hour begins, the outdoor air, and 8,760 values for each
+room. They are one number for a room and an hour, so the interface never draws a gradient inside a room.
+
+**EnergyPlus** is downloaded into its own image by `infrastructure/energyplus.sh`, which checks its SHA-256. Its licence stays with it.
+
 ## When things go wrong
 
 | What | Then |

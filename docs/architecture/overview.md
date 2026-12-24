@@ -52,7 +52,8 @@ Licences as declared on PyPI in December 2026. This is an engineering note, not 
 |---|---|---|
 | `pvlib` | BSD-3-Clause | Solar position, in the solar worker |
 | `pyradiance`, with Radiance itself | BSD style, the [Radiance Software License](https://github.com/LBNL-ETA/Radiance/blob/master/License.txt) | Daylight, in the daylight worker |
-| `ladybug-core`, `honeybee-*` | AGPL-3.0 | Not used. We drive Radiance directly |
+| EnergyPlus | BSD style, [its own licence](https://raw.githubusercontent.com/NREL/EnergyPlus/develop/LICENSE.txt). Its name may not be used in advertising without permission | Heat in rooms, in the energy worker |
+| `ladybug-core`, `honeybee-*` | AGPL-3.0 | Not used. We drive Radiance and EnergyPlus directly |
 | `umep` | AGPL-3.0 | Isolated worker only |
 | `solweig` | GPL-3.0 | Isolated worker only |
 | ENVI-met | Commercial | Customer brings a licence; adapter only |

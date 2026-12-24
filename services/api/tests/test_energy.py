@@ -590,13 +590,21 @@ def test_an_overhang_shades_by_its_depth(tmp_path):
 
 
 def test_the_depth_of_the_wall_shades_the_glass(tmp_path):
-    climate, _ = clear()
+    climate, sun = clear()
     thick = sunny_room() | {}
     thick["walls"] = [w | {"construction_id": FOAM} for w in thick["walls"]]
     _, thin = calculate(tmp_path, building([sunny_room()]), climate=climate)
     _, deep = calculate(tmp_path, building([thick]), climate=climate)
-    march = day(3, 21)
-    assert deep["solar_gain"]["Sunny"][march].sum() < 0.8 * thin["solar_gain"]["Sunny"][march].sum()
+    noon = day(3, 21).start + 11
+    altitude, azimuth = np.radians(sun.altitude.iloc[noon]), np.radians(sun.azimuth.iloc[noon] - 180)
+
+    def lit(depth):
+        """The share of the glass, 2 by 1.2 m, that the edges of its hole leave in the sun."""
+        side, drop = depth * abs(math.tan(azimuth)), depth * math.tan(altitude) / math.cos(azimuth)
+        return (1 - side / 2) * (1 - drop / 1.2)
+
+    ratio = deep["solar_gain"]["Sunny"][noon] / thin["solar_gain"]["Sunny"][noon]
+    assert ratio == pytest.approx(lit(0.15) / lit(0.01), abs=0.05)
 
 
 def test_side_fins_shade(tmp_path):
@@ -721,6 +729,21 @@ def test_the_sky_seen_past_a_long_wall(tmp_path, ours):
         _, faced = calculate(tmp_path, house, climate=dull, neighbours=[block(-10, 9, x=(-200, 200))])
     seen = faced["solar_gain"]["Long"].sum() / alone["solar_gain"]["Long"].sum()
     assert seen == pytest.approx(1 - math.sin(math.atan2(9 - 1.5, 10)), abs=0.04)
+
+
+def test_sunlight_is_written_the_way_energyplus_reads_it(tmp_path):
+    """It skips a sheet that is clear when an hour ends, and sees the sky through it at the day's end."""
+    lit = np.ones((8760 * 4, 2), np.float32)
+    lit[40:44, 0] = 0.2, 0.25, 0.5, 1  # shaded for part of 10:00 to 11:00
+    lit[92:96, 1] = 0.3  # and until midnight
+    exposure.save(lit, tmp_path / "sunlight.csv")
+    head, *rows = (tmp_path / "sunlight.csv").read_text().splitlines()
+    assert head == "Step,Sun 0,Sun 1" and len(rows) == 8760 * 4
+    read = np.array([row.split(",") for row in rows], float)
+    assert read[:, 0].tolist() == list(range(1, 8760 * 4 + 1))
+    assert read[40:44, 1].tolist() == [0.2, 0.25, 0.5, 0.999]
+    assert (read[::96, 1:] == 0).all() and (read[1:40, 1:] == 1).all()
+    assert (read[92:96, 1:] == 1).all()
 
 
 def test_buildings_shade_one_another(tmp_path):
@@ -962,16 +985,24 @@ def test_open_windows_let_cooler_air_in(tmp_path):
     assert hot[air]["Free"][-12:].max() < shut[air]["Free"][-12:].max()
     assert hot[air]["Free"][-24:-12].min() < shut[air]["Free"][-24:-12].min()
     assert hot[air]["Cooled"] == pytest.approx(shut[air]["Cooled"], abs=0.11)
+    # Nor to cool a room that isn't warm.
+    mild = weather(air=lambda n: 22 if n % 24 < 12 else 12)
+    _, opened = calculate(tmp_path, building(cool), climate=mild, windows_ach=10)
+    _, kept = calculate(tmp_path, building(cool), climate=mild)
+    assert kept[air]["Free"][-6:].min() > 13  # warmer than outside, so opening would cool it
+    assert opened[air]["Free"] == pytest.approx(kept[air]["Free"], abs=0.11)
 
 
 def test_hours_that_are_too_hot(tmp_path):
-    climate = weather(air=lambda n: 40 if n < 4380 else 10)
-    result, hourly = calculate(
-        tmp_path, building([room("Room", rectangle(0, 0, 4, 5), wall=THIN)]), climate=climate, too_hot_c=32
-    )
+    climate = weather(air=lambda n: 40 if n < 2160 else 31 if n < 4380 else 10)
+    hours = HOURS | {"office": {"people": [9, 18], "lights": [9, 18], "every_day": True}}
+    office = room("Room", rectangle(0, 0, 4, 5), use="office", wall=THIN)
+    result, hourly = calculate(tmp_path, building([office]), climate=climate, hours=hours, too_hot_c=32)
     about = result["summary"]["rooms"][0]
     assert about["hot_hours"] == int((hourly["operative_temperature"]["Room"] > 32).sum())
-    assert 4300 < about["hot_hours"] < 4500
+    assert 2100 < about["hot_hours"] < 2250
+    assert about["hot_hours_in_use"] == pytest.approx(about["hot_hours"] * 9 / 24, abs=9)  # from 9 to 18
+    assert about["hours_in_use"] == 9 * 365
     assert about["hottest_c"] == pytest.approx(40, abs=0.5)
     monthly = result["summary"]["months"]
     assert len(monthly) == 12

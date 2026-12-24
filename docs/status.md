@@ -18,12 +18,16 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 5 | Solar and shadows | Tested | Tested | Method tested against NREL's example, hand calculations and a second ray tracer. No site measurements |
 | 6 | Indoor daylight (Radiance) | Tested | Tested | Method tested against a separate integration, sky formulas and trigonometry. No site measurements |
 | 6 | Weather for a year | Tested | Tested | Clock and sun checked on a real NASA sample. No comparison with a weather station |
-| 7 | Thermal and energy (EnergyPlus) | Not started | Not started | Not started |
+| 7 | Heat in rooms (EnergyPlus) | Tested | Tested | Inside the published ranges of six ASHRAE Standard 140 cases. No site measurements |
 | 8 | Outdoor microclimate (SOLWEIG) | Not started | Not started | Not started |
 | 9 | IoT monitoring | Not started | Not started | Not started |
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 7 gaps: each room is one average, with doors closed. Heating and cooling always manage to hold their setting, at one
+efficiency. Hours of use are our own starting values and soil is not measured. OpenStudio isn't used. At most 100 rooms in one
+study. See [the method](scientific-methodology/indoor-heat.md).
 
 Phase 6 gaps: rooms are empty, glass is clean, doors are closed and blinds never close, so results aren't LM-83 certificates.
 Reflectances are entered by hand, not taken from materials. Glare is judged from one seat. Weather is one real modelled year for an

@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 import house from "../../../../../services/api/tests/data/house.json"
 import type { Schemas } from "@/services/api"
 import { me, ORG, project, PROJECT, start } from "@/test/app"
-import { evenStops, hourOf, type RoomFile } from "./results"
+import { evenStops, hourOf, roomScale, type RoomFile } from "./results"
 import { useStudio, useSun } from "./store"
 
 vi.mock("./viewport", () => ({
@@ -48,8 +48,8 @@ const job = (more: Partial<Schemas["SimulationOut"]> = {}): Schemas["SimulationO
 // Each room's value is its hour of the day, so that it is plain which hour is shown.
 const hourly = (variable: string, unit: string, plus = 0): RoomFile => ({
   variable, unit, period: "hour", start: "2025-01-01T00:30:00+05:30", outdoors: Array.from({ length: 8760 }, (_, h) => 10 + (h % 24)),
-  rooms: [["living-1", 20], ["bedroom-1", 15]].map(([id, base]) => ({
-    id: id as string, name: id === "living-1" ? "Living room" : "Bedroom", storey: "Ground floor", building: "House",
+  rooms: [["living-1", 20], ["bedroom-1", 15], ["deleted-1", 60]].map(([id, base]) => ({
+    id: id as string, name: { "living-1": "Living room", "bedroom-1": "Bedroom" }[id as string] ?? "Since deleted", storey: "Ground floor", building: "House",
     values: Array.from({ length: 8760 }, (_, h) => (base as number) + (h % 24) / 2 + plus),
   })),
 }) // prettier-ignore
@@ -107,6 +107,7 @@ test("rooms show their value for the hour chosen, one value for each room", asyn
   const view = within(screen.getByTestId("viewport"))
   expect(await view.findByText("Living room: 27.0 °C")).toBeVisible()
   expect(view.getByText("Bedroom: 22.0 °C")).toBeVisible()
+  expect(view.queryByText(/Since deleted/)).not.toBeInTheDocument() // only rooms of the storey that is open
   const legend = within(screen.getByRole("figure", { name: "Operative temperature" }))
   for (const text of [/21 Jun, 14:30 to 15:30, NASA POWER, 2025/, /one value for each room/i, /EnergyPlus 26\.2\.0/, /average of the air and the surfaces around you/i]) {
     expect(legend.getByText(text)).toBeVisible()
@@ -159,6 +160,16 @@ test("an hour is found on the clock on the wall, in the weather's own year", () 
   expect(at("2028-02-29", 60)).toBe(at("2026-02-28", 60)) // the weather has no 29 February
   expect(at("2026-01-01", 0, "2024-12-31T23:45:00+05:45")).toBe(0)
   expect(at("2026-12-31", 1439, "2025-01-01T00:00:00+00:00")).toBe(8759)
+})
+
+test("one scale covers every room and hour, so that hours can be compared", () => {
+  const file = hourly("operative_temperature", "°C")
+  file.rooms[1]!.values[8000] = 95
+  file.rooms[0]!.values[7000] = -5
+  const { stops } = roomScale(file)
+  expect(stops[0]).toBeLessThanOrEqual(-5)
+  expect(stops[4]).toBeGreaterThanOrEqual(95)
+  expect(roomScale(hourly("relative_humidity", "%")).stops).toEqual([0, 25, 50, 75, 100])
 })
 
 test("scales have round limits that hold every value", () => {

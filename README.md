@@ -4,7 +4,7 @@
 
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
 bringing in their surroundings, a 3D studio for designing buildings and the site around them, sun and shadow studies, and
-daylight in rooms for one moment or a whole year. Indoor heat and outdoor comfort are not built yet.
+daylight in rooms for one moment or a whole year, and heat in rooms through a year. Outdoor comfort is not built yet.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -38,6 +38,9 @@ uv run uvicorn app.main:app --reload          # http://localhost:8000/api/docs
 uv run python -m worker solar                 # in a second terminal: runs sun simulations
 uv run python -m worker daylight              # in a third: runs daylight simulations
 
+../../infrastructure/energyplus.sh .energyplus     # once: downloads EnergyPlus for this computer
+ENGINE_ENERGYPLUS=$PWD/.energyplus uv run python -m worker energy   # in a fourth: runs heat simulations
+
 cd apps/web                                   # in another terminal
 pnpm install
 pnpm dev                                      # http://localhost:5173
@@ -50,6 +53,7 @@ All ports are only reachable from your own machine.
 
 ```sh
 cd services/api
+../../infrastructure/bestest.sh   # once: the weather that ASHRAE Standard 140 uses
 uv run pytest -n 4            # uses its own databases, never your development data
 uv run ruff check . && uv run mypy app worker
 
@@ -83,4 +87,4 @@ Replace the free [map services](docs/architecture/overview.md#open-data) with yo
 [API standards](docs/api/standards.md), [conventions](docs/development/conventions.md),
 [climate variables](docs/scientific-methodology/variables.md),
 [hours of direct sun](docs/scientific-methodology/direct-sun.md),
-[daylight](docs/scientific-methodology/daylight.md), [weather](docs/scientific-methodology/weather.md)
+[daylight](docs/scientific-methodology/daylight.md), [heat in rooms](docs/scientific-methodology/indoor-heat.md), [weather](docs/scientific-methodology/weather.md)
