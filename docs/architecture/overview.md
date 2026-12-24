@@ -70,4 +70,5 @@ at that point.
 | SeaweedFS for local storage | Any S3 service works through configuration | Choosing production hosting |
 | Every saved plot is a new revision | Simulations must be traceable to the exact outline | Never |
 | MapLibre with Terra Draw | Open source, no map account needed | |
+| A design is one JSON document, never a mesh | Every engine needs rooms and walls, not triangles | Files pass 5 MB |
 | Projects are archived, never hard-deleted | Results must stay traceable | A data-erasure policy is written |

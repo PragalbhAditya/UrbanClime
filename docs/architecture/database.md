@@ -26,11 +26,18 @@ schema never contains tables nothing writes to.
 | `sites` | One row per saved plot, never changed: `geometry(Polygon, 4326)`, revision number, how it was made, who saved it |
 | `site_features` | Buildings, roads, trees, water, ground heights and so on, each with source, licence, dates, resolution and where its height came from |
 
+## Phase 3 (built)
+
+| Table | Purpose |
+|---|---|
+| `designs` | One alternative for a project: its name, whether it is archived, and which version it was copied from |
+| `design_revisions` | One row per save, never changed: the whole [scene](scene-model.md) as JSON, a note, and who saved it |
+| `materials`, `constructions` | An organization's own, never changed after adding. The built-in ones live in `app/library.py` |
+
 ## Planned
 
 | Phase | Tables |
 |---|---|
-| 3–4 | `designs`, `design_revisions` (immutable scene JSON), `materials`, `constructions` |
 | 5–8 | `weather_datasets`, `simulation_jobs`, `simulation_outputs` |
 | 9 | `devices`, `sensor_readings` (partitioned by time) |
 | 11 | `raster_datasets`, `interventions` |

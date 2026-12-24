@@ -17,14 +17,15 @@ from typing import Annotated, Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from shapely import STRtree
-from shapely.geometry import LineString, Polygon
+from shapely import STRtree, box, linestrings
+from shapely.geometry import Polygon
 from shapely.validation import explain_validity
 
 TOLERANCE_M = 0.01  # closer than this counts as touching
 MAX_ROOMS = 3000
 MAX_WALLS = 20_000
 MAX_OPENINGS = 20_000
+MAX_CLOSE_PAIRS = 1_000_000
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{8,40}$")]
 Label = Annotated[
@@ -188,54 +189,66 @@ def edges(room: Room) -> Iterator[tuple[Wall, XY, XY]]:
         yield wall, wall.start, room.walls[(index + 1) % len(room.walls)].start
 
 
+class TooDense(ValueError):
+    """More walls on top of one another than any real building has."""
+
+
 def stretches(storey: Storey) -> dict[str, list[Stretch]]:
     """For every wall on a storey, what is on its other side, from its start to its end."""
-    every = [(room, wall, np.array(a), np.array(b)) for room in storey.rooms for wall, a, b in edges(room)]
+    every = [(i, room.id, wall.id, a, b) for i, room in enumerate(storey.rooms) for wall, a, b in edges(room)]
     if not every:
         return {}
-    tree = STRtree([LineString([a, b]) for _, _, a, b in every])
+    owner = np.array([e[0] for e in every])
+    starts, ends = np.array([e[3] for e in every], float), np.array([e[4] for e in every], float)
+    lengths = np.linalg.norm(ends - starts, axis=1)
+    along = (ends - starts) / np.maximum(lengths, 1e-12)[:, None]
+    lines = np.asarray(linestrings(np.stack([starts, ends], axis=1)), dtype=object)
+    tree = STRtree(lines)
+
+    shared: dict[int, list[Stretch]] = defaultdict(list)
+    compared = 0
+    for first in range(0, len(every), 100):
+        chunk = slice(first, first + 100)
+        near = tree.query(lines[chunk], predicate="dwithin", distance=TOLERANCE_M)
+        mine, other = near[0] + first, near[1]
+        compared += len(mine)
+        if compared > MAX_CLOSE_PAIRS:
+            raise TooDense
+        apart = owner[mine] != owner[other]
+        mine, other = mine[apart], other[apart]
+        c, d = starts[other] - starts[mine], ends[other] - starts[mine]
+        ahead = along[mine]
+        off = np.maximum(
+            abs(ahead[:, 0] * c[:, 1] - ahead[:, 1] * c[:, 0]),
+            abs(ahead[:, 0] * d[:, 1] - ahead[:, 1] * d[:, 0]),
+        )
+        low = np.maximum((d * ahead).sum(1), 0)  # neighbours run the other way
+        high = np.minimum((c * ahead).sum(1), lengths[mine])
+        for k in np.flatnonzero((off <= TOLERANCE_M) & (high - low > TOLERANCE_M)):
+            _, room_id, wall_id, _, _ = every[other[k]]
+            piece = Stretch(start_m=low[k], end_m=high[k], room_id=room_id, wall_id=wall_id)
+            shared[int(mine[k])].append(piece)
+
     result: dict[str, list[Stretch]] = {}
-    for room, wall, a, b in every:
-        length = float(np.linalg.norm(b - a))
-        if length < TOLERANCE_M:
-            result[wall.id] = []
-            continue
-        along = (b - a) / length
-        across = np.array([-along[1], along[0]])
-        shared: list[Stretch] = []
-        nearby = tree.query(LineString([a, b]), predicate="dwithin", distance=TOLERANCE_M)
-        for other_room, other_wall, c, d in (every[i] for i in sorted(nearby)):
-            if other_room.id == room.id or max(abs((c - a) @ across), abs((d - a) @ across)) > TOLERANCE_M:
-                continue
-            start, end = float((d - a) @ along), float((c - a) @ along)  # neighbours run the other way
-            start, end = max(start, 0.0), min(end, length)
-            if end - start > TOLERANCE_M:
-                shared.append(Stretch(start_m=start, end_m=end, room_id=other_room.id, wall_id=other_wall.id))
-        shared.sort(key=lambda s: s.start_m)
-        parts, reached = [], 0.0
-        for piece in shared:
+    for index, (_, _, wall_id, _, _) in enumerate(every):
+        parts, reached, length = [], 0.0, float(lengths[index])
+        for piece in sorted(shared[index], key=lambda s: s.start_m):
             if piece.start_m - reached > TOLERANCE_M:
                 parts.append(Stretch(start_m=reached, end_m=piece.start_m))
             parts.append(piece)
             reached = max(reached, piece.end_m)
         if length - reached > TOLERANCE_M:
             parts.append(Stretch(start_m=reached, end_m=length))
-        result[wall.id] = parts
+        result[wall_id] = parts
     return result
 
 
 def problems(scene: Scene) -> list[Problem]:
     """Everything that makes this design impossible to build, or to simulate."""
     found: list[Problem] = []
-    seen: set[str] = set()
 
     def say(part, message: str) -> None:
         found.append(Problem(object_id=part.id, message=message))
-
-    def new(part) -> None:
-        if part.id in seen:
-            say(part, "Two parts of this design have the same ID.")
-        seen.add(part.id)
 
     rooms = [room for building in scene.buildings for storey in building.storeys for room in storey.rooms]
     walls = [wall for room in rooms for wall in room.walls]
@@ -247,25 +260,30 @@ def problems(scene: Scene) -> list[Problem]:
     ):
         if count > limit:
             return [Problem(object_id="", message=f"This design has {count} {what}. The limit is {limit}.")]
+    seen: set[str] = set()
+    parts: tuple[Building | Storey | Room | Wall | Opening, ...] = (
+        *scene.buildings,
+        *(storey for building in scene.buildings for storey in building.storeys),
+        *rooms,
+        *walls,
+        *(opening for wall in walls for opening in wall.openings),
+    )
+    for part in parts:
+        if part.id in seen:
+            return [Problem(object_id=part.id, message="Two parts of this design have the same ID.")]
+        seen.add(part.id)
     for building in scene.buildings:
-        new(building)
         levels = [storey.level for storey in building.storeys]
         if levels != list(range(levels[0], levels[0] + len(levels))):
             say(building, f"{building.name}: storeys must follow one another without gaps.")
         for storey in building.storeys:
-            new(storey)
-            _check_storey(storey, new, say)
+            _check_storey(storey, say)
     return found
 
 
-def _check_storey(storey: Storey, new, say) -> None:
+def _check_storey(storey: Storey, say) -> None:
     shapes = []
     for room in storey.rooms:
-        new(room)
-        for wall in room.walls:
-            new(wall)
-            for opening in wall.openings:
-                new(opening)
         shape = outline(room)
         if not shape.is_valid:
             crossed = "Self-intersection" in explain_validity(shape)
@@ -283,18 +301,27 @@ def _check_storey(storey: Storey, new, say) -> None:
         shapes.append(shape)
 
     # Stop at the first overlap: comparing the walls below is only fast when rooms lie side by side.
-    if shapes:
-        tree = STRtree(shapes)
-        for first, shape in enumerate(shapes):
-            for second in tree.query(shape):
-                if first < second and shape.intersection(shapes[second]).area > 0.01:
-                    one, other = storey.rooms[first], storey.rooms[second]
-                    say(one, f"{one.name} and {other.name} overlap on {storey.name}.")
-                    return
+    tree, compared = STRtree(shapes), 0
+    for first, shape in enumerate(shapes):
+        beside = tree.query(shape, predicate="intersects")
+        beside = beside[beside > first]
+        compared += len(beside)
+        if compared > 20 * len(shapes) + 200:
+            say(storey, f"{storey.name}: too many rooms meet at one place.")
+            return
+        for second in beside:
+            if shape.intersection(shapes[second]).area > 0.01:
+                one, other = storey.rooms[first], storey.rooms[second]
+                say(one, f"{one.name} and {other.name} overlap on {storey.name}.")
+                return
+    try:
+        beyond = stretches(storey)
+    except TooDense:
+        say(storey, f"{storey.name}: too many walls lie on top of one another.")
+        return
 
     # Holes in each wall, including those cut from the room on the other side.
-    holes: dict[str, list[tuple[float, float, float, float, str]]] = defaultdict(list)
-    beyond = stretches(storey)
+    holes: dict[str, list[tuple[float, float, float, float]]] = defaultdict(list)  # left, low, right, high
     lengths = {wall.id: math.dist(a, b) for room in storey.rooms for wall, a, b in edges(room)}
     starts = {wall.id: (np.array(a), np.array(b)) for room in storey.rooms for wall, a, b in edges(room)}
     for room in storey.rooms:
@@ -320,22 +347,19 @@ def _check_storey(storey: Storey, new, say) -> None:
                 if part is None:
                     say(opening, f"{name} must open to one place only. It spans the end of a shared wall.")
                     continue
-                holes[wall.id].append((left, right, opening.sill_m, top, opening.id))
+                holes[wall.id].append((left, opening.sill_m, right, top))
                 if part.wall_id:
                     (a, b), (c, d) = starts[wall.id], starts[part.wall_id]
                     along, other = (b - a) / np.linalg.norm(b - a), (d - c) / np.linalg.norm(d - c)
                     far, near = (float((a + along * at - c) @ other) for at in (left, right))
-                    holes[part.wall_id].append((near, far, opening.sill_m, top, opening.id))
+                    holes[part.wall_id].append((near, opening.sill_m, far, top))
     for room in storey.rooms:
         for wall in room.walls:
-            cut = holes[wall.id]
-            for i, (left, right, low, high, _) in enumerate(cut):
-                if any(
-                    left < b - 1e-6 and a < right - 1e-6 and low < d - 1e-6 and c < high - 1e-6
-                    for a, b, c, d, _ in cut[i + 1 :]
-                ):
-                    say(wall, f"{room.name}: two openings overlap on the same wall.")
-                    break
+            left, low, right, high = np.array(holes[wall.id], float).reshape(-1, 4).T
+            shapes = box(left + 1e-6, low + 1e-6, right - 1e-6, high - 1e-6)
+            tree = STRtree(shapes)
+            if any((tree.query(shape) > index).any() for index, shape in enumerate(shapes)):
+                say(wall, f"{room.name}: two openings overlap on the same wall.")
 
 
 def used_constructions(scene: Scene) -> dict[uuid.UUID, set[str]]:

@@ -13,7 +13,7 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 1 | Dashboard | Tested | Tested | n/a |
 | 2 | Plots and measurements | Tested | Tested | Tested against pyproj's ellipsoid |
 | 2 | Surroundings from open data | Tested | Tested | Not started |
-| 3 | 3D building design | Not started | Not started | Not started |
+| 3 | 3D building design | Tested | Tested | Areas, facings and U-values tested against hand calculations |
 | 4 | Site objects | Not started | Not started | n/a |
 | 5 | Solar and shadows | Not started | Not started | Not started |
 | 6 | Indoor daylight (Radiance) | Not started | Not started | Not started |
@@ -23,6 +23,10 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 3 gaps: there are no columns, balconies, skylights, sloping roofs or curved walls yet. Stairs and lift
+shafts are rooms with that use, without steps or an opening in the floor. Nothing checks a design against building
+rules or for structural safety. The studio works by touch, but drawing precisely needs a mouse.
 
 Phase 2 gaps: most buildings in OpenStreetMap around Patna have no height, and UrbanClime says so instead of
 guessing. Ground heights come from a 30 m terrain model, too coarse for the slope of a small plot. Outlines

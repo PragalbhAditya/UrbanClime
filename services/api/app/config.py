@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     imagery_attribution: str = ""
 
     session_days: int = 14
+    signups_per_hour: int = 20  # from one address
     max_upload_bytes: int = 50 * 1024 * 1024
     download_link_seconds: int = 300
 

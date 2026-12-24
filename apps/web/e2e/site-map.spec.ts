@@ -1,24 +1,8 @@
 import { expect, test, type Page } from "@playwright/test"
-
-const PASSWORD = "correct horse battery"
-const BLANK = { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e9eeee" } }] }
-
-/** Tests never depend on, or load, other people's map servers. */
-async function offlineMap(page: Page) {
-  await page.route(/openfreemap\.org|amazonaws\.com/, (route) =>
-    route.request().url().includes("/styles/") ? route.fulfill({ json: BLANK }) : route.abort(),
-  )
-}
+import { newProject, offlineMap, watchForProblems } from "./helpers"
 
 async function openNewMap(page: Page) {
-  await page.goto("/register")
-  await page.getByLabel("Your name").fill("Asha")
-  await page.getByLabel("Email").fill(`asha-${crypto.randomUUID()}@example.com`)
-  await page.getByLabel("Password").fill(PASSWORD)
-  await page.getByRole("button", { name: "Create account" }).click()
-  await page.getByRole("link", { name: "New site analysis" }).click()
-  await page.getByLabel("Project name").fill("Riverside land")
-  await page.getByRole("button", { name: "Create project" }).click()
+  await newProject(page)
   await page.getByRole("link", { name: "Add the plot" }).click()
   await mapIsReady(page)
 }
@@ -37,11 +21,7 @@ const savedPlot = (page: Page) =>
   })
 
 test("a plot can be drawn, adjusted, saved and reopened", async ({ page }) => {
-  const problems: string[] = []
-  page.on("console", (m) => {
-    if (m.type() === "error" && !m.text().includes("401")) problems.push(m.text().slice(0, 300))
-  })
-  page.on("pageerror", (e) => problems.push(e.message))
+  const problems = watchForProblems(page)
   await offlineMap(page)
   await openNewMap(page)
 

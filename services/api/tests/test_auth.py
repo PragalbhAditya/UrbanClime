@@ -181,3 +181,17 @@ def test_password_guessing_is_limited(person, browser):
     blocked = browser().post(LOGIN, json={"email": asha.email, "password": PASSWORD})
     assert blocked.status_code == 429
     assert 0 < int(blocked.headers["Retry-After"]) <= 900
+
+
+def test_one_address_cannot_sign_up_endlessly(browser, monkeypatch):
+    monkeypatch.setattr("app.routes.auth.settings.signups_per_hour", 2)
+    replies = [
+        browser()
+        .post(
+            "/api/v1/auth/register",
+            json={"name": "Someone", "email": f"person-{n}@example.com", "password": "correct horse battery"},
+        )
+        .status_code
+        for n in range(3)
+    ]
+    assert replies == [201, 201, 429]

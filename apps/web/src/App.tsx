@@ -6,6 +6,7 @@ import { Home, NotFound, RequireSession, SignedOutOnly } from "@/features/auth/g
 import { AcceptInvitation, ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from "@/features/auth/pages"
 import { Dashboard } from "@/features/dashboard/dashboard"
 import { MapPage } from "@/features/gis/map-page"
+import { StudioPage } from "@/features/studio/studio-page"
 import { NewOrganization } from "@/features/organizations/new-organization"
 import { People } from "@/features/organizations/people"
 import { Profile } from "@/features/profile/profile"
@@ -32,6 +33,7 @@ export function App() {
           <Route path="accept-invitation" element={<AcceptInvitation />} />
           <Route path="new-organization" element={<NewOrganization />} />
           <Route path="o/:organizationId/projects/:projectId/map" element={<MapPage />} />
+          <Route path="o/:organizationId/projects/:projectId/designs/:designId" element={<StudioPage />} />
           <Route path="o/:organizationId" element={<OrganizationLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="projects" element={<ProjectList />} />

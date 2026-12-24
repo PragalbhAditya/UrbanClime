@@ -5,6 +5,8 @@ import { me, NOTHING, ORG, project, PROJECT, start } from "@/test/app"
 const page = `/o/${ORG}/projects/${PROJECT}`
 const details = {
   [`GET /projects/${PROJECT}/files`]: { body: NOTHING },
+  [`GET /projects/${PROJECT}/designs`]: { body: NOTHING },
+  [`GET /projects/${PROJECT}/site`]: { body: null },
   [`GET /projects/${PROJECT}/members`]: { body: NOTHING },
   [`GET /organizations/${ORG}/members`]: { body: NOTHING },
 }

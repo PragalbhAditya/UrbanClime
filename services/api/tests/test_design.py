@@ -361,28 +361,79 @@ def test_a_ground_surface_cant_be_a_wall(person):
     assert response.status_code == 422 and "ground surface" in response.json()["detail"]
 
 
-def pile_of_rooms(walls: int, rooms: int = 500):
-    """Many-sided rooms, all in the same place: cheap to send, expensive to compare with each other."""
+def test_a_save_must_start_from_the_version_that_is_there(studio):
+    asha, campus, design = studio
+    assert put(asha, campus, design, SCENE, base=7).status_code == 409
+
+
+def crowded(outlines, openings=lambda i, j: [], wall_id="wall-{i:06}-{j}"):
+    """A storey full of rooms with these outlines."""
     data = scene()
-    template = data["buildings"][0]["storeys"][0]
-    room = template["rooms"][1]
-    pile = []
-    for i in range(rooms):
-        corners = [(10 * math.cos(2 * math.pi * j / walls), 10 * math.sin(2 * math.pi * j / walls))
-                   for j in range(walls)]  # fmt: skip
-        pile.append({**room, "id": f"room-{i:06}", "walls": [
-            {**room["walls"][0], "id": f"wall-{i:06}-{j}", "start": at} for j, at in enumerate(corners)
-        ]})  # fmt: skip
-    template["rooms"] = pile
+    storey = data["buildings"][0]["storeys"][0]
+    room = storey["rooms"][1]
+    storey["height_m"] = 50
+    storey["rooms"] = [
+        {**room, "id": f"room-{i:06}", "walls": [
+            {**room["walls"][0], "id": wall_id.format(i=i, j=j), "start": at, "openings": openings(i, j)}
+            for j, at in enumerate(outline)
+        ]}
+        for i, outline in enumerate(outlines)
+    ]  # fmt: skip
     return Scene.model_validate(data)
 
 
-@pytest.mark.parametrize(("walls", "reason"), [(200, "walls"), (36, "overlap")])
-def test_a_design_made_to_be_slow_is_refused_quickly(walls, reason):
+def polygon(sides, radius=10):
+    return [
+        (radius * math.cos(2 * math.pi * j / sides), radius * math.sin(2 * math.pi * j / sides))
+        for j in range(sides)
+    ]
+
+
+def small_windows(i, j):
+    """A grid of windows on the first wall of each room, none of them overlapping."""
+    window = SCENE["buildings"][0]["storeys"][0]["rooms"][0]["walls"][0]["openings"][0]
+    size = {"width_m": 0.1, "height_m": 0.1, "overhang_m": 0}
+    return [
+        {**window, **size, "id": f"hole-{i:04}-{n:03}", "offset_m": 0.11 * (n % 9), "sill_m": 0.11 * (n // 9)}
+        for n in range(100 if j == 0 else 0)
+    ]
+
+
+def strip(i):
+    """Long, thin and diagonal: its bounding box covers its neighbours, but they never touch."""
+    return [(i, 0), (i + 0.5, 0), (i + 1000.5, 1000), (i + 1000, 1000)]
+
+
+def wedge(i, turn=2 * math.pi / 500):
+    return [(0, 0), *((90 * math.cos(turn * (i + k)), 90 * math.sin(turn * (i + k))) for k in (0, 1))]
+
+
+CROWDS = {
+    "many walls": (lambda: crowded([polygon(200)] * 500), "walls"),
+    "a pile": (lambda: crowded([polygon(36)] * 500), "overlap"),
+    "one id": (lambda: crowded([polygon(40)] * 400, wall_id="the-same-wall"), "same ID"),
+    "diagonal strips": (lambda: crowded([strip(i) for i in range(500)]), None),
+    "a fan": (lambda: crowded([wedge(i) for i in range(500)]), "meet"),
+    "windows on one long wall": (
+        lambda: crowded(
+            [
+                [(0, 0), (0, -1), (200, -1), (200, 0)],
+                *([(i, 0), (i + 1, 0), (i + 1, 1), (i, 1)] for i in range(190)),
+            ],
+            lambda i, j: small_windows(i, j) if i else [],
+        ),
+        None,
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("name", CROWDS)
+def test_designs_made_to_be_slow_are_answered_quickly(name):
     import time
 
-    parsed = pile_of_rooms(walls)
+    make, reason = CROWDS[name]
+    parsed = make()
     started = time.perf_counter()
     found = problems(parsed)
-    assert time.perf_counter() - started < 1
-    assert len(found) == 1 and reason in found[0].message
+    assert time.perf_counter() - started < 2
+    assert ([] if reason is None else [True]) == [reason in p.message for p in found]

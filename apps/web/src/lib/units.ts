@@ -31,7 +31,7 @@ export const length = (metres: number, unit: AreaUnit) =>
   AREA_UNITS[unit].feet ? `${show(metres / FOOT)} ft` : `${show(metres)} m`
 
 const POINTS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
-export const compass = (degrees: number) => POINTS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
+export const compass = (degrees: number) => POINTS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]!
 
 export const coordinates = ([longitude, latitude]: [number, number]) =>
   `${Math.abs(latitude).toFixed(5)}° ${latitude < 0 ? "S" : "N"}, ${Math.abs(longitude).toFixed(5)}° ${longitude < 0 ? "W" : "E"}`

@@ -2,8 +2,8 @@
 
 **Measure. Predict. Simulate. Cool.** A climate-aware building design and urban heat platform.
 
-Working now: accounts, organizations with roles, projects, file storage, and a site map for drawing plots and
-bringing in their surroundings. 3D design and simulations are not built yet.
+Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
+bringing in their surroundings, and a 3D studio for designing buildings. Simulations are not built yet.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -75,6 +75,6 @@ Replace the free [map services](docs/architecture/overview.md#open-map-data) wit
 
 [Architecture](docs/architecture/overview.md) and
 [licensing of scientific engines](docs/architecture/overview.md#licensing-of-scientific-engines),
-[database](docs/architecture/database.md), [simulation jobs](docs/architecture/simulation.md),
+[database](docs/architecture/database.md), [scene model](docs/architecture/scene-model.md), [simulation jobs](docs/architecture/simulation.md),
 [API standards](docs/api/standards.md), [conventions](docs/development/conventions.md),
 [climate variables](docs/scientific-methodology/variables.md)

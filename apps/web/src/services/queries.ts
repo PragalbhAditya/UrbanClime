@@ -110,4 +110,43 @@ export const queries = {
       enabled: boundary !== null,
       staleTime: Infinity,
     }),
+  library: (organization_id: string) =>
+    queryOptions({
+      queryKey: ["organization", organization_id, "library"],
+      queryFn: () => call(http.GET("/api/v1/organizations/{organization_id}/library", { params: { path: { organization_id } } })),
+    }),
+  designs: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "designs"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/designs", { params: { path: { project_id } } })),
+    }),
+  design: (project_id: string, design_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "design", design_id],
+      queryFn: () =>
+        // openapi-fetch loosens [x, y] pairs to plain lists, so say again what comes back
+        call(
+          http.GET("/api/v1/projects/{project_id}/designs/{design_id}", { params: { path: { project_id, design_id } } }),
+        ) as Promise<Schemas["DesignDetailOut"]>,
+    }),
+  designRevisions: (project_id: string, design_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "design", design_id, "revisions"],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/projects/{project_id}/designs/{design_id}/revisions", {
+            params: { path: { project_id, design_id } },
+          }),
+        ),
+    }),
+  designSurroundings: (project_id: string, design_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "design", design_id, "surroundings"],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/projects/{project_id}/designs/{design_id}/surroundings", {
+            params: { path: { project_id, design_id } },
+          }),
+        ),
+    }),
 }

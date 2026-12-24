@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.audit import record
 from app.auth.passwords import hash_password, verify_password
 from app.auth.sessions import COOKIE, CurrentSession, CurrentUser, issue_token, start_session, use_token
+from app.config import settings
 from app.db import Db
 from app.mail import link, send_mail
 from app.models import AuthSession, Membership, Organization, Role, TokenPurpose, User, utcnow
@@ -65,7 +66,7 @@ def mail_verification(db: Session, background: BackgroundTasks, user: User) -> N
 def register(
     body: RegisterIn, request: Request, response: Response, db: Db, background: BackgroundTasks
 ) -> MeOut:
-    limit(f"register:{client_ip(request)}", 20, HOUR)
+    limit(f"register:{client_ip(request)}", settings.signups_per_hour, HOUR)
     user = User(email=body.email, name=body.name, password_hash=hash_password(body.password))
     db.add(user)
     try:

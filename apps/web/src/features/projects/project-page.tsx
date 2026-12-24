@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Trash2, Upload } from "lucide-react"
 import { useRef, useState } from "react"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { ConfirmButton } from "@/components/confirm-button"
 import { Empty, ErrorMessage, Loaded } from "@/components/feedback"
@@ -83,6 +83,7 @@ function Details({ project }: { project: Project }) {
         {project.description && <p className="max-w-prose break-words whitespace-pre-line">{project.description}</p>}
       </div>
       <Plot project={project} canEdit={!archived && can("edit")} />
+      <Designs project={project} canEdit={!archived && can("edit")} />
       <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
         <Files project={project} canEdit={!archived && can("edit")} />
         <People project={project} canAssign={!archived && can("assign")} />
@@ -120,6 +121,75 @@ function Plot({ project, canEdit }: { project: Project; canEdit: boolean }) {
               <Link to={map}>{saved || !canEdit ? "Open site map" : "Add the plot"}</Link>
             </Button>
           </div>
+        )}
+      </Loaded>
+    </section>
+  )
+}
+
+function Designs({ project, canEdit }: { project: Project; canEdit: boolean }) {
+  const navigate = useNavigate()
+  const designs = useQuery(queries.designs(project.id))
+  const site = useQuery(queries.site(project.id))
+  const path = { project_id: project.id }
+  const link = (id: string) => `/o/${project.organization_id}/projects/${project.id}/designs/${id}`
+  const create = useMutation({
+    mutationFn: (body: Schemas["DesignIn"]) => call(http.POST("/api/v1/projects/{project_id}/designs", { params: { path }, body })),
+    onSuccess: (made) => void navigate(link(made.id)),
+    onError: (error) => toast.error(error.message),
+  })
+  const archive = useAction(
+    ({ id, archived }: { id: string; archived: boolean }) =>
+      call(http.PATCH("/api/v1/projects/{project_id}/designs/{design_id}", { params: { path: { ...path, design_id: id } }, body: { archived } })),
+    "Design updated",
+  )
+  const nextName = (count: number) => (count < 26 ? `Option ${String.fromCharCode(65 + count)}` : `Option ${count + 1}`)
+  return (
+    <section className="grid gap-3" aria-labelledby="designs">
+      <Loaded query={designs}>
+        {({ items, total }) => (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="designs">Designs</h2>
+              {canEdit && site.data && (
+                <Button variant={total ? "outline" : "default"} disabled={create.isPending} onClick={() => create.mutate({ name: nextName(total) })}>
+                  New design
+                </Button>
+              )}
+            </div>
+            {items.length === 0 ? (
+              <p className="text-muted-foreground">
+                {site.data ? "Nobody has started a design yet." : "Designs are placed on the plot, so add that first."}
+              </p>
+            ) : (
+              <ul className="bg-card divide-y rounded-lg border">
+                {items.map((design) => (
+                  <li key={design.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                    <span className="mr-auto grid">
+                      <Link to={link(design.id)} className="text-primary font-medium hover:underline">
+                        {design.name}
+                      </Link>
+                      <span className="text-muted-foreground text-sm">
+                        Version {design.revision}, saved {dateTime(design.saved_at)}
+                        {design.saved_by && ` by ${design.saved_by}`}
+                        {design.archived_at && ". Archived"}
+                      </span>
+                    </span>
+                    {canEdit && (
+                      <>
+                        <Button variant="ghost" size="sm" disabled={create.isPending} aria-label={`Copy ${design.name}`} onClick={() => create.mutate({ name: `${design.name}, copy`, copy_of: design.id })}>
+                          Copy
+                        </Button>
+                        <Button variant="ghost" size="sm" aria-label={`${design.archived_at ? "Restore" : "Archive"} ${design.name}`} onClick={() => archive.mutate({ id: design.id, archived: !design.archived_at })}>
+                          {design.archived_at ? "Restore" : "Archive"}
+                        </Button>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </Loaded>
     </section>
