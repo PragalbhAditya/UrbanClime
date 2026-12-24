@@ -15,7 +15,7 @@ from app.models import Construction, Design, DesignRevision, Material, Project, 
 from app.rate_limit import limit
 from app.routes.projects import require_active
 from app.routes.sites import current_site
-from app.scene import Origin, Scene, problems, used_constructions
+from app.scene import Origin, Scene, Tree, problems, used_constructions
 from app.schemas import (
     ConstructionIn,
     DesignDetailOut,
@@ -58,6 +58,7 @@ def load_library(db: Session, organization_id: uuid.UUID) -> LibraryOut:
             ),
         ],
         defaults=library.DEFAULTS,
+        surfaces=library.SURFACES,
     )
 
 
@@ -67,7 +68,11 @@ def check_scene(db: Session, project: Project, scene: Scene) -> dict[str, Any]:
     if len(json.dumps(data)) > MAX_SCENE_BYTES:
         raise HTTPException(413, "This design is too large to save. Split it into several designs.")
     found = problems(scene)
-    kinds = {c.id: c.kind for c in load_library(db, project.organization_id).constructions}
+    known = load_library(db, project.organization_id)
+    kinds = {c.id: c.kind for c in known.constructions}
+    materials = {m.id for m in known.materials}
+    if any(thing.material_id not in materials for thing in scene.objects if not isinstance(thing, Tree)):
+        raise HTTPException(422, "A material in this design isn't in your library.")
     needs = {"wall": {"opaque"}, "floor": {"opaque"}, "roof": {"opaque"}, "window": {"glazing"}}
     for construction_id, roles in used_constructions(scene).items():
         kind = kinds.get(construction_id)

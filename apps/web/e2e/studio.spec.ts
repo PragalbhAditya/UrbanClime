@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { api, newProject, PLOT, projectId, watchForProblems } from "./helpers"
 
-type Saved = { revision: number; scene: { buildings: { rotation_deg: number; storeys: { name: string; rooms: { name: string; walls: { start: [number, number]; openings: { kind: string }[] }[] }[] }[] }[] } }
+type Saved = { revision: number; scene: { objects: { kind: string; name: string; points?: [number, number][]; position?: [number, number] }[]; buildings: { rotation_deg: number; storeys: { name: string; rooms: { name: string; walls: { start: [number, number]; openings: { kind: string }[] }[] }[] }[] }[] } }
 
 async function openStudio(page: Page) {
   await newProject(page)
@@ -10,6 +10,11 @@ async function openStudio(page: Page) {
   await page.getByRole("button", { name: "New design" }).click()
   await expect(page.getByRole("heading", { name: "Option A" })).toBeVisible()
   await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 })
+}
+/** Clicks only land in the right place once the plan's first frame is drawn, which also points the compass north. */
+async function planView(page: Page) {
+  await page.getByRole("button", { name: "Plan", exact: true }).click()
+  await expect(page.getByRole("img", { name: "North arrow" })).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
 }
 const design = (page: Page) => {
   const parts = new URL(page.url()).pathname.split("/")
@@ -24,7 +29,7 @@ const areaOf = (walls: { start: [number, number] }[]) =>
 test("a building with several rooms can be drawn, saved and restored", async ({ page }) => {
   const problems = watchForProblems(page)
   await openStudio(page)
-  await page.getByRole("button", { name: "Plan", exact: true }).click()
+  await planView(page)
   const box = (await page.locator("canvas").boundingBox())!
   const click = async (x: number, y: number) => {
     const at = [box.x + box.width / 2 + x, box.y + box.height / 2 + y] as const
@@ -97,11 +102,10 @@ test("a building can be moved by dragging it, and undone in one step", async ({ 
   await openStudio(page)
   await page.getByText("Add by size").click()
   await page.getByRole("button", { name: "Add building" }).click()
-  await page.getByRole("button", { name: "Plan", exact: true }).click()
+  await planView(page)
   await expect(page.getByLabel("East (m)")).toHaveValue("0")
   const box = (await page.locator("canvas").boundingBox())!
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-  await page.waitForTimeout(500)
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 120, y - 60, { steps: 12 })
@@ -110,4 +114,56 @@ test("a building can be moved by dragging it, and undone in one step", async ({ 
   expect(Number(await page.getByLabel("North (m)").inputValue())).toBeGreaterThan(1)
   await page.getByRole("button", { name: "Undo" }).click()
   await expect(page.getByLabel("East (m)")).toHaveValue("0")
+})
+
+test("a whole site can be designed, saved and reopened", async ({ page }) => {
+  const problems = watchForProblems(page)
+  await openStudio(page)
+  await page.getByText("Add by size").click()
+  await page.getByRole("button", { name: "Add building" }).click()
+  await planView(page)
+  const box = (await page.locator("canvas").boundingBox())!
+  const at = (x: number, y: number) => [box.x + box.width / 2 + x, box.y + box.height / 2 + y] as const
+  const draw = async (kind: string, ...points: [number, number][]) => {
+    await page.getByRole("button", { name: kind, exact: true }).click()
+    for (const [x, y] of points) {
+      await page.mouse.move(...at(x, y), { steps: 3 })
+      await page.mouse.click(...at(x, y))
+    }
+    if (points.length > 1) await page.keyboard.press("Enter")
+    await expect(page.getByRole("region", { name: `${kind} ` })).toBeVisible()
+  }
+
+  await page.getByRole("button", { name: "Site", exact: true }).click()
+  await draw("Road", [-150, 120], [60, 120], [150, 150])
+  await draw("Lawn", [-150, -110], [-70, -110], [-70, 40], [-150, 40])
+  await draw("Parking", [90, 0], [150, 0], [150, 80], [90, 80])
+  await draw("Boundary wall", [-160, -120], [160, -120])
+  await draw("Solar carport", [120, 40])
+  await page.getByRole("button", { name: "Tree", exact: true }).click()
+  for (const x of [-140, -110, -80]) await page.mouse.click(...at(x, 80))
+  await expect(page.getByRole("region", { name: "Tree 3" })).toBeVisible()
+
+  // Drag a corner of the lawn, then undo and redo it.
+  await page.getByRole("button", { name: /^Lawn 1/ }).click()
+  await page.mouse.move(...at(-70, 40))
+  await page.mouse.down()
+  await page.mouse.move(...at(-90, 20), { steps: 8 })
+  await page.mouse.up()
+  const covered = page.getByRole("region", { name: "Lawn 1" }).locator("dt", { hasText: "Ground covered" }).locator("xpath=following-sibling::dd")
+  const after = await covered.textContent()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(covered).not.toHaveText(after!)
+  await page.getByRole("button", { name: "Redo" }).click()
+  await expect(covered).toHaveText(after!)
+
+  await page.getByRole("button", { name: "Save design" }).click()
+  await expect(page.getByRole("button", { name: "Version 2" })).toBeVisible()
+  const saved = await design(page)
+  expect(saved.scene.objects.map((o) => o.kind)).toEqual(["road", "lawn", "parking", "boundary_wall", "solar_carport", "tree", "tree", "tree"])
+  await page.reload()
+  await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator("dt", { hasText: "Trees" }).locator("xpath=following-sibling::dd")).toHaveText("3")
+  expect(await design(page)).toEqual(saved)
+  expect(problems).toEqual([])
 })

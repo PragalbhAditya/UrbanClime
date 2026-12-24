@@ -6,6 +6,7 @@ import type { Schemas } from "@/services/api"
 import { NumberField, SelectField, TextField } from "./fields"
 import { depthOf, duplicateBuilding, find, rectangle, remove, resizeRoom, rotateBuilding, scaleBuilding, type Place } from "./model"
 import { corners, edges, facing, signedArea, stretches, type Building, type Opening, type Room, type Scene, type Storey, type Wall } from "./plan" // prettier-ignore
+import { anchor, duplicateObject, findObject, groundArea, lineLength, moveObject, siteKind, type SiteObject } from "./site"
 import { useStudio } from "./store"
 
 type Library = Schemas["LibraryOut"]
@@ -31,11 +32,19 @@ export function Properties(props: Props) {
       <Panel title={`${selected.length} things selected`}>
         {props.canEdit && (
           <RemoveButton label="Remove all" onClick={() => {
-            props.edit((s) => selected.forEach((id) => find(s, id) && remove(s, id)))
+            props.edit((s) => selected.forEach((id) => (find(s, id) || findObject(s, id)) && remove(s, id)))
             set({ selected: [] })
           }} />
         )}
       </Panel>
+    )
+  }
+  const object = selected.length === 1 ? findObject(scene, selected[0]) : undefined
+  if (object) {
+    return (
+      <fieldset disabled={!props.canEdit}>
+        <ObjectPanel {...props} object={object} key={object.id} />
+      </fieldset>
     )
   }
   if (!place) return <Overview scene={scene} />
@@ -117,7 +126,7 @@ function Remove({ id, label, edit, then = null }: { id: string; label: string; e
 function Overview({ scene }: { scene: Scene }) {
   const storeys = scene.buildings.flatMap((b) => b.storeys)
   const rooms = storeys.flatMap((s) => s.rooms)
-  if (scene.buildings.length === 0) {
+  if (scene.buildings.length + scene.objects.length === 0) {
     return (
       <Panel title="Nothing built yet">
         <p>Choose Building on the left and click two opposite corners on the plot, or add one by its size.</p>
@@ -129,6 +138,8 @@ function Overview({ scene }: { scene: Scene }) {
       <Facts items={[
         ["Buildings", String(scene.buildings.length)], ["Rooms", String(rooms.length)],
         ["Total floor area", area(floorArea(rooms), "m2")], ["Storeys", String(storeys.length)],
+        ["Trees", String(scene.objects.filter((o) => o.kind === "tree").length)],
+        ["Other site objects", String(scene.objects.filter((o) => o.kind !== "tree").length)],
       ]} />
       <p className="text-muted-foreground">Click a building to select it, then click its rooms, walls or windows.</p>
     </Panel>
@@ -358,6 +369,77 @@ function OpeningPanel({ place, opening, library, edit }: Props & { place: Requir
       </Pair>
       <SelectField label="Blind" value={opening.blind ?? "none"} options={BLINDS} onChange={(blind) => change({ blind })} />
       <Remove id={opening.id} label={window ? "Remove window" : "Remove door"} edit={edit} then={place.wall.id} />
+    </Panel>
+  )
+}
+
+type Values = Partial<Record<"name" | "material_id", string> & Record<"width_m" | "height_m" | "length_m" | "rotation_deg" | "clearance_m" | "crown_m" | "crown_base_m" | "light_through", number>>
+
+function ObjectPanel({ object, library, edit }: Props & { object: SiteObject }) {
+  const set = useStudio((s) => s.set)
+  const change = (values: Values) => edit((s) => void Object.assign(findObject(s, object.id)!, values))
+  const [x, y] = anchor(object)
+  const move = (to: [number, number]) => edit((s) => moveObject(findObject(s, object.id)!, [to[0] - x, to[1] - y]))
+  const label = siteKind(object.kind)!.label
+  const material = "material_id" in object ? library.materials.find((m) => m.id === object.material_id) : null
+  return (
+    <Panel title={object.name || label}>
+      <TextField label="Name" value={object.name} onCommit={(name) => change({ name })} />
+      <Facts items={[
+        ["Kind", label],
+        [object.shape === "tree" ? "Ground under its crown" : "Ground covered", area(groundArea(object), "m2")],
+        ...(object.shape === "strip" ? [["Length", `${lineLength(object.points).toFixed(2)} m`] as [string, string]] : []),
+      ]} />
+      <Pair>
+        <NumberField label={"points" in object ? "First point, east" : "East"} unit="m" value={x} min={-20000} max={20000} onCommit={(n) => move([n, y])} />
+        <NumberField label={"points" in object ? "First point, north" : "North"} unit="m" value={y} min={-20000} max={20000} onCommit={(n) => move([x, n])} />
+        {object.shape === "strip" && (
+          <>
+            <NumberField label="Width" unit="m" value={object.width_m} min={0.05} max={100} onCommit={(width_m) => change({ width_m })} />
+            {object.kind === "boundary_wall" && <NumberField label="Height" unit="m" value={object.height_m} min={0} max={20} onCommit={(height_m) => change({ height_m })} />}
+          </>
+        )}
+        {object.shape === "tree" && (
+          <>
+            <NumberField label="Height" unit="m" value={object.height_m} min={object.crown_base_m + 0.1} max={100} onCommit={(height_m) => change({ height_m })} />
+            <NumberField label="Crown width" unit="m" value={object.crown_m} min={0.2} max={60} onCommit={(crown_m) => change({ crown_m })} />
+            <NumberField label="Crown starts at" unit="m" value={object.crown_base_m} min={0} max={object.height_m - 0.1} onCommit={(crown_base_m) => change({ crown_base_m })} />
+            <NumberField label="Sunlight through crown" unit="%" value={object.light_through * 100} min={0} max={100} onCommit={(n) => change({ light_through: n / 100 })} />
+          </>
+        )}
+        {object.shape === "block" && (
+          <>
+            <NumberField label="Length" unit="m" value={object.length_m} min={0.05} max={500} onCommit={(length_m) => change({ length_m })} />
+            <NumberField label="Width" unit="m" value={object.width_m} min={0.05} max={500} onCommit={(width_m) => change({ width_m })} />
+            <NumberField label="Top" unit="m" value={object.height_m} min={object.clearance_m + 0.02} max={300} onCommit={(height_m) => change({ height_m })} />
+            <NumberField label="Open below" unit="m" value={object.clearance_m} min={0} max={object.height_m - 0.02} onCommit={(clearance_m) => change({ clearance_m })} />
+            <NumberField label="Turned anticlockwise" unit="°" value={object.rotation_deg} min={-360} max={360} onCommit={(rotation_deg) => change({ rotation_deg })} />
+          </>
+        )}
+      </Pair>
+      {object.shape === "tree" && (
+        <p className="text-muted-foreground text-[0.8125rem]">
+          New trees let 3% of direct sunlight through, SOLWEIG's default. Change it if you know the species.
+        </p>
+      )}
+      {material && "material_id" in object && (
+        <SelectField
+          label="Surface"
+          value={object.material_id}
+          options={library.materials.map((m) => [m.id, m.name] as const)}
+          onChange={(material_id) => change({ material_id })}
+          hint={`Absorbs ${Math.round(material.solar_absorptance * 100)}% of sunlight.`}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => {
+          const made = edit((s) => duplicateObject(s, object.id))
+          if (made) set({ selected: [made] })
+        }}>
+          <Copy aria-hidden /> Duplicate
+        </Button>
+        <Remove id={object.id} label="Remove" edit={edit} />
+      </div>
     </Panel>
   )
 }

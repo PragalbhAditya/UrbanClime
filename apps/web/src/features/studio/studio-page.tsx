@@ -13,7 +13,8 @@ import { addBuilding, addOpening, addRoom, CantDo, duplicateBuilding, find, part
 import { crossesItself, type Scene } from "./plan"
 import { Properties, type Edit } from "./properties"
 import { useStudio, type View } from "./store"
-import { Tools, TOOLS } from "./tools"
+import { addObject, duplicateObject, findObject, siteKind } from "./site"
+import { hintFor, Tools, TOOLS } from "./tools"
 
 const Viewport = lazy(() => import("./viewport")) // three.js is large, so only this screen loads it
 
@@ -100,8 +101,10 @@ function Studio({ project, design, library }: { project: Project; design: Design
         else undo()
       } else if (!typing && canEdit && key === "d") {
         event.preventDefault()
-        const building = find(scene, useStudio.getState().selected[0])?.building
-        const made = building && edit((s) => duplicateBuilding(s, building.id))
+        const id = useStudio.getState().selected[0]
+        const building = find(scene, id)?.building
+        const object = findObject(scene, id)
+        const made = object ? edit((s) => duplicateObject(s, object.id)) : building && edit((s) => duplicateBuilding(s, building.id))
         if (made) set({ selected: [made] })
       }
       return
@@ -116,10 +119,11 @@ function Studio({ project, design, library }: { project: Project; design: Design
       }
     } else if ((key === "delete" || key === "backspace") && canEdit) {
       const { selected } = useStudio.getState()
-      if (selected.length && edit((s) => (selected.forEach((id) => find(s, id) && remove(s, id)), true))) set({ selected: [] })
+      if (selected.length && edit((s) => (selected.forEach((id) => (find(s, id) || findObject(s, id)) && remove(s, id)), true))) set({ selected: [] })
     } else if (key === "f") setFrame((n) => n + 1)
     else if (["1", "2", "3"].includes(key)) set({ view: VIEWS[Number(key) - 1]![0] })
     else if (canEdit) {
+      if (key === "t") set({ tool: "tree" })
       const wanted = TOOLS.find((t) => t.key === key)
       if (wanted && (!wanted.inside || useStudio.getState().storeyId)) set({ tool: wanted.tool })
     }
@@ -141,6 +145,15 @@ function Studio({ project, design, library }: { project: Project; design: Design
       say,
       draw: (kind: typeof tool, points: [number, number][]) => {
         const { storeyId } = useStudio.getState()
+        const site = siteKind(kind)
+        if (site) {
+          const made = edit((s) => {
+            if (site.shape === "area" && crossesItself(points)) throw new CantDo("The outline crosses itself. Draw it again.")
+            return addObject(s, site.kind, points, library.surfaces)
+          })
+          if (made) set({ selected: [made], tool: kind === "tree" ? kind : "select" }) // trees usually come in rows
+          return
+        }
         const made = edit((s) => {
           if (kind !== "partition" && crossesItself(points)) throw new CantDo("The outline crosses itself. Draw it again.")
           if (kind === "partition") return partition(s, storeyId!, points[0]!, points[1]!, defaults)
@@ -155,7 +168,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
         if (made) set({ selected: [made] })
       },
     }),
-    [defaults], // eslint-disable-line react-hooks/exhaustive-deps -- edit and set never change what they do
+    [defaults, library], // eslint-disable-line react-hooks/exhaustive-deps -- edit and set never change what they do
   )
 
   if (!ready) return null
@@ -196,7 +209,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
 
       <div className="grid min-h-0 grid-rows-[50dvh_auto_auto] overflow-y-auto lg:grid-cols-[15rem_1fr_18rem] lg:grid-rows-1 lg:overflow-hidden">
         <aside aria-label="Design tools" className="bg-card order-2 border-b p-3 lg:order-none lg:overflow-y-auto lg:border-r lg:border-b-0">
-          <Tools edit={edit} defaults={defaults} canEdit={canEdit} />
+          <Tools edit={edit} library={library} canEdit={canEdit} />
         </aside>
         <main id="content" className="relative min-h-0 min-w-0">
           <Suspense fallback={<p className="text-muted-foreground p-6">Loading the 3D view</p>}>
@@ -241,7 +254,7 @@ function Studio({ project, design, library }: { project: Project; design: Design
       </div>
 
       <footer className="bg-card text-muted-foreground flex flex-wrap justify-between gap-x-6 border-t px-3 py-1.5 text-sm">
-        <span role="status">{TOOLS.find((t) => t.tool === tool)!.hint}</span>
+        <span role="status">{hintFor(tool)}</span>
         <output ref={pointer} className="tabular-nums" />
       </footer>
       <LibraryDialog organizationId={project.organization_id} library={library} canAdd={canEdit && project.permissions.includes("create")} open={panel === "materials"} onClose={() => setPanel("none")} />

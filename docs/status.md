@@ -14,7 +14,7 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 2 | Plots and measurements | Tested | Tested | Tested against pyproj's ellipsoid |
 | 2 | Surroundings from open data | Tested | Tested | Not started |
 | 3 | 3D building design | Tested | Tested | Areas, facings and U-values tested against hand calculations |
-| 4 | Site objects | Not started | Not started | n/a |
+| 4 | Site objects | Tested | Tested | Ground areas tested against hand calculations |
 | 5 | Solar and shadows | Not started | Not started | Not started |
 | 6 | Indoor daylight (Radiance) | Not started | Not started | Not started |
 | 7 | Thermal and energy (EnergyPlus) | Not started | Not started | Not started |
@@ -23,6 +23,9 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 4 gaps: the site is flat at the ground height of the plot, so slopes aren't modelled. Hedges and flower beds
+have no height of their own. A solar carport shades the ground, but its electricity isn't calculated.
 
 Phase 3 gaps: there are no columns, balconies, skylights, sloping roofs or curved walls yet. Stairs and lift
 shafts are rooms with that use, without steps or an opening in the floor. Nothing checks a design against building

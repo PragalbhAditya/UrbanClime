@@ -3,7 +3,7 @@
 **Measure. Predict. Simulate. Cool.** A climate-aware building design and urban heat platform.
 
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
-bringing in their surroundings, and a 3D studio for designing buildings. Simulations are not built yet.
+bringing in their surroundings, and a 3D studio for designing buildings and the site around them. Simulations are not built yet.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 

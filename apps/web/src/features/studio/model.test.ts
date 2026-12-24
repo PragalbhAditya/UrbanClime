@@ -8,7 +8,7 @@ const HOUSE = house.scene as unknown as Scene
 const DEFAULTS = { wall: "w", floor: "f", roof: "r", window: "g", door: "d", partition: "p" }
 const { expected } = house
 const square = (x: number, y: number, w: number, d: number): XY[] => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]]
-const empty = (): Scene => ({ schema_version: 1, origin: { longitude: 85, latitude: 25 }, buildings: [] })
+const empty = (): Scene => ({ schema_version: 1, origin: { longitude: 85, latitude: 25 }, buildings: [], objects: [] })
 const total = (scene: Scene) => scene.buildings[0]!.storeys[0]!.rooms.reduce((sum, r) => sum + signedArea(corners(r)), 0)
 
 describe("the example house gives the same answers as the Python code", () => {

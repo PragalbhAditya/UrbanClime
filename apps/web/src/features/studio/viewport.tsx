@@ -5,7 +5,9 @@ import * as THREE from "three"
 import type { Schemas } from "@/services/api"
 import { elevations, find, moveCorner, rectangleBetween } from "./model"
 import { corners, distance, edges, holes, middle, minus, plus, snap, stretches, toBuilding, toSite, type Building, type Room, type Scene, type Storey, type XY } from "./plan" // prettier-ignore
+import { anchor, findObject, moveObject, siteKind, type SiteObject } from "./site"
 import { useStudio, type Tool } from "./store"
+import { TREE_COLOR } from "./tools"
 
 type Library = Schemas["LibraryOut"]
 export type Surroundings = Schemas["SurroundingsOut"]
@@ -36,7 +38,8 @@ export function looks(library: Library): Map<string, Look> {
 export function extent(scene: Scene, around: Surroundings | undefined): { center: XY; size: number } {
   const plot = (around?.plot as { coordinates: XY[][] } | null | undefined)?.coordinates[0] ?? []
   const built = scene.buildings.flatMap((b) => b.storeys.flatMap((s) => s.rooms.flatMap((r) => corners(r).map((p) => toSite(b, p)))))
-  const all = [...plot, ...built]
+  const things = scene.objects.flatMap((o) => ("points" in o ? o.points : [o.position]))
+  const all = [...plot, ...built, ...things]
   if (all.length === 0) return { center: [0, 0], size: 40 }
   const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])]
   const [west, east, south, north] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
@@ -69,6 +72,7 @@ export default function Viewport(props: Props) {
       <Ground around={props.around} />
       <Section />
       <Buildings {...props} />
+      <SiteObjects {...props} />
       <Drawing {...props} />
     </Canvas>
   )
@@ -223,6 +227,37 @@ function Buildings({ library, canEdit, actions }: Props) {
 
 type MeshProps = { look: Map<string, Look>; canEdit: boolean; actions: Actions }
 
+/** Drag something over the ground in half-metre steps. The whole drag is one step to undo. */
+function useDrag(enabled: boolean, position: XY, move: (to: XY, key: string) => void) {
+  const drag = useRef<{ from: XY; start: XY; key: string } | null>(null)
+  const ground = (event: ThreeEvent<PointerEvent>): XY | null => {
+    const hit = event.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3())
+    return hit && [hit.x, hit.y]
+  }
+  const half = (n: number) => Math.round(n * 2) / 2
+  return {
+    onPointerDown: (event: ThreeEvent<PointerEvent>) => {
+      const from = enabled && event.button === 0 && ground(event)
+      if (!from) return
+      event.stopPropagation()
+      ;(event.target as Element).setPointerCapture(event.pointerId)
+      drag.current = { from, start: position, key: `drag-${event.timeStamp}` }
+      useStudio.setState({ dragging: true })
+    },
+    onPointerMove: (event: ThreeEvent<PointerEvent>) => {
+      const at = drag.current && ground(event)
+      if (!at || !drag.current) return
+      const { from, start, key } = drag.current
+      const by = minus(at, from)
+      move(plus(start, [half(by[0]), half(by[1])]), key)
+    },
+    onPointerUp: () => {
+      if (drag.current) useStudio.setState({ dragging: false, merging: null })
+      drag.current = null
+    },
+  }
+}
+
 function BuildingMesh({ building, look, canEdit, actions }: MeshProps & { building: Building }) {
   const storeyId = useStudio((s) => s.storeyId)
   const open = useStudio((s) => s.cutaway || s.view === "plan")
@@ -230,36 +265,14 @@ function BuildingMesh({ building, look, canEdit, actions }: MeshProps & { buildi
   const tool = useStudio((s) => s.tool)
   const heights = elevations(building)
   const active = building.storeys.some((s) => s.id === storeyId)
-  const drag = useRef<{ from: XY; start: XY; key: string } | null>(null)
-  const ground = (event: ThreeEvent<PointerEvent>): XY | null => {
-    const hit = event.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3())
-    return hit && [hit.x, hit.y]
-  }
+  const drag = useDrag(chosen && tool === "select" && canEdit, building.position, (to, key) =>
+    useStudio.getState().change((s) => void (find(s, building.id)!.building.position = to), key),
+  )
   return (
     <group
       position={[building.position[0], building.position[1], 0]}
       rotation={[0, 0, (building.rotation_deg * Math.PI) / 180]}
-      onPointerDown={(event) => {
-        if (!chosen || tool !== "select" || !canEdit || event.button !== 0) return
-        const from = ground(event)
-        if (!from) return
-        event.stopPropagation()
-        ;(event.target as Element).setPointerCapture(event.pointerId)
-        drag.current = { from, start: building.position, key: `drag-${event.timeStamp}` }
-        useStudio.setState({ dragging: true })
-      }}
-      onPointerMove={(event) => {
-        const at = drag.current && ground(event)
-        if (!at || !drag.current) return
-        const { from, start, key } = drag.current
-        const moved = plus(start, minus(at, from))
-        const to: XY = [Math.round(moved[0] * 2) / 2, Math.round(moved[1] * 2) / 2]
-        useStudio.getState().change((s) => void (find(s, building.id)!.building.position = to), key)
-      }}
-      onPointerUp={() => {
-        if (drag.current) useStudio.setState({ dragging: false, merging: null })
-        drag.current = null
-      }}
+      {...drag}
     >
       {visible(building, storeyId, open && active).map((storey) => (
         <group key={storey.id} position={[0, 0, heights.get(storey.id)!]}>
@@ -457,6 +470,10 @@ function Corners({ storey, building, z }: { storey: Storey; building: Building; 
 }
 
 const NEEDS: Partial<Record<Tool, number>> = { building: 2, room: 2, partition: 2 }
+const needs = (tool: Tool) => {
+  const shape = siteKind(tool)?.shape
+  return shape === "tree" || shape === "block" ? 1 : NEEDS[tool]
+}
 
 /** Turns clicks on the ground, or on the storey being edited, into points. */
 function Drawing({ around, actions, onPointer }: Props) {
@@ -473,7 +490,9 @@ function Drawing({ around, actions, onPointer }: Props) {
     setHover(null)
   }
   const place = find(scene, storeyId ?? undefined)
-  const onSite = tool === "building" || tool === "outline"
+  const site = siteKind(tool)
+  const onSite = tool === "building" || tool === "outline" || !!site
+  const freehand = tool === "outline" ? 3 : site?.shape === "area" ? 3 : site?.shape === "strip" ? 2 : 0 // fewest points
   const building = onSite ? null : place?.building
   const z = building && place?.storey ? elevations(building).get(place.storey.id)! : 0
 
@@ -481,7 +500,8 @@ function Drawing({ around, actions, onPointer }: Props) {
     if (onSite) {
       const plot = (around?.plot as { coordinates: XY[][] } | null | undefined)?.coordinates[0] ?? []
       const footprints = scene.buildings.flatMap((b) => b.storeys[0]!.rooms.flatMap((r) => corners(r).map((p) => toSite(b, p))))
-      return { points: [...plot, ...footprints], lines: plot.slice(1).map((p, i) => [plot[i]!, p] as [XY, XY]) }
+      const things = scene.objects.flatMap((o) => ("points" in o ? o.points : []))
+      return { points: [...plot, ...footprints, ...things], lines: plot.slice(1).map((p, i) => [plot[i]!, p] as [XY, XY]) }
     }
     const rooms = place?.building.storeys.filter((s) => s.id === storeyId || s.level === (place.storey?.level ?? 0) - 1).flatMap((s) => s.rooms) ?? []
     return { points: rooms.flatMap(corners), lines: rooms.flatMap((r) => edges(r).map((e) => [e.a, e.b] as [XY, XY])) }
@@ -522,22 +542,24 @@ function Drawing({ around, actions, onPointer }: Props) {
     }
     const point = locate(event)
     const all = [...points, point]
-    if (tool === "outline" && points.length > 2 && distance(point, points[0]!) < 0.3) finish(points)
-    else if (NEEDS[tool] === all.length) finish(tool === "partition" ? all : rectangleBetween(all[0]!, all[1]!))
+    const last = site?.shape === "strip" ? points.at(-1) : points[0]
+    if (freehand && points.length > 0 && distance(point, last!) < 0.3) {
+      if (points.length >= freehand) finish(points)
+    } else if (needs(tool) === all.length) finish(tool === "partition" || site ? all : rectangleBetween(all[0]!, all[1]!))
     else setPoints(all)
   }
   useEffect(() => {
-    if (tool !== "outline") return
+    if (!freehand) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Enter" && points.length > 2) finish(points)
+      if (event.key === "Enter" && points.length >= freehand) finish(points)
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   })
 
   const drawing = tool !== "select" && tool !== "window" && tool !== "door"
-  const preview = hover && points.length > 0 ? (NEEDS[tool] === 2 && tool !== "partition" ? rectangleBetween(points[0]!, hover) : [...points, hover]) : points
-  const closed = tool !== "partition" && preview.length > 2
+  const preview = hover && points.length > 0 ? (needs(tool) === 2 && tool !== "partition" ? rectangleBetween(points[0]!, hover) : [...points, hover]) : points
+  const closed = tool !== "partition" && site?.shape !== "strip" && preview.length > 2
   const center = building ? building.position : middle([[0, 0]])
   return (
     <>
@@ -563,4 +585,144 @@ function Drawing({ around, actions, onPointer }: Props) {
       </group>
     </>
   )
+}
+
+function SiteObjects({ library, canEdit }: Props) {
+  const objects = useStudio((s) => s.scene.objects)
+  const colors = useMemo(() => new Map(library.materials.map((m) => [m.id, m.color])), [library])
+  return objects.map((object, i) => (
+    <SiteMesh
+      key={object.id}
+      object={object}
+      color={"material_id" in object ? (colors.get(object.material_id) ?? "#bbb") : TREE_COLOR}
+      level={0.02 + (0.06 * (i + 1)) / objects.length} // later ones lie on top
+      canEdit={canEdit}
+    />
+  ))
+}
+
+function SiteMesh({ object, color, level, canEdit }: { object: SiteObject; color: string; level: number; canEdit: boolean }) {
+  const chosen = useStudio((s) => s.selected.includes(object.id))
+  const tool = useStudio((s) => s.tool)
+  const plan = useStudio((s) => s.view === "plan")
+  const drag = useDrag(chosen && tool === "select" && canEdit, anchor(object), (to, key) =>
+    useStudio.getState().change((s) => {
+      const found = findObject(s, object.id)!
+      moveObject(found, minus(to, anchor(found)))
+    }, key),
+  )
+  const pick = (event: ThreeEvent<MouseEvent>) => {
+    if (tool !== "select" || event.delta > 4) return
+    event.stopPropagation()
+    const { selected, set } = useStudio.getState()
+    if (!event.shiftKey) set({ selected: [object.id] })
+    else set({ selected: chosen ? selected.filter((x) => x !== object.id) : [...selected, object.id] })
+  }
+  const edge = chosen ? SELECTED : "#66777b"
+  const paint = <meshStandardMaterial color={chosen ? "#d9826d" : color} />
+  return (
+    <group onClick={pick} {...drag}>
+      {object.shape === "area" && <Flat points={object.points} level={level} color={chosen ? "#d9826d" : color} />}
+      {object.shape === "area" && <Line points={[...object.points, object.points[0]!].map(([x, y]) => [x, y, level + 0.01] as const)} color={edge} lineWidth={chosen ? 2.5 : 1} raycast={() => null} />}
+      {object.shape === "strip" && object.points.map((at, i) => {
+        const next = object.points[i + 1]
+        const tall = Math.max(object.height_m, 0.004)
+        const bend = i > 0 && next // squares meet at a round corner, as in app/scene.py
+        return (
+          <group key={i} position={[at[0], at[1], object.height_m ? 0 : level]}>
+            {next && (
+              <group rotation={[0, 0, Math.atan2(next[1] - at[1], next[0] - at[0])]}>
+                <mesh position={[distance(at, next) / 2, 0, tall / 2]}>
+                  <boxGeometry args={[distance(at, next), object.width_m, tall]} />
+                  {paint}
+                </mesh>
+              </group>
+            )}
+            {bend && (
+              <mesh position={[0, 0, tall / 2]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[object.width_m / 2, object.width_m / 2, tall, 24]} />
+                {paint}
+              </mesh>
+            )}
+          </group>
+        )
+      })}
+      {object.shape === "tree" && (
+        <group position={[object.position[0], object.position[1], 0]}>
+          <mesh position={[0, 0, (object.crown_base_m + object.height_m) / 4]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[object.crown_m * 0.03 + 0.03, object.crown_m * 0.04 + 0.04, (object.crown_base_m + object.height_m) / 2, 10]} />
+            <meshStandardMaterial color="#7b6650" />
+          </mesh>
+          <mesh position={[0, 0, (object.crown_base_m + object.height_m) / 2]} scale={[object.crown_m / 2, object.crown_m / 2, (object.height_m - object.crown_base_m) / 2]}>
+            <sphereGeometry args={[1, 24, 16]} />
+            <meshStandardMaterial color={chosen ? "#d9826d" : color} transparent={plan} opacity={plan ? 0.6 : 1} />
+          </mesh>
+        </group>
+      )}
+      {object.shape === "block" && (
+        <group position={[object.position[0], object.position[1], 0]} rotation={[0, 0, (object.rotation_deg * Math.PI) / 180]}>
+          <mesh position={[0, 0, (object.height_m + object.clearance_m) / 2]}>
+            <boxGeometry args={[object.length_m, object.width_m, object.height_m - object.clearance_m]} />
+            {paint}
+            <Edges color={edge} />
+          </mesh>
+          {object.clearance_m > 0 && [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => (
+            <mesh key={`${i}${j}`} position={[i! * (object.length_m / 2 - 0.08), j! * (object.width_m / 2 - 0.08), object.clearance_m / 2]}>
+              <boxGeometry args={[0.1, 0.1, object.clearance_m]} />
+              <meshStandardMaterial color="#8b9699" />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {chosen && canEdit && "points" in object && <Handles object={object} />}
+    </group>
+  )
+}
+
+function Flat({ points, level, color }: { points: XY[]; level: number; color: string }) {
+  const geometry = useMemo(() => new THREE.ShapeGeometry(shapeOf(points)), [points])
+  return (
+    <mesh geometry={geometry} position={[0, 0, level]}>
+      <meshStandardMaterial color={color} side={THREE.DoubleSide} />
+    </mesh>
+  )
+}
+
+/** The corners of a selected area, or the points of a selected line. */
+function Handles({ object }: { object: Extract<SiteObject, { points: unknown }> }) {
+  const camera = useThree((s) => s.camera)
+  const drag = useRef<{ index: number; key: string } | null>(null)
+  return object.points.map(([x, y], index) => (
+    <mesh
+      key={index}
+      position={[x, y, 0.15]}
+      scale={camera instanceof THREE.OrthographicCamera ? 7 / camera.zoom : 0.3}
+      renderOrder={10}
+      onPointerDown={(event) => {
+        event.stopPropagation()
+        ;(event.target as Element).setPointerCapture(event.pointerId)
+        drag.current = { index, key: `drag-${event.timeStamp}` }
+        useStudio.setState({ dragging: true })
+      }}
+      onPointerMove={(event) => {
+        const hit = drag.current && event.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3())
+        if (!hit || !drag.current) return
+        event.stopPropagation()
+        const to = snap([hit.x, hit.y], { points: [], lines: [], reach: 0, step: 0.25 })
+        const { key } = drag.current
+        useStudio.getState().change((s) => {
+          const found = findObject(s, object.id)
+          if (found && "points" in found) found.points[index] = to
+        }, key)
+      }}
+      onPointerUp={(event) => {
+        event.stopPropagation()
+        drag.current = null
+        useStudio.setState({ dragging: false, merging: null })
+      }}
+    >
+      <sphereGeometry args={[1, 16, 12]} />
+      <meshBasicMaterial color={SELECTED} depthTest={false} />
+    </mesh>
+  ))
 }

@@ -223,8 +223,9 @@ function inner(storey: Storey, wallId: string): boolean {
 }
 
 export function remove(scene: Scene, wanted: string): void {
-  const { building, storey, room, wall, opening } = must(scene, wanted)
   const without = <T extends { id: string }>(list: T[]) => list.splice(list.findIndex((x) => x.id === wanted), 1)
+  if (scene.objects.some((o) => o.id === wanted)) return void without(scene.objects)
+  const { building, storey, room, wall, opening } = must(scene, wanted)
   if (opening) without(wall!.openings)
   else if (wall) throw new CantDo("A room needs all its walls. Drag a corner to change its shape, or remove the room.")
   else if (room) without(storey!.rooms)

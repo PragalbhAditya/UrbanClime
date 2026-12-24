@@ -9,7 +9,7 @@ from pyproj import Geod
 
 from app import library
 from app.models import Role
-from app.scene import Scene, facing_deg, outline, problems, stretches, to_site
+from app.scene import Scene, facing_deg, footprint, outline, problems, stretches, to_site
 from tests.test_site import PLOT, save
 
 HOUSE = json.loads((Path(__file__).parent / "data/house.json").read_text())
@@ -437,3 +437,81 @@ def test_designs_made_to_be_slow_are_answered_quickly(name):
     found = problems(parsed)
     assert time.perf_counter() - started < 2
     assert ([] if reason is None else [True]) == [reason in p.message for p in found]
+
+
+# Things on the site
+
+GROUND = str(library.SURFACES["lawn"])
+OBJECTS = {
+    "lawn": {
+        "shape": "area", "kind": "lawn", "id": "object-lawn", "name": "Front lawn", "material_id": GROUND,
+        "points": [[0, 0], [6, 0], [6, 4], [0, 4]],
+    },
+    "road": {
+        "shape": "strip", "kind": "road", "id": "object-road", "name": "Drive", "material_id": GROUND,
+        "points": [[0, 0], [10, 0], [10, 10]], "width_m": 2,
+    },
+    "tree": {
+        "shape": "tree", "kind": "tree", "id": "object-tree", "name": "Neem", "position": [3, -4],
+        "height_m": 8, "crown_m": 6, "crown_base_m": 2.5, "light_through": 0.1,
+    },
+    "canopy": {
+        "shape": "block", "kind": "canopy", "id": "object-canopy", "name": "Porch", "material_id": GROUND,
+        "position": [10, 5], "rotation_deg": 30, "length_m": 5, "width_m": 3, "height_m": 2.8,
+        "clearance_m": 2.6,
+    },
+}  # fmt: skip
+
+
+def with_objects(*objects):
+    return {**SCENE, "objects": list(objects)}
+
+
+def test_ground_taken_by_site_objects():
+    lawn, road, tree, canopy = Scene.model_validate(with_objects(*OBJECTS.values())).objects
+    assert footprint(lawn).area == pytest.approx(24)
+    # Two 10 x 2 m strips share a 1 x 1 m square at the corner, whose outside is a quarter circle.
+    assert footprint(road).area == pytest.approx(40 - 1 + math.pi / 4, rel=2e-3)
+    assert footprint(tree).area == pytest.approx(math.pi * 9, rel=2e-3)
+    assert footprint(canopy).area == pytest.approx(15)
+    turned = math.radians(30)
+    assert footprint(canopy).bounds[2] == pytest.approx(10 + 2.5 * math.cos(turned) + 1.5 * math.sin(turned))
+
+
+def test_a_site_with_objects_is_saved_and_reopened(studio):
+    asha, campus, design = studio
+    data = with_objects(*OBJECTS.values())
+    assert put(asha, campus, design, data).status_code == 200
+    kept = asha.http.get(f"{designs(campus)}/{design['id']}").json()["scene"]
+    assert [o["id"] for o in kept["objects"]] == [o["id"] for o in data["objects"]]
+    assert kept["objects"][2]["light_through"] == 0.1
+
+
+def test_designs_from_before_site_objects_still_open():
+    old = {key: value for key, value in SCENE.items() if key != "objects"}
+    assert Scene.model_validate(old).objects == []
+
+
+@pytest.mark.parametrize(
+    "name,changes,reason",
+    [
+        ("lawn", {"points": [[0, 0], [6, 4], [6, 0], [0, 4]]}, "cross"),
+        ("lawn", {"points": [[0, 0], [1, 0], [1, 0.1]]}, "too small"),
+        ("road", {"points": [[0, 0], [0, 0], [5, 0]]}, "same place"),
+        ("tree", {"crown_base_m": 8}, "crown"),
+        ("canopy", {"clearance_m": 2.8}, "underside"),
+        ("tree", {"id": "living-south"}, "same ID"),
+        ("lawn", {"material_id": "00000000-0000-4000-8000-000000000000"}, "library"),
+    ],
+)
+def test_impossible_site_objects_are_refused(studio, name, changes, reason):
+    asha, campus, design = studio
+    refused = put(asha, campus, design, with_objects({**OBJECTS[name], **changes}))
+    assert refused.status_code == 422
+    assert reason in refused.json()["detail"]
+
+
+def test_every_kind_of_object_has_a_surface_from_the_library():
+    known = {m.id for m in library.MATERIALS}
+    assert set(library.SURFACES.values()) <= known
+    assert {"road", "lawn", "pool", "canopy", "boundary_wall"} <= set(library.SURFACES)

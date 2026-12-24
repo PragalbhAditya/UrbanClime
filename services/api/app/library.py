@@ -105,6 +105,7 @@ MATERIALS = [
     _solid("Plywood", "wood", 640, 0.174, 1760, "#c09a6b"),
     _solid("Expanded polystyrene", "insulation", 24, 0.035, 1340, "#eef0f0"),
     _solid("Bonded mineral wool", "insulation", 48, 0.042, 1000, "#d9cf9c"),
+    _solid("Steel sheet", "metal", 7824, 45.28, 500, "#b4bcc0", source=ASHRAE),
     _ground("Asphalt", 0.82, 0.95, "#4c5154"),
     _ground("Paving stone", 0.80, 0.95, "#a9a8a2"),
     _ground("Grass", 0.84, 0.94, "#7fa668"),
@@ -222,4 +223,20 @@ DEFAULTS = {
     "roof": _CONSTRUCTIONS["Concrete roof, 150 mm"],
     "window": _CONSTRUCTIONS["Single glazing, clear 6 mm"],
     "door": _CONSTRUCTIONS["Timber door, 35 mm"],
+}
+
+# What each thing on a site is made of until someone chooses otherwise
+SURFACES = {
+    kind: _BY_NAME[material].id
+    for material, kinds in {
+        "Grass": ("lawn", "garden"),
+        "Paving stone": ("paving", "footpath", "driveway", "street_furniture"),
+        "Asphalt": ("road", "parking"),
+        "Water": ("water", "pool"),
+        "Burnt clay brick": ("boundary_wall",),
+        "Reinforced concrete": ("structure",),
+        "Steel sheet": ("canopy", "solar_carport"),
+        "Timber": ("seating",),
+    }.items()
+    for kind in kinds
 }

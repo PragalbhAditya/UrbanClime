@@ -4,6 +4,7 @@ import house from "../../../../../services/api/tests/data/house.json"
 import type { Schemas } from "@/services/api"
 import { me, NOTHING, ORG, project, PROJECT, start } from "@/test/app"
 import type { XY } from "./plan"
+import { SITE_KINDS } from "./site"
 import type { Actions } from "./viewport"
 
 // jsdom has no WebGL. This stands in for the 3D view; the real one is tested in e2e/studio.spec.ts.
@@ -28,7 +29,8 @@ const construction = (id: string, name: string, kind: string): Schemas["LibraryO
   id, name, kind, layers: [], u_value: 2, shgc: kind === "glazing" ? 0.8 : null, visible_transmittance: kind === "glazing" ? 0.9 : null,
   source: "A source", color: "#aaaaaa", built_in: true,
 })
-const LIBRARY: Schemas["LibraryOut"] = {
+const LIBRARY = (): Schemas["LibraryOut"] => ({
+  surfaces,
   materials: [],
   constructions: [
     construction(wall.construction_id, "Brick wall", "opaque"), construction(ids.floor_construction_id, "Tiled floor", "opaque"),
@@ -39,12 +41,13 @@ const LIBRARY: Schemas["LibraryOut"] = {
     wall: wall.construction_id, floor: ids.floor_construction_id, roof: ids.roof_construction_id,
     window: wall.openings[0]!.construction_id, door: ids.walls[1]!.openings[0]!.construction_id,
   },
-}
+})
 const design = (scene: unknown, revision = 1) => ({
   id: DESIGN, project_id: PROJECT, name: "Option A", revision, note: "", saved_by: "Asha", saved_at: "2026-12-24T10:00:00Z",
   created_at: "2026-12-24T10:00:00Z", archived_at: null, scene,
 })
 const EMPTY = { ...house.scene, buildings: [] }
+const surfaces = Object.fromEntries(SITE_KINDS.map(({ kind }) => [kind, "0199a000-0000-7000-8000-00000000aaaa"]))
 
 function open(scene: unknown, replies: Parameters<typeof start>[1] = {}, permissions?: Schemas["Action"][]) {
   return start(`/o/${ORG}/projects/${PROJECT}/designs/${DESIGN}`, {
@@ -53,7 +56,7 @@ function open(scene: unknown, replies: Parameters<typeof start>[1] = {}, permiss
     [`GET ${BASE}`]: { body: design(scene) },
     [`GET ${BASE}/surroundings`]: { body: { plot: null, features: [] } },
     [`GET ${BASE}/revisions`]: { body: NOTHING },
-    [`GET /organizations/${ORG}/library`]: { body: LIBRARY },
+    [`GET /organizations/${ORG}/library`]: { body: LIBRARY() },
     ...replies,
   })
 }
@@ -73,6 +76,24 @@ test("a drawn building is divided, renamed and saved from the version it started
   const sent = calls.find((c) => c.key === `PUT ${BASE}`)!.body as Schemas["SceneIn"]
   expect(sent.base_revision).toBe(1)
   expect(sent.scene.buildings![0]!.storeys[0]!.rooms.map((r) => r.name).sort()).toEqual(["Classroom 1", "Room 1"])
+})
+
+test("a tree is added and sized without drawing, and saved", async () => {
+  const { calls, user } = open(EMPTY, { [`PUT ${BASE}`]: { body: design(EMPTY, 2) } })
+  await user.click(await screen.findByRole("button", { name: "Site" }))
+  await user.click(screen.getByRole("button", { name: "Tree" }))
+  await user.click(screen.getByRole("button", { name: "Add one in the middle" }))
+  const panel = within(await screen.findByRole("region", { name: "Tree 1" }))
+  const height = panel.getByLabelText("Height (m)")
+  await user.clear(height)
+  await user.type(height, "1{Enter}")
+  expect(height).toHaveValue("2.1") // its crown starts at 2 m
+  await user.clear(panel.getByLabelText("Sunlight through crown (%)"))
+  await user.type(panel.getByLabelText("Sunlight through crown (%)"), "20{Enter}")
+  await user.click(screen.getByRole("button", { name: "Save design" }))
+  await waitFor(() => expect(calls.some((c) => c.key === `PUT ${BASE}`)).toBe(true))
+  const { scene } = calls.find((c) => c.key === `PUT ${BASE}`)!.body as Schemas["SceneIn"]
+  expect(scene.objects).toMatchObject([{ kind: "tree", height_m: 2.1, light_through: 0.2 }])
 })
 
 test("undo and redo work from buttons and keys, but not while typing", async () => {

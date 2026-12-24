@@ -3730,6 +3730,78 @@
         ],
         "title": "ActivityOut"
       },
+      "Area": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{8,40}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "shape": {
+            "type": "string",
+            "const": "area",
+            "title": "Shape"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lawn",
+              "garden",
+              "paving",
+              "parking",
+              "water",
+              "pool"
+            ],
+            "title": "Kind"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 20000.0,
+                  "minimum": -20000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 20000.0,
+                  "minimum": -20000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 3,
+            "title": "Points"
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shape",
+          "kind",
+          "points",
+          "material_id"
+        ],
+        "title": "Area",
+        "description": "Flat ground inside an outline. Where two areas or strips overlap, the later one lies on top."
+      },
       "Blind": {
         "type": "string",
         "enum": [
@@ -3738,6 +3810,107 @@
           "exterior"
         ],
         "title": "Blind"
+      },
+      "Block": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{8,40}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "shape": {
+            "type": "string",
+            "const": "block",
+            "title": "Shape"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "structure",
+              "canopy",
+              "solar_carport",
+              "seating",
+              "street_furniture"
+            ],
+            "title": "Kind"
+          },
+          "position": {
+            "prefixItems": [
+              {
+                "type": "number",
+                "maximum": 20000.0,
+                "minimum": -20000.0
+              },
+              {
+                "type": "number",
+                "maximum": 20000.0,
+                "minimum": -20000.0
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Position"
+          },
+          "rotation_deg": {
+            "type": "number",
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Rotation Deg",
+            "default": 0
+          },
+          "length_m": {
+            "type": "number",
+            "maximum": 500.0,
+            "minimum": 0.05,
+            "title": "Length M"
+          },
+          "width_m": {
+            "type": "number",
+            "maximum": 500.0,
+            "minimum": 0.05,
+            "title": "Width M"
+          },
+          "height_m": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": 0.05,
+            "title": "Height M"
+          },
+          "clearance_m": {
+            "type": "number",
+            "maximum": 290.0,
+            "minimum": 0.0,
+            "title": "Clearance M",
+            "default": 0
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shape",
+          "kind",
+          "position",
+          "length_m",
+          "width_m",
+          "height_m",
+          "material_id"
+        ],
+        "title": "Block",
+        "description": "A box, or a flat roof on posts when it has `clearance_m` under it."
       },
       "Body_upload_api_v1_projects__project_id__files_post": {
         "properties": {
@@ -4863,13 +5036,22 @@
             },
             "type": "object",
             "title": "Defaults"
+          },
+          "surfaces": {
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Surfaces"
           }
         },
         "type": "object",
         "required": [
           "materials",
           "constructions",
-          "defaults"
+          "defaults",
+          "surfaces"
         ],
         "title": "LibraryOut"
       },
@@ -6316,6 +6498,37 @@
             "maxItems": 200,
             "title": "Buildings",
             "default": []
+          },
+          "objects": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Area"
+                },
+                {
+                  "$ref": "#/components/schemas/Strip"
+                },
+                {
+                  "$ref": "#/components/schemas/Tree"
+                },
+                {
+                  "$ref": "#/components/schemas/Block"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "shape",
+                "mapping": {
+                  "area": "#/components/schemas/Area",
+                  "block": "#/components/schemas/Block",
+                  "strip": "#/components/schemas/Strip",
+                  "tree": "#/components/schemas/Tree"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Objects",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -6526,6 +6739,90 @@
         ],
         "title": "Storey"
       },
+      "Strip": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{8,40}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "shape": {
+            "type": "string",
+            "const": "strip",
+            "title": "Shape"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "road",
+              "footpath",
+              "driveway",
+              "boundary_wall"
+            ],
+            "title": "Kind"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 20000.0,
+                  "minimum": -20000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 20000.0,
+                  "minimum": -20000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 2,
+            "title": "Points"
+          },
+          "width_m": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.05,
+            "title": "Width M"
+          },
+          "height_m": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Height M",
+            "default": 0
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Material Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shape",
+          "kind",
+          "points",
+          "width_m",
+          "material_id"
+        ],
+        "title": "Strip",
+        "description": "Something that follows a line, with square ends and rounded corners. Flat unless it has a height."
+      },
       "SurroundingsOut": {
         "properties": {
           "plot": {
@@ -6569,6 +6866,88 @@
           "token"
         ],
         "title": "TokenIn"
+      },
+      "Tree": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{8,40}$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "shape": {
+            "type": "string",
+            "const": "tree",
+            "title": "Shape"
+          },
+          "kind": {
+            "type": "string",
+            "const": "tree",
+            "title": "Kind"
+          },
+          "position": {
+            "prefixItems": [
+              {
+                "type": "number",
+                "maximum": 20000.0,
+                "minimum": -20000.0
+              },
+              {
+                "type": "number",
+                "maximum": 20000.0,
+                "minimum": -20000.0
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Position"
+          },
+          "height_m": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.5,
+            "title": "Height M"
+          },
+          "crown_m": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 0.2,
+            "title": "Crown M"
+          },
+          "crown_base_m": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Crown Base M"
+          },
+          "light_through": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Light Through"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shape",
+          "kind",
+          "position",
+          "height_m",
+          "crown_m",
+          "crown_base_m",
+          "light_through"
+        ],
+        "title": "Tree",
+        "description": "The crown is an ellipsoid between `crown_base_m` and the top. `light_through` is the share of direct\nsunlight that passes through it."
       },
       "ValidationError": {
         "properties": {

@@ -850,10 +850,86 @@ export interface components {
             created_at: string;
         };
         /**
+         * Area
+         * @description Flat ground inside an outline. Where two areas or strips overlap, the later one lies on top.
+         */
+        Area: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            shape: "area";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lawn" | "garden" | "paving" | "parking" | "water" | "pool";
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /**
+             * Material Id
+             * Format: uuid
+             */
+            material_id: string;
+        };
+        /**
          * Blind
          * @enum {string}
          */
         Blind: "none" | "interior" | "exterior";
+        /**
+         * Block
+         * @description A box, or a flat roof on posts when it has `clearance_m` under it.
+         */
+        Block: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            shape: "block";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "structure" | "canopy" | "solar_carport" | "seating" | "street_furniture";
+            /** Position */
+            position: [
+                number,
+                number
+            ];
+            /**
+             * Rotation Deg
+             * @default 0
+             */
+            rotation_deg: number;
+            /** Length M */
+            length_m: number;
+            /** Width M */
+            width_m: number;
+            /** Height M */
+            height_m: number;
+            /**
+             * Clearance M
+             * @default 0
+             */
+            clearance_m: number;
+            /**
+             * Material Id
+             * Format: uuid
+             */
+            material_id: string;
+        };
         /** Body_upload_api_v1_projects__project_id__files_post */
         Body_upload_api_v1_projects__project_id__files_post: {
             /**
@@ -1274,6 +1350,10 @@ export interface components {
             constructions: components["schemas"]["Construction"][];
             /** Defaults */
             defaults: {
+                [key: string]: string;
+            };
+            /** Surfaces */
+            surfaces: {
                 [key: string]: string;
             };
         };
@@ -1846,6 +1926,11 @@ export interface components {
              * @default []
              */
             buildings: components["schemas"]["Building"][];
+            /**
+             * Objects
+             * @default []
+             */
+            objects: (components["schemas"]["Area"] | components["schemas"]["Strip"] | components["schemas"]["Tree"] | components["schemas"]["Block"])[];
         };
         /** SceneIn */
         SceneIn: {
@@ -1926,6 +2011,43 @@ export interface components {
             rooms: components["schemas"]["Room"][];
         };
         /**
+         * Strip
+         * @description Something that follows a line, with square ends and rounded corners. Flat unless it has a height.
+         */
+        Strip: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            shape: "strip";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "road" | "footpath" | "driveway" | "boundary_wall";
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Width M */
+            width_m: number;
+            /**
+             * Height M
+             * @default 0
+             */
+            height_m: number;
+            /**
+             * Material Id
+             * Format: uuid
+             */
+            material_id: string;
+        };
+        /**
          * SurroundingsOut
          * @description The plot and what is around it, in the design's own metres.
          */
@@ -1941,6 +2063,40 @@ export interface components {
         TokenIn: {
             /** Token */
             token: string;
+        };
+        /**
+         * Tree
+         * @description The crown is an ellipsoid between `crown_base_m` and the top. `light_through` is the share of direct
+         *     sunlight that passes through it.
+         */
+        Tree: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            shape: "tree";
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "tree";
+            /** Position */
+            position: [
+                number,
+                number
+            ];
+            /** Height M */
+            height_m: number;
+            /** Crown M */
+            crown_m: number;
+            /** Crown Base M */
+            crown_base_m: number;
+            /** Light Through */
+            light_through: number;
         };
         /** ValidationError */
         ValidationError: {

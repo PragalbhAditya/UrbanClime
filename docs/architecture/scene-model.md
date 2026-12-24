@@ -20,6 +20,21 @@ every simulation read the same document, so no engine works from a different bui
 - A window or door belongs to one wall. It also cuts the wall of the room behind it.
 - A room's roof construction is used only where nothing stands above it.
 
+## Things on the site
+
+Each has a `shape`, which decides its geometry, and a `kind`, which says what it is.
+
+| Shape | Kinds | Geometry |
+|---|---|---|
+| `area` | lawn, garden, paving, parking, water, pool | An outline on the ground |
+| `strip` | road, footpath, driveway, boundary wall | A line with a width, square ends and rounded bends. A boundary wall also has a height |
+| `tree` | tree | An ellipsoid crown between its lower edge and the top, and the share of direct sunlight it lets through |
+| `block` | structure, canopy, solar carport, seating, street furniture | A turned box, open below when it has clearance |
+
+Where two pieces of ground overlap, the later one in the list lies on top. A canopy's posts are drawn but cast no
+shadow in simulations. New trees let 3% of direct sunlight through, the default in
+[SOLWEIG](https://umep-docs.readthedocs.io/en/latest/processor/Outdoor%20Thermal%20Comfort%20SOLWEIG.html).
+
 ## Checks before saving
 
 The server refuses rooms that overlap or cross themselves, gaps between storeys, openings that don't fit or

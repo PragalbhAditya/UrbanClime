@@ -1,8 +1,9 @@
 import { produce } from "immer"
 import { create } from "zustand"
 import type { Scene } from "./plan"
+import type { SiteKind } from "./site"
 
-export type Tool = "select" | "building" | "outline" | "room" | "partition" | "window" | "door"
+export type Tool = "select" | "building" | "outline" | "room" | "partition" | "window" | "door" | SiteKind
 export type View = "perspective" | "orthographic" | "plan"
 
 const HISTORY = 100
@@ -33,12 +34,12 @@ type State = {
 }
 
 export const useStudio = create<State>((set, get) => ({
-  scene: { schema_version: 1, origin: { longitude: 0, latitude: 0 }, buildings: [] },
+  scene: { schema_version: 1, origin: { longitude: 0, latitude: 0 }, buildings: [], objects: [] },
   past: [],
   future: [],
   merging: null,
   dragging: false,
-  saved: { schema_version: 1, origin: { longitude: 0, latitude: 0 }, buildings: [] },
+  saved: { schema_version: 1, origin: { longitude: 0, latitude: 0 }, buildings: [], objects: [] },
   revision: 0,
   selected: [],
   storeyId: null,

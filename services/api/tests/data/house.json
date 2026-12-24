@@ -6,7 +6,8 @@
    "longitude": 85.1435,
    "latitude": 25.6175
   },
-  "buildings": [
+  "objects": [],
+    "buildings": [
    {
     "id": "building-1",
     "name": "House",

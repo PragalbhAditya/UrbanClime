@@ -13,12 +13,14 @@ import uuid
 from collections import defaultdict
 from collections.abc import Iterator
 from enum import StrEnum
+from itertools import pairwise
 from typing import Annotated, Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from shapely import STRtree, box, linestrings
-from shapely.geometry import Polygon
+from shapely.affinity import rotate, translate
+from shapely.geometry import LineString, Point, Polygon
 from shapely.validation import explain_validity
 
 TOLERANCE_M = 0.01  # closer than this counts as touching
@@ -139,6 +141,61 @@ class Building(Part):
     storeys: Annotated[list[Storey], Field(min_length=1, max_length=150)]
 
 
+class SitePart(Part):
+    id: Id
+    name: Label
+
+
+class Area(SitePart):
+    """Flat ground inside an outline. Where two areas or strips overlap, the later one lies on top."""
+
+    shape: Literal["area"]
+    kind: Literal["lawn", "garden", "paving", "parking", "water", "pool"]
+    points: Annotated[list[XY], Field(min_length=3, max_length=500)]
+    material_id: uuid.UUID
+
+
+class Strip(SitePart):
+    """Something that follows a line, with square ends and rounded corners. Flat unless it has a height."""
+
+    shape: Literal["strip"]
+    kind: Literal["road", "footpath", "driveway", "boundary_wall"]
+    points: Annotated[list[XY], Field(min_length=2, max_length=500)]
+    width_m: Annotated[float, number(0.05, 100)]
+    height_m: Annotated[float, number(0, 20)] = 0
+    material_id: uuid.UUID
+
+
+class Tree(SitePart):
+    """The crown is an ellipsoid between `crown_base_m` and the top. `light_through` is the share of direct
+    sunlight that passes through it."""
+
+    shape: Literal["tree"]
+    kind: Literal["tree"]
+    position: XY
+    height_m: Annotated[float, number(0.5, 100)]
+    crown_m: Annotated[float, number(0.2, 60)]  # diameter
+    crown_base_m: Annotated[float, number(0, 90)]
+    light_through: Share
+
+
+class Block(SitePart):
+    """A box, or a flat roof on posts when it has `clearance_m` under it."""
+
+    shape: Literal["block"]
+    kind: Literal["structure", "canopy", "solar_carport", "seating", "street_furniture"]
+    position: XY  # its middle
+    rotation_deg: Annotated[float, number(-360, 360)] = 0
+    length_m: Annotated[float, number(0.05, 500)]
+    width_m: Annotated[float, number(0.05, 500)]
+    height_m: Annotated[float, number(0.05, 300)]  # of its top
+    clearance_m: Annotated[float, number(0, 290)] = 0
+    material_id: uuid.UUID
+
+
+SiteObject = Annotated[Area | Strip | Tree | Block, Field(discriminator="shape")]
+
+
 class Origin(Part):
     longitude: Annotated[float, number(-180, 180)]
     latitude: Annotated[float, number(-85, 85)]
@@ -148,6 +205,7 @@ class Scene(Part):
     schema_version: Literal[1] = 1
     origin: Origin
     buildings: Annotated[list[Building], Field(max_length=200)] = []
+    objects: Annotated[list[SiteObject], Field(max_length=5000)] = []
 
 
 def to_site(building: Building, point: XY) -> XY:
@@ -182,6 +240,20 @@ class Problem(BaseModel):
 
 def outline(room: Room) -> Polygon:
     return Polygon([wall.start for wall in room.walls])
+
+
+def footprint(thing: Area | Strip | Tree | Block) -> Polygon:
+    """The ground something covers, seen from above, in the site's metres."""
+    if isinstance(thing, Area):
+        return Polygon(thing.points)
+    if isinstance(thing, Strip):
+        return LineString(thing.points).buffer(thing.width_m / 2, cap_style="flat")
+    if isinstance(thing, Tree):
+        return Point(thing.position).buffer(thing.crown_m / 2)
+    half = (thing.length_m / 2, thing.width_m / 2)
+    return translate(
+        rotate(box(-half[0], -half[1], *half), thing.rotation_deg, origin=(0, 0)), *thing.position
+    )
 
 
 def edges(room: Room) -> Iterator[tuple[Wall, XY, XY]]:
@@ -261,7 +333,8 @@ def problems(scene: Scene) -> list[Problem]:
         if count > limit:
             return [Problem(object_id="", message=f"This design has {count} {what}. The limit is {limit}.")]
     seen: set[str] = set()
-    parts: tuple[Building | Storey | Room | Wall | Opening, ...] = (
+    parts: tuple[Building | Storey | Room | Wall | Opening | SitePart, ...] = (
+        *scene.objects,
         *scene.buildings,
         *(storey for building in scene.buildings for storey in building.storeys),
         *rooms,
@@ -278,7 +351,24 @@ def problems(scene: Scene) -> list[Problem]:
             say(building, f"{building.name}: storeys must follow one another without gaps.")
         for storey in building.storeys:
             _check_storey(storey, say)
+    for thing in scene.objects:
+        if reason := _misshapen(thing):
+            say(thing, f"{thing.name or thing.kind}: {reason}")
     return found
+
+
+def _misshapen(thing: Area | Strip | Tree | Block) -> str | None:
+    if isinstance(thing, Area):
+        shape = footprint(thing)
+        if not shape.is_valid:
+            return "its edges cross each other."
+        return "it is too small." if shape.area < 0.1 else None
+    if isinstance(thing, Strip):
+        close = any(math.dist(a, b) < TOLERANCE_M for a, b in pairwise(thing.points))
+        return "two of its points are in the same place." if close else None
+    if isinstance(thing, Tree):
+        return "its crown must start below its top." if thing.crown_base_m >= thing.height_m else None
+    return "its underside must be below its top." if thing.clearance_m >= thing.height_m else None
 
 
 def _check_storey(storey: Storey, say) -> None:

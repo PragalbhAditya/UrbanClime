@@ -1,12 +1,17 @@
 import { AppWindow, DoorOpen, MousePointer2, PencilRuler, Square, SquareSplitHorizontal, Warehouse, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "cn"
+import { area } from "@/lib/units"
+import type { Schemas } from "@/services/api"
 import type { Edit } from "./properties"
 import { NumberField } from "./fields"
 import { addBuilding, addRoom, addStorey, find, rectangleBetween, type Defaults } from "./model"
 import { corners, type XY } from "./plan"
+import { addObject, findObject, groundArea, SITE_KINDS, siteKind, startingPoints } from "./site"
 import { useStudio, type Tool } from "./store"
 import { useState } from "react"
+
+export const TREE_COLOR = "#5f8f5a"
 
 export const TOOLS: { tool: Tool; key: string; label: string; icon: LucideIcon; hint: string; inside: boolean }[] = [
   { tool: "select", key: "v", label: "Select", icon: MousePointer2, inside: false, hint: "Click a building, then its parts. Hold Shift to select several." },
@@ -18,11 +23,89 @@ export const TOOLS: { tool: Tool; key: string; label: string; icon: LucideIcon; 
   { tool: "door", key: "d", label: "Door", icon: DoorOpen, inside: true, hint: "Click a wall where the door goes." },
 ]
 
-export function Tools({ edit, defaults, canEdit }: { edit: Edit; defaults: Defaults; canEdit: boolean }) {
+const HOW: Record<string, string> = {
+  area: "Click each corner. Click the first one again, or press Enter, to finish.",
+  strip: "Click each point along its middle. Click the last one again, or press Enter, to finish.",
+  tree: "Click where each tree stands. Press Escape when you are done.",
+  block: "Click where its middle goes.",
+}
+export const hintFor = (tool: Tool) => TOOLS.find((t) => t.tool === tool)?.hint ?? HOW[siteKind(tool)!.shape]!
+
+type Props = { edit: Edit; library: Schemas["LibraryOut"]; canEdit: boolean }
+
+export function Tools(props: Props) {
+  const { tool, selected, scene } = useStudio()
+  const [tab, setTab] = useState<"building" | "site">("building")
+  const [last, setLast] = useState({ tool, selected })
+  if (last.tool !== tool || last.selected !== selected) {
+    // Follow what the person is doing, so the list they need is in front of them.
+    setLast({ tool, selected })
+    if (siteKind(tool) || findObject(scene, selected[0])) setTab("site")
+    else if (tool !== "select" || find(scene, selected[0])) setTab("building")
+  }
+  return (
+    <div className="grid content-start gap-4">
+      <div role="group" aria-label="What to work on" className="grid grid-cols-2 rounded-md border p-0.5">
+        {(["building", "site"] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}
+            className="aria-pressed:bg-primary aria-pressed:text-primary-foreground rounded-sm px-2 py-1">
+            {t === "building" ? "Buildings" : "Site"}
+          </button>
+        ))}
+      </div>
+      {tab === "building" ? <BuildingTools {...props} /> : <SiteTools {...props} />}
+    </div>
+  )
+}
+
+function SiteTools({ edit, library, canEdit }: Props) {
+  const { tool, scene, selected, set } = useStudio()
+  const colors = new Map(library.materials.map((m) => [m.id, m.color]))
+  const chosen = siteKind(tool)
+  return (
+    <>
+      {canEdit && (["Ground", "Lines", "Things"] as const).map((group) => (
+        <section key={group} aria-label={group} className="grid grid-cols-2 gap-1.5">
+          <h2 className="col-span-2 text-base">{{ Ground: "Ground", Lines: "Roads, paths and walls", Things: "Trees and structures" }[group]}</h2>
+          {SITE_KINDS.filter((k) => k.group === group).map(({ kind, label }) => (
+            <button key={kind} type="button" aria-pressed={tool === kind} onClick={() => set({ tool: tool === kind ? "select" : kind })}
+              className={cn("hover:bg-accent flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm leading-tight", tool === kind && "border-primary bg-accent font-medium")}>
+              <span aria-hidden className={cn("size-3 shrink-0 border", kind === "tree" ? "rounded-full" : "rounded-xs")} style={{ background: kind === "tree" ? TREE_COLOR : colors.get(library.surfaces[kind]!) }} />
+              {label}
+            </button>
+          ))}
+        </section>
+      ))}
+      {canEdit && chosen && (
+        <Button variant="outline" size="sm" onClick={() => {
+          const made = edit((s) => addObject(s, chosen.kind, startingPoints(chosen.kind), library.surfaces))
+          if (made) set({ selected: [made], tool: "select" })
+        }}>
+          Add one in the middle
+        </Button>
+      )}
+      {scene.objects.length > 0 && (
+        <section aria-labelledby="on-site" className="grid gap-1 border-t pt-3">
+          <h2 id="on-site" className="mb-1 text-base">On this site</h2>
+          {scene.objects.map((object) => (
+            <button key={object.id} type="button" aria-pressed={selected.includes(object.id)} onClick={() => set({ selected: [object.id], tool: "select" })}
+              className="hover:bg-accent aria-pressed:bg-accent flex justify-between gap-2 rounded-sm px-2 py-1 text-left">
+              <span className="truncate">{object.name}</span>
+              <span className="text-muted-foreground shrink-0 tabular-nums">{object.shape === "tree" ? `${object.height_m.toFixed(1)} m` : area(groundArea(object), "m2")}</span>
+            </button>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}
+
+function BuildingTools({ edit, library, canEdit }: Props) {
   const { tool, scene, storeyId, set } = useStudio()
   const place = find(scene, storeyId ?? undefined)
+  const { defaults } = library
   return (
-    <div className="grid content-start gap-5">
+    <>
       {canEdit && (
         <section aria-label="Tools" className="grid grid-cols-2 gap-1.5">
           {TOOLS.map(({ tool: t, key, label, icon: Icon, inside }) => (
@@ -46,7 +129,7 @@ export function Tools({ edit, defaults, canEdit }: { edit: Edit; defaults: Defau
       )}
       {canEdit && <BySize edit={edit} defaults={defaults} />}
       <Storeys edit={edit} canEdit={canEdit} />
-    </div>
+    </>
   )
 }
 

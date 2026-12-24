@@ -401,4 +401,5 @@ ConstructionIn = Annotated[OpaqueIn | GlazingIn, Field(discriminator="kind")]
 class LibraryOut(BaseModel):
     materials: list[library.Material]
     constructions: list[library.Construction]
-    defaults: dict[str, uuid.UUID]
+    defaults: dict[str, uuid.UUID]  # constructions
+    surfaces: dict[str, uuid.UUID]  # materials, by kind of site object
