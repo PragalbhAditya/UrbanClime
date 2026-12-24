@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -101,9 +102,10 @@ def test_existing_members_cannot_be_invited(person, join):
 
 def test_you_must_verify_your_email_before_inviting(person):
     asha = person("Asha", verified=False)
-    body = {"email": "friend-of-asha@example.com", "role": "viewer"}
+    friend = f"friend-{uuid.uuid4().hex}@example.com"  # the mailbox outlives a test run
+    body = {"email": friend, "role": "viewer"}
     assert asha.http.post(url(asha, "invitations"), json=body).status_code == 403
-    assert inbox("friend-of-asha@example.com") == []
+    assert inbox(friend) == []
 
 
 @pytest.mark.parametrize("role", NOT_ADMINS)

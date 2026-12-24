@@ -66,7 +66,8 @@ pnpm e2e                      # against the full stack on port 8080
 ## Before putting this online
 
 Set `ENVIRONMENT=production`, an `https://` `WEB_ORIGIN`, new passwords and keys, and a real SMTP server.
-HTTPS termination and database backups are not set up yet.
+HTTPS termination and database backups are not set up yet. If another proxy sits in front of nginx, set up
+nginx's `real_ip` module for it. Otherwise all visitors share one address and one set of rate limits.
 
 ## Documentation
 

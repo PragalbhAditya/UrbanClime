@@ -6,11 +6,11 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | Phase | Area | Interface | Backend or engine | Scientific validation |
 |---|---|---|---|---|
 | 0 | Architecture and conventions | n/a | Implemented | n/a |
-| 1 | Accounts | In progress | In progress | n/a |
-| 1 | Organizations and roles | In progress | In progress | n/a |
-| 1 | Projects | In progress | In progress | n/a |
-| 1 | File storage | In progress | In progress | n/a |
-| 1 | Dashboard | In progress | In progress | n/a |
+| 1 | Accounts | Tested | Tested | n/a |
+| 1 | Organizations and roles | Tested | Tested | n/a |
+| 1 | Projects | Tested | Tested | n/a |
+| 1 | File storage | Tested | Tested | n/a |
+| 1 | Dashboard | Tested | Tested | n/a |
 | 2 | Map, plots, surroundings | Not started | Not started | Not started |
 | 3 | 3D building design | Not started | Not started | Not started |
 | 4 | Site objects | Not started | Not started | n/a |
@@ -22,3 +22,6 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 1 gaps: platform administration has an API but no screen, long lists of files and people aren't split
+into pages, and real email delivery, HTTPS hosting and database backups aren't set up.

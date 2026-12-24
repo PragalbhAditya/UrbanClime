@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -127,9 +128,10 @@ def test_password_reset_ends_every_session(person, browser):
 
 
 def test_asking_to_reset_an_unknown_address_reveals_nothing(browser):
-    response = browser().post("/api/v1/auth/forgot-password", json={"email": "nobody-here@example.com"})
+    nobody = f"nobody-{uuid.uuid4().hex}@example.com"  # the mailbox outlives a test run
+    response = browser().post("/api/v1/auth/forgot-password", json={"email": nobody})
     assert response.status_code == 202
-    assert inbox("nobody-here@example.com") == []
+    assert inbox(nobody) == []
 
 
 def test_a_verification_link_cannot_reset_a_password(person, browser):

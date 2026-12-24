@@ -35,6 +35,10 @@ async function register(page: Page, name: string) {
 }
 
 test("a project and its file survive signing out, and roles hold", async ({ page, browser }) => {
+  const blocked: string[] = []
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) blocked.push(message.text().slice(0, 200))
+  })
   const email = await register(page, "Asha")
   await openMailedLink(page, email, "verify-email")
   await page.getByRole("button", { name: "Verify email" }).click()
@@ -100,6 +104,7 @@ test("a project and its file survive signing out, and roles hold", async ({ page
   await expect(guest.getByRole("button", { name: "Edit details" })).toHaveCount(0)
   await expect(guest.getByRole("button", { name: "Upload file" })).toHaveCount(0)
   await guestContext.close()
+  expect(blocked).toEqual([])
 })
 
 test("a forgotten password can be replaced", async ({ page }) => {
@@ -107,6 +112,7 @@ test("a forgotten password can be replaced", async ({ page }) => {
   await page.getByRole("button", { name: "Account: Mira" }).click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await page.getByRole("link", { name: "Forgot your password?" }).click()
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible() // sign-in has an Email box too
   await page.getByLabel("Email").fill(email)
   await page.getByRole("button", { name: "Email me a link" }).click()
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible()
@@ -114,6 +120,7 @@ test("a forgotten password can be replaced", async ({ page }) => {
   await page.getByLabel("New password").fill("a brand new password")
   await page.getByRole("button", { name: "Change password" }).click()
   await page.getByRole("link", { name: "Sign in" }).click()
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible()
   await page.getByLabel("Email").fill(email)
   await page.getByLabel("Password").fill("a brand new password")
   await page.getByRole("button", { name: "Sign in" }).click()
