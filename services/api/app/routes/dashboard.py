@@ -1,0 +1,82 @@
+import uuid
+
+from fastapi import APIRouter
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import joinedload
+
+from app.auth.permissions import Action, allowed, require_membership, visible_projects
+from app.auth.sessions import CurrentUser
+from app.db import Db
+from app.models import AuditLog, Invitation, Membership, Project, ProjectFile, utcnow
+from app.routes.organizations import describe
+from app.schemas import ActivityOut, DashboardOut, ProjectOut
+
+router = APIRouter(tags=["dashboard"])
+
+
+@router.get("/organizations/{organization_id}/dashboard")
+def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> DashboardOut:
+    membership = require_membership(db, user, organization_id)
+    visible = visible_projects(membership).subquery()
+    total, active = db.execute(
+        select(func.count(), func.count().filter(visible.c.archived_at.is_(None))).select_from(visible)
+    ).one()
+    storage_bytes = db.scalar(
+        select(func.coalesce(func.sum(ProjectFile.size_bytes), 0)).where(
+            ProjectFile.project_id.in_(select(visible.c.id))
+        )
+    )
+    members = db.scalar(select(func.count()).where(Membership.organization_id == organization_id))
+
+    pending = None
+    activity = select(AuditLog).where(AuditLog.organization_id == organization_id)
+    if allowed(membership.role, Action.MANAGE_MEMBERS):
+        pending = db.scalar(
+            select(func.count()).where(
+                Invitation.organization_id == organization_id,
+                Invitation.accepted_at.is_(None),
+                Invitation.expires_at > utcnow(),
+            )
+        )
+    elif allowed(membership.role, Action.VIEW):  # sees every project, but not changes to people
+        activity = activity.where(
+            or_(
+                AuditLog.user_id == user.id,
+                AuditLog.action.startswith("project."),
+                AuditLog.action.startswith("file."),
+            )
+        )
+    else:
+        activity = activity.where(AuditLog.user_id == user.id)
+
+    recent = db.scalars(
+        visible_projects(membership)
+        .where(Project.archived_at.is_(None))
+        .order_by(Project.updated_at.desc(), Project.id.desc())
+        .limit(5)
+    )
+    events = db.scalars(
+        activity.options(joinedload(AuditLog.user))
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(8)
+    )
+    return DashboardOut(
+        organization=describe(membership),
+        can_create_projects=allowed(membership.role, Action.CREATE),
+        projects_active=active,
+        projects_archived=total - active,
+        members=members or 0,
+        storage_bytes=int(storage_bytes or 0),
+        pending_invitations=pending,
+        recent_projects=[ProjectOut.model_validate(p) for p in recent],
+        recent_activity=[
+            ActivityOut(
+                id=e.id,
+                action=e.action,
+                user_name=e.user.name if e.user else None,
+                detail=e.detail,
+                created_at=e.created_at,
+            )
+            for e in events
+        ],
+    )

@@ -1,0 +1,87 @@
+# Whole stack:          docker compose up -d --build      then open http://localhost:8080
+# Services only (dev):  docker compose up -d --wait db redis storage mail
+name: urbanclime
+
+services:
+  db:
+    build: infrastructure/docker/db
+    environment:
+      POSTGRES_USER: urbanclime
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env first}
+      POSTGRES_DB: urbanclime
+    volumes: ["db-data:/var/lib/postgresql"]
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      test: pg_isready -U urbanclime -h 127.0.0.1
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck:
+      test: redis-cli ping | grep -q PONG
+      interval: 2s
+      retries: 30
+
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    command: server -dir=/data -s3 -s3.port=8333 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?copy .env.example to .env first}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?copy .env.example to .env first}
+    volumes: ["storage-data:/data"]
+    ports: ["127.0.0.1:8333:8333"]
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8333/healthz
+      interval: 3s
+      retries: 40
+
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+
+  api:
+    build:
+      context: services/api
+      dockerfile: ../../infrastructure/docker/api.Dockerfile
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      WEB_ORIGIN: ${STACK_WEB_ORIGIN:-http://localhost:8080}
+      DATABASE_URL: postgresql+psycopg://urbanclime:${POSTGRES_PASSWORD}@db:5432/urbanclime
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT_URL: http://storage:8333
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:8333}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET: ${S3_BUCKET:-urbanclime}
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      SMTP_STARTTLS: "false"
+      MAIL_FROM: ${MAIL_FROM}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      storage: {condition: service_healthy}
+      mail: {condition: service_started}
+    healthcheck:
+      test: python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=4)"
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1/
+      interval: 3s
+      retries: 20
+
+volumes:
+  db-data:
+  storage-data:

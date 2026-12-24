@@ -1,0 +1,48 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+
+permissions: {contents: read}
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait db redis storage mail
+      - working-directory: services/api
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy app
+          uv run pytest -n 4
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: apps/web}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g pnpm@10.34.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose up -d --build --wait
+      - working-directory: apps/web
+        run: |
+          npm install -g pnpm@10.34.5
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+      - if: failure()
+        run: docker compose logs --tail 200
