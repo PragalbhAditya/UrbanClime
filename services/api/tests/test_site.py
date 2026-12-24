@@ -89,27 +89,34 @@ def test_a_plot_can_be_made_from_its_dimensions(person, bearing):
 
 
 @pytest.mark.parametrize(
-    "bad",
+    ("bad", "reason"),
     [
-        BOWTIE,
-        {"type": "Point", "coordinates": [85, 25]},
-        ring((85, 25), (85.001, 25), (85, 25)),
-        ring((85, 25), (85.001, 25), (85.001, 25.001), (85, 25.001)),  # not closed
-        ring(
-            (585000, 2830000), (585100, 2830000), (585100, 2830100), (585000, 2830000)
-        ),  # metres, not degrees
-        ring((85, 25), (86, 25), (86, 26), (85, 26), (85, 25)),  # about 11,000 square km
-        ring((85, 25), (85.0000001, 25), (85.0000001, 25.0000001), (85, 25)),  # under a square metre
-        ring((179.9999, 0), (-179.9999, 0), (-179.9999, 0.001), (179.9999, 0.001), (179.9999, 0)),
-        {"type": "Polygon", "coordinates": []},
-        {"type": "Polygon", "coordinates": [[[85, 25]] * 3000]},
+        (BOWTIE, "crosses itself"),
+        ({"type": "Point", "coordinates": [85, 25]}, "Polygon"),
+        (ring((85, 25), (85.001, 25), (85, 25)), "at least 4"),
+        (ring((85, 25), (85.001, 25), (85.001, 25.001), (85, 25.001)), "isn't closed"),
+        (
+            ring((585000, 2830000), (585100, 2830000), (585100, 2830100), (585000, 2830000)),
+            "longitude and latitude in degrees",
+        ),
+        (ring((85, 25), (86, 25), (86, 26), (85, 26), (85, 25)), "larger than 100 square kilometres"),
+        (
+            ring((85, 25), (85.0000001, 25), (85.0000001, 25.0000001), (85, 25)),
+            "smaller than one square",
+        ),
+        (
+            ring((179.9999, 0), (-179.9999, 0), (-179.9999, 0.001), (179.9999, 0.001), (179.9999, 0)),
+            "180° meridian",
+        ),
+        ({"type": "Polygon", "coordinates": []}, "at least 1"),
+        ({"type": "Polygon", "coordinates": [[[85, 25]] * 3000]}, "at most 2000"),
     ],
 )
-def test_impossible_plots_are_refused_with_a_reason(person, project, bad):
+def test_impossible_plots_are_refused_with_the_right_reason(person, project, bad, reason):
     asha = person()
     response = save(asha, project(asha), bad)
     assert response.status_code == 422
-    assert response.json()["detail"]
+    assert reason in str(response.json()["detail"])
 
 
 def test_heights_in_coordinates_are_dropped(person, project):
@@ -326,6 +333,7 @@ def test_the_plot_outline_is_never_sent_out(person, project, outside):
             1
         ].split("%2C")
     ]
+    assert all(n == round(n, 3) for n in box), box
     south, west, north, east = box
     assert south < 25.6171234 and west < 85.1431234 and north > 25.6181234 and east > 85.1441234
     assert all(round(n, 3) == n for n in box)

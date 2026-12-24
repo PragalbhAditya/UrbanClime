@@ -2006,6 +2006,762 @@
         }
       }
     },
+    "/api/v1/geo/config": {
+      "get": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Map Config",
+        "operationId": "map_config_api_v1_geo_config_get",
+        "parameters": [
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapConfigOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geo/search": {
+      "get": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Search",
+        "operationId": "search_api_v1_geo_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "pattern": "\\S.*\\S",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PlaceOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geo/measure": {
+      "post": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Measure Boundary",
+        "operationId": "measure_boundary_api_v1_geo_measure_post",
+        "parameters": [
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoundaryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Measurements"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geo/rectangle": {
+      "post": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Make Rectangle",
+        "operationId": "make_rectangle_api_v1_geo_rectangle_post",
+        "parameters": [
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RectangleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RectangleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/site": {
+      "get": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Read",
+        "operationId": "read_api_v1_projects__project_id__site_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SiteOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Api V1 Projects  Project Id  Site Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Save",
+        "operationId": "save_api_v1_projects__project_id__site_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/site/revisions": {
+      "get": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Revisions",
+        "operationId": "revisions_api_v1_projects__project_id__site_revisions_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_SiteRevisionOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/site/features": {
+      "get": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Features",
+        "operationId": "features_api_v1_projects__project_id__site_features_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_FeatureOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Add Feature",
+        "operationId": "add_feature_api_v1_projects__project_id__site_features_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeatureIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/site/features/{feature_id}": {
+      "patch": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Edit Feature",
+        "operationId": "edit_feature_api_v1_projects__project_id__site_features__feature_id__patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "feature_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Feature Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeaturePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Remove Feature",
+        "operationId": "remove_feature_api_v1_projects__project_id__site_features__feature_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "feature_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Feature Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/site/features/import": {
+      "post": {
+        "tags": [
+          "plots and surroundings"
+        ],
+        "summary": "Import Features",
+        "description": "Bring in OpenStreetMap features and ground heights. Anything a person added or corrected is kept.",
+        "operationId": "import_features_api_v1_projects__project_id__site_features_import_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization_id}/dashboard": {
       "get": {
         "tags": [
@@ -2212,6 +2968,18 @@
         ],
         "title": "Body_upload_api_v1_projects__project_id__files_post"
       },
+      "BoundaryIn": {
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/Polygon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boundary"
+        ],
+        "title": "BoundaryIn"
+      },
       "ChangePasswordIn": {
         "properties": {
           "current_password": {
@@ -2307,6 +3075,327 @@
         ],
         "title": "EmailIn"
       },
+      "FeatureIn": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FeatureKind"
+          },
+          "geometry": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "$ref": "#/components/schemas/LineString"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              }
+            ],
+            "title": "Geometry",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "LineString": "#/components/schemas/LineString",
+                "Point": "#/components/schemas/Point",
+                "Polygon": "#/components/schemas/Polygon"
+              }
+            }
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "default": ""
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "width_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width M"
+          },
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 9000.0,
+                "minimum": -500.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "geometry"
+        ],
+        "title": "FeatureIn"
+      },
+      "FeatureKind": {
+        "type": "string",
+        "enum": [
+          "building",
+          "road",
+          "footpath",
+          "tree",
+          "vegetation",
+          "water",
+          "adjacent_plot",
+          "infrastructure",
+          "elevation"
+        ],
+        "title": "FeatureKind"
+      },
+      "FeatureOrigin": {
+        "type": "string",
+        "enum": [
+          "user",
+          "openstreetmap",
+          "terrain_tiles"
+        ],
+        "title": "FeatureOrigin"
+      },
+      "FeatureOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FeatureKind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Geometry"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "height_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeightSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "width_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width M"
+          },
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation M"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Properties"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/FeatureOrigin"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence"
+          },
+          "crs": {
+            "type": "string",
+            "title": "Crs",
+            "default": "EPSG:4326"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "data_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Date"
+          },
+          "resolution_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution M"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "geometry",
+          "height_m",
+          "height_source",
+          "width_m",
+          "elevation_m",
+          "properties",
+          "origin",
+          "external_id",
+          "source",
+          "licence",
+          "acquired_at",
+          "data_date",
+          "resolution_m",
+          "edited_at"
+        ],
+        "title": "FeatureOut"
+      },
+      "FeaturePatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "width_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width M"
+          },
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 9000.0,
+                "minimum": -500.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation M"
+          }
+        },
+        "type": "object",
+        "title": "FeaturePatch",
+        "description": "Leave a field out to keep it. Send null to say it's unknown."
+      },
       "FileOut": {
         "properties": {
           "id": {
@@ -2372,6 +3461,59 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HeightSource": {
+        "type": "string",
+        "enum": [
+          "user",
+          "tagged",
+          "estimated_from_levels"
+        ],
+        "title": "HeightSource"
+      },
+      "ImportIn": {
+        "properties": {
+          "radius_m": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 50.0,
+            "title": "Radius M",
+            "default": 250
+          }
+        },
+        "type": "object",
+        "title": "ImportIn"
+      },
+      "ImportOut": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "elevations": {
+            "type": "integer",
+            "title": "Elevations"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "elevations",
+          "skipped",
+          "problems"
+        ],
+        "title": "ImportOut"
+      },
       "InvitationIn": {
         "properties": {
           "email": {
@@ -2425,6 +3567,35 @@
         ],
         "title": "InvitationOut"
       },
+      "LineString": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "LineString",
+            "title": "Type"
+          },
+          "coordinates": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array",
+              "maxItems": 4,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "minItems": 2,
+            "title": "Coordinates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "LineString"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -2444,6 +3615,31 @@
           "password"
         ],
         "title": "LoginIn"
+      },
+      "MapConfigOut": {
+        "properties": {
+          "imagery_tiles_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagery Tiles Url"
+          },
+          "imagery_attribution": {
+            "type": "string",
+            "title": "Imagery Attribution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "imagery_tiles_url",
+          "imagery_attribution"
+        ],
+        "title": "MapConfigOut"
       },
       "MeOut": {
         "properties": {
@@ -2486,6 +3682,46 @@
           "organizations"
         ],
         "title": "MeOut"
+      },
+      "Measurements": {
+        "properties": {
+          "area_m2": {
+            "type": "number",
+            "title": "Area M2"
+          },
+          "perimeter_m": {
+            "type": "number",
+            "title": "Perimeter M"
+          },
+          "center": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Center"
+          },
+          "sides": {
+            "items": {
+              "$ref": "#/components/schemas/Side"
+            },
+            "type": "array",
+            "title": "Sides"
+          },
+          "utm_epsg": {
+            "type": "integer",
+            "title": "Utm Epsg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "area_m2",
+          "perimeter_m",
+          "center",
+          "sides",
+          "utm_epsg"
+        ],
+        "title": "Measurements",
+        "description": "Computed by PostGIS on the WGS 84 ellipsoid, never from raw degrees."
       },
       "MemberOut": {
         "properties": {
@@ -2594,6 +3830,27 @@
         ],
         "title": "OrganizationUsageOut"
       },
+      "Page_FeatureOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[FeatureOut]"
+      },
       "Page_FileOut_": {
         "properties": {
           "items": {
@@ -2678,6 +3935,27 @@
         ],
         "title": "Page[OrganizationUsageOut]"
       },
+      "Page_PlaceOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[PlaceOut]"
+      },
       "Page_ProjectOut_": {
         "properties": {
           "items": {
@@ -2698,6 +3976,122 @@
           "total"
         ],
         "title": "Page[ProjectOut]"
+      },
+      "Page_SiteRevisionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SiteRevisionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[SiteRevisionOut]"
+      },
+      "PlaceOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "detail",
+          "longitude",
+          "latitude"
+        ],
+        "title": "PlaceOut"
+      },
+      "PlotOrigin": {
+        "type": "string",
+        "enum": [
+          "drawn",
+          "geojson",
+          "dimensions"
+        ],
+        "title": "PlotOrigin"
+      },
+      "Point": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "Point",
+            "title": "Type"
+          },
+          "coordinates": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Coordinates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "Point"
+      },
+      "Polygon": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "Polygon",
+            "title": "Type"
+          },
+          "coordinates": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 4,
+                "minItems": 2
+              },
+              "type": "array",
+              "maxItems": 2000,
+              "minItems": 4
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Coordinates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "Polygon"
       },
       "ProfileIn": {
         "properties": {
@@ -2912,6 +4306,67 @@
         ],
         "title": "ProjectType"
       },
+      "RectangleIn": {
+        "properties": {
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 85.0,
+            "minimum": -85.0,
+            "title": "Latitude"
+          },
+          "width_m": {
+            "type": "number",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Width M"
+          },
+          "depth_m": {
+            "type": "number",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Depth M"
+          },
+          "bearing_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Bearing Deg",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "longitude",
+          "latitude",
+          "width_m",
+          "depth_m"
+        ],
+        "title": "RectangleIn"
+      },
+      "RectangleOut": {
+        "properties": {
+          "boundary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary"
+          },
+          "measurements": {
+            "$ref": "#/components/schemas/Measurements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boundary",
+          "measurements"
+        ],
+        "title": "RectangleOut"
+      },
       "RegisterIn": {
         "properties": {
           "name": {
@@ -2985,6 +4440,137 @@
           "role"
         ],
         "title": "RoleIn"
+      },
+      "Side": {
+        "properties": {
+          "length_m": {
+            "type": "number",
+            "title": "Length M"
+          },
+          "bearing_deg": {
+            "type": "number",
+            "title": "Bearing Deg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "length_m",
+          "bearing_deg"
+        ],
+        "title": "Side"
+      },
+      "SiteIn": {
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/Polygon"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlotOrigin"
+          },
+          "base_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Base Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boundary",
+          "origin",
+          "base_revision"
+        ],
+        "title": "SiteIn"
+      },
+      "SiteOut": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "boundary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlotOrigin"
+          },
+          "crs": {
+            "type": "string",
+            "title": "Crs",
+            "default": "EPSG:4326"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "measurements": {
+            "$ref": "#/components/schemas/Measurements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "boundary",
+          "origin",
+          "saved_by",
+          "created_at",
+          "measurements"
+        ],
+        "title": "SiteOut"
+      },
+      "SiteRevisionOut": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "boundary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/PlotOrigin"
+          },
+          "saved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "boundary",
+          "origin",
+          "saved_by",
+          "created_at"
+        ],
+        "title": "SiteRevisionOut"
       },
       "TokenIn": {
         "properties": {

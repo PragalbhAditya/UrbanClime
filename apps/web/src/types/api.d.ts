@@ -484,6 +484,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/geo/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map Config */
+        get: operations["map_config_api_v1_geo_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_v1_geo_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure Boundary */
+        post: operations["measure_boundary_api_v1_geo_measure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/rectangle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make Rectangle */
+        post: operations["make_rectangle_api_v1_geo_rectangle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_projects__project_id__site_get"];
+        /** Save */
+        put: operations["save_api_v1_projects__project_id__site_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/site/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revisions */
+        get: operations["revisions_api_v1_projects__project_id__site_revisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/site/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Features */
+        get: operations["features_api_v1_projects__project_id__site_features_get"];
+        put?: never;
+        /** Add Feature */
+        post: operations["add_feature_api_v1_projects__project_id__site_features_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/site/features/{feature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Feature */
+        delete: operations["remove_feature_api_v1_projects__project_id__site_features__feature_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit Feature */
+        patch: operations["edit_feature_api_v1_projects__project_id__site_features__feature_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/site/features/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Features
+         * @description Bring in OpenStreetMap features and ground heights. Anything a person added or corrected is kept.
+         */
+        post: operations["import_features_api_v1_projects__project_id__site_features_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/dashboard": {
         parameters: {
             query?: never;
@@ -559,6 +718,10 @@ export interface components {
              */
             file: string;
         };
+        /** BoundaryIn */
+        BoundaryIn: {
+            boundary: components["schemas"]["Polygon"];
+        };
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
@@ -592,6 +755,96 @@ export interface components {
              */
             email: string;
         };
+        /** FeatureIn */
+        FeatureIn: {
+            kind: components["schemas"]["FeatureKind"];
+            /** Geometry */
+            geometry: components["schemas"]["Point"] | components["schemas"]["LineString"] | components["schemas"]["Polygon"];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Height M */
+            height_m?: number | null;
+            /** Width M */
+            width_m?: number | null;
+            /** Elevation M */
+            elevation_m?: number | null;
+        };
+        /**
+         * FeatureKind
+         * @enum {string}
+         */
+        FeatureKind: "building" | "road" | "footpath" | "tree" | "vegetation" | "water" | "adjacent_plot" | "infrastructure" | "elevation";
+        /**
+         * FeatureOrigin
+         * @enum {string}
+         */
+        FeatureOrigin: "user" | "openstreetmap" | "terrain_tiles";
+        /** FeatureOut */
+        FeatureOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["FeatureKind"];
+            /** Name */
+            name: string;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Height M */
+            height_m: number | null;
+            height_source: components["schemas"]["HeightSource"] | null;
+            /** Width M */
+            width_m: number | null;
+            /** Elevation M */
+            elevation_m: number | null;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+            origin: components["schemas"]["FeatureOrigin"];
+            /** External Id */
+            external_id: string | null;
+            /** Source */
+            source: string;
+            /** Licence */
+            licence: string;
+            /**
+             * Crs
+             * @default EPSG:4326
+             */
+            crs: string;
+            /**
+             * Acquired At
+             * Format: date-time
+             */
+            acquired_at: string;
+            /** Data Date */
+            data_date: string | null;
+            /** Resolution M */
+            resolution_m: number | null;
+            /** Edited At */
+            edited_at: string | null;
+        };
+        /**
+         * FeaturePatch
+         * @description Leave a field out to keep it. Send null to say it's unknown.
+         */
+        FeaturePatch: {
+            /** Name */
+            name?: string | null;
+            /** Height M */
+            height_m?: number | null;
+            /** Width M */
+            width_m?: number | null;
+            /** Elevation M */
+            elevation_m?: number | null;
+        };
         /** FileOut */
         FileOut: {
             /**
@@ -619,6 +872,30 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HeightSource
+         * @enum {string}
+         */
+        HeightSource: "user" | "tagged" | "estimated_from_levels";
+        /** ImportIn */
+        ImportIn: {
+            /**
+             * Radius M
+             * @default 250
+             */
+            radius_m: number;
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** Added */
+            added: number;
+            /** Elevations */
+            elevations: number;
+            /** Skipped */
+            skipped: number;
+            /** Problems */
+            problems: string[];
         };
         /** InvitationIn */
         InvitationIn: {
@@ -650,6 +927,16 @@ export interface components {
              */
             expires_at: string;
         };
+        /** LineString */
+        LineString: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "LineString";
+            /** Coordinates */
+            coordinates: number[][];
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -659,6 +946,13 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MapConfigOut */
+        MapConfigOut: {
+            /** Imagery Tiles Url */
+            imagery_tiles_url: string | null;
+            /** Imagery Attribution */
+            imagery_attribution: string;
         };
         /** MeOut */
         MeOut: {
@@ -677,6 +971,22 @@ export interface components {
             is_platform_admin: boolean;
             /** Organizations */
             organizations: components["schemas"]["OrganizationOut"][];
+        };
+        /**
+         * Measurements
+         * @description Computed by PostGIS on the WGS 84 ellipsoid, never from raw degrees.
+         */
+        Measurements: {
+            /** Area M2 */
+            area_m2: number;
+            /** Perimeter M */
+            perimeter_m: number;
+            /** Center */
+            center: number[];
+            /** Sides */
+            sides: components["schemas"]["Side"][];
+            /** Utm Epsg */
+            utm_epsg: number;
         };
         /** MemberOut */
         MemberOut: {
@@ -728,6 +1038,13 @@ export interface components {
             /** Storage Bytes */
             storage_bytes: number;
         };
+        /** Page[FeatureOut] */
+        Page_FeatureOut_: {
+            /** Items */
+            items: components["schemas"]["FeatureOut"][];
+            /** Total */
+            total: number;
+        };
         /** Page[FileOut] */
         Page_FileOut_: {
             /** Items */
@@ -756,12 +1073,62 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[PlaceOut] */
+        Page_PlaceOut_: {
+            /** Items */
+            items: components["schemas"]["PlaceOut"][];
+            /** Total */
+            total: number;
+        };
         /** Page[ProjectOut] */
         Page_ProjectOut_: {
             /** Items */
             items: components["schemas"]["ProjectOut"][];
             /** Total */
             total: number;
+        };
+        /** Page[SiteRevisionOut] */
+        Page_SiteRevisionOut_: {
+            /** Items */
+            items: components["schemas"]["SiteRevisionOut"][];
+            /** Total */
+            total: number;
+        };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Name */
+            name: string;
+            /** Detail */
+            detail: string;
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+        };
+        /**
+         * PlotOrigin
+         * @enum {string}
+         */
+        PlotOrigin: "drawn" | "geojson" | "dimensions";
+        /** Point */
+        Point: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Point";
+            /** Coordinates */
+            coordinates: number[];
+        };
+        /** Polygon */
+        Polygon: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "Polygon";
+            /** Coordinates */
+            coordinates: number[][][];
         };
         /** ProfileIn */
         ProfileIn: {
@@ -853,6 +1220,30 @@ export interface components {
          * @enum {string}
          */
         ProjectType: "site_analysis" | "building_design" | "existing_building" | "urban_heat_study" | "iot_monitoring";
+        /** RectangleIn */
+        RectangleIn: {
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+            /** Width M */
+            width_m: number;
+            /** Depth M */
+            depth_m: number;
+            /**
+             * Bearing Deg
+             * @default 0
+             */
+            bearing_deg: number;
+        };
+        /** RectangleOut */
+        RectangleOut: {
+            /** Boundary */
+            boundary: {
+                [key: string]: unknown;
+            };
+            measurements: components["schemas"]["Measurements"];
+        };
         /** RegisterIn */
         RegisterIn: {
             /** Name */
@@ -880,6 +1271,60 @@ export interface components {
         /** RoleIn */
         RoleIn: {
             role: components["schemas"]["Role"];
+        };
+        /** Side */
+        Side: {
+            /** Length M */
+            length_m: number;
+            /** Bearing Deg */
+            bearing_deg: number;
+        };
+        /** SiteIn */
+        SiteIn: {
+            boundary: components["schemas"]["Polygon"];
+            origin: components["schemas"]["PlotOrigin"];
+            /** Base Revision */
+            base_revision: number;
+        };
+        /** SiteOut */
+        SiteOut: {
+            /** Revision */
+            revision: number;
+            /** Boundary */
+            boundary: {
+                [key: string]: unknown;
+            };
+            origin: components["schemas"]["PlotOrigin"];
+            /**
+             * Crs
+             * @default EPSG:4326
+             */
+            crs: string;
+            /** Saved By */
+            saved_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            measurements: components["schemas"]["Measurements"];
+        };
+        /** SiteRevisionOut */
+        SiteRevisionOut: {
+            /** Revision */
+            revision: number;
+            /** Boundary */
+            boundary: {
+                [key: string]: unknown;
+            };
+            origin: components["schemas"]["PlotOrigin"];
+            /** Saved By */
+            saved_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** TokenIn */
         TokenIn: {
@@ -2050,6 +2495,420 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    map_config_api_v1_geo_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapConfigOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_geo_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PlaceOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    measure_boundary_api_v1_geo_measure_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoundaryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Measurements"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_rectangle_api_v1_geo_rectangle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RectangleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RectangleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_projects__project_id__site_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_projects__project_id__site_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revisions_api_v1_projects__project_id__site_revisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SiteRevisionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    features_api_v1_projects__project_id__site_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FeatureOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_feature_api_v1_projects__project_id__site_features_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_feature_api_v1_projects__project_id__site_features__feature_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                feature_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_feature_api_v1_projects__project_id__site_features__feature_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                feature_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeaturePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_features_api_v1_projects__project_id__site_features_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
             };
             /** @description Validation Error */
             422: {

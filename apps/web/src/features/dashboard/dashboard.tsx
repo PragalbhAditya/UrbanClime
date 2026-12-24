@@ -120,6 +120,8 @@ const SENTENCES: Record<string, (d: Detail) => string> = {
   "member.removed": (d) => `removed ${d.name}`,
   "member.left": () => "left the organization",
   "project.created": (d) => `created ${d.name}`,
+  "project.plot_saved": (d) => `saved the plot of ${d.name}`,
+  "project.surroundings_changed": (d) => `changed the surroundings of ${d.name}`,
   "project.edited": (d) => `edited ${d.name}`,
   "project.archived": (d) => `archived ${d.name}`,
   "project.restored": (d) => `restored ${d.name}`,

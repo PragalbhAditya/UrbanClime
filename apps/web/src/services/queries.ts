@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, queryOptions, useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
+import type { Polygon } from "@/lib/geojson"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 
 export function makeQueryClient(): QueryClient {
@@ -85,5 +86,28 @@ export const queries = {
     queryOptions({
       queryKey: ["project", project_id, "files"],
       queryFn: () => call(http.GET("/api/v1/projects/{project_id}/files", { params: { path: { project_id } } })),
+    }),
+  site: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "site"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/site", { params: { path: { project_id } } })),
+    }),
+  siteFeatures: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "features"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/site/features", { params: { path: { project_id } } })),
+    }),
+  mapConfig: () =>
+    queryOptions({
+      queryKey: ["map-config"],
+      queryFn: () => call(http.GET("/api/v1/geo/config")),
+      staleTime: Infinity,
+    }),
+  measurements: (boundary: Polygon | null) =>
+    queryOptions({
+      queryKey: ["measure", boundary],
+      queryFn: () => call(http.POST("/api/v1/geo/measure", { body: { boundary: boundary! } })),
+      enabled: boundary !== null,
+      staleTime: Infinity,
     }),
 }

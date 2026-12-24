@@ -7,5 +7,6 @@ COPY apps/web ./
 RUN pnpm build
 
 FROM nginx:1.30-alpine
-COPY infrastructure/nginx/default.conf /etc/nginx/conf.d/default.conf
+ENV MAP_IMAGERY_ORIGIN="" NGINX_ENVSUBST_FILTER="^MAP_"
+COPY infrastructure/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/dist /usr/share/nginx/html

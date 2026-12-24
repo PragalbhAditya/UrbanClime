@@ -11,7 +11,8 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 1 | Projects | Tested | Tested | n/a |
 | 1 | File storage | Tested | Tested | n/a |
 | 1 | Dashboard | Tested | Tested | n/a |
-| 2 | Map, plots, surroundings | Not started | Not started | Not started |
+| 2 | Plots and measurements | Tested | Tested | Tested against pyproj's ellipsoid |
+| 2 | Surroundings from open data | Tested | Tested | Not started |
 | 3 | 3D building design | Not started | Not started | Not started |
 | 4 | Site objects | Not started | Not started | n/a |
 | 5 | Solar and shadows | Not started | Not started | Not started |
@@ -22,6 +23,11 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 2 gaps: most buildings in OpenStreetMap around Patna have no height, and UrbanClime says so instead of
+guessing. Ground heights come from a 30 m terrain model, too coarse for the slope of a small plot. Outlines
+drawn on the map are not a land survey. The satellite layer is off until a provider licensed for commercial use
+is configured. KML, Shapefile and CAD plots can't be imported yet, only GeoJSON.
 
 Phase 1 gaps: platform administration has an API but no screen, long lists of files and people aren't split
 into pages, and real email delivery, HTTPS hosting and database backups aren't set up.

@@ -2,8 +2,9 @@
 
 **Measure. Predict. Simulate. Cool.** A climate-aware building design and urban heat platform.
 
-This is the Phase 1 foundation: accounts, organizations with roles, projects, file storage and a dashboard.
-Maps, 3D design and simulations are not built yet. [docs/status.md](docs/status.md) shows what works and
+Working now: accounts, organizations with roles, projects, file storage, and a site map for drawing plots and
+bringing in their surroundings. 3D design and simulations are not built yet.
+[docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
 ## Run everything
@@ -25,7 +26,7 @@ docker compose up -d --build --wait
 You also need [uv](https://docs.astral.sh/uv/), Node 26 and pnpm 10.
 
 ```sh
-docker compose up -d --wait db redis storage mail
+docker compose up -d --wait db redis cache storage mail
 
 cd services/api
 uv sync
@@ -38,7 +39,7 @@ pnpm install
 pnpm dev                                      # http://localhost:5173
 ```
 
-The database is on port 5433 and Redis on 6380, so they don't clash with copies you may already run.
+The database is on port 5433 and the two Redis servers on 6380 and 6381, so they don't clash with copies you may already run.
 All ports are only reachable from your own machine.
 
 ## Test
@@ -68,6 +69,7 @@ pnpm e2e                      # against the full stack on port 8080
 Set `ENVIRONMENT=production`, an `https://` `WEB_ORIGIN`, new passwords and keys, and a real SMTP server.
 HTTPS termination and database backups are not set up yet. If another proxy sits in front of nginx, set up
 nginx's `real_ip` module for it. Otherwise all visitors share one address and one set of rate limits.
+Replace the free [map services](docs/architecture/overview.md#open-map-data) with your own.
 
 ## Documentation
 

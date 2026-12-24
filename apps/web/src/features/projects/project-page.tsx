@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { bytes, dateTime, timeAgo } from "@/lib/format"
 import { PROJECT_TYPES, ROLES, seesEveryProject } from "@/lib/labels"
+import { area, areaUnit, coordinates } from "@/lib/units"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 import { queries, useAction } from "@/services/queries"
 
@@ -81,11 +82,47 @@ function Details({ project }: { project: Project }) {
         </PageHeader>
         {project.description && <p className="max-w-prose break-words whitespace-pre-line">{project.description}</p>}
       </div>
+      <Plot project={project} canEdit={!archived && can("edit")} />
       <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
         <Files project={project} canEdit={!archived && can("edit")} />
         <People project={project} canAssign={!archived && can("assign")} />
       </div>
     </>
+  )
+}
+
+function Plot({ project, canEdit }: { project: Project; canEdit: boolean }) {
+  const site = useQuery(queries.site(project.id))
+  const map = `/o/${project.organization_id}/projects/${project.id}/map`
+  return (
+    <section className="grid gap-3" aria-labelledby="plot">
+      <h2 id="plot">Plot</h2>
+      <Loaded query={site}>
+        {(saved) => (
+          <div className="bg-card flex flex-wrap items-center gap-x-10 gap-y-4 rounded-lg border p-5">
+            {saved ? (
+              <dl className="mr-auto flex flex-wrap gap-x-10 gap-y-3">
+                <div>
+                  <dt className="text-muted-foreground">Area</dt>
+                  <dd className="text-xl font-semibold">{area(saved.measurements.area_m2, areaUnit())}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Middle</dt>
+                  <dd className="text-xl font-semibold">{coordinates(saved.measurements.center as [number, number])}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="mr-auto max-w-prose">
+                {canEdit ? "Mark out the land first. Everything else is placed on it." : "Nobody has added the plot yet."}
+              </p>
+            )}
+            <Button asChild variant={saved || !canEdit ? "outline" : "default"}>
+              <Link to={map}>{saved || !canEdit ? "Open site map" : "Add the plot"}</Link>
+            </Button>
+          </div>
+        )}
+      </Loaded>
+    </section>
   )
 }
 

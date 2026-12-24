@@ -6,6 +6,8 @@ projects, locations, geometry, weather, materials, simulations and reports.
 ```text
 Browser (React) ──HTTPS──> nginx ──/api──> FastAPI ──> PostgreSQL + PostGIS
                              │                │  ├───> Redis (rate limits; job queue from Phase 5)
+                             │                │  ├───> second Redis (disposable copies of map data)
+                             │                │  ├───> Photon, Overpass, terrain tiles (addresses are settings)
                              └─ static app    │  ├───> S3-compatible storage
                                               │  └───> SMTP
 Browser ──signed link, minutes only──> S3-compatible storage
@@ -23,6 +25,23 @@ Simulation workers (Phase 5+) ──files in, files out──> storage + job rec
   ellipsoid or in the local UTM zone, never from raw degrees. Patna is in UTM zone 45N (EPSG:32645).
 - **One gate for project access:** `app/auth/permissions.py`. No route checks roles on its own.
 - **No invented results.** A feature without a working engine says it is unavailable.
+
+## Open map data
+
+| Service | Used for | Terms, checked December 2026 |
+|---|---|---|
+| [OpenFreeMap](https://openfreemap.org/tos/) | Street map, loaded by the browser | Commercial use allowed, no guarantees |
+| [Photon](https://photon.komoot.io/) | Place search | Fair use of a shared demo server |
+| [Overpass](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html) | Buildings, roads, trees, water | About 10,000 requests and 1 GB a day |
+| [Terrain tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Ground height, hillshade | Attribution required |
+
+OpenStreetMap data is under ODbL 1.0: credit it, and share improvements to the data itself. These are free shared
+servers, so **run your own or pay a provider before serving customers**; every server-side address is a setting. The public
+Nominatim server isn't used because its policy forbids building it in through AI coding tools.
+
+What leaves our servers: the search text, and a box rounded outwards to about 100 m. Never the outline, the
+project's name or who asked. The browser loads map tiles directly, so that provider sees the visitor's IP
+address and which area they look at.
 
 ## Licensing of scientific engines
 
@@ -49,4 +68,6 @@ at that point.
 | Synchronous SQLAlchemy | Storage and mail clients are synchronous too | Request threads become a bottleneck |
 | Official `postgres:18` plus the PostGIS package | The official PostGIS image has no arm64 build | It gains one |
 | SeaweedFS for local storage | Any S3 service works through configuration | Choosing production hosting |
+| Every saved plot is a new revision | Simulations must be traceable to the exact outline | Never |
+| MapLibre with Terra Draw | Open source, no map account needed | |
 | Projects are archived, never hard-deleted | Results must stay traceable | A data-erasure policy is written |

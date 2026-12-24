@@ -70,6 +70,11 @@ services:
       SMTP_PORT: 1025
       SMTP_STARTTLS: "false"
       MAIL_FROM: ${MAIL_FROM}
+      EXTERNAL_USER_AGENT: ${EXTERNAL_USER_AGENT:-climate-design-app/0.1}
+      GEOCODER_URL: ${GEOCODER_URL:-https://photon.komoot.io/api/}
+      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      IMAGERY_TILES_URL: ${IMAGERY_TILES_URL:-}
+      IMAGERY_ATTRIBUTION: ${IMAGERY_ATTRIBUTION:-}
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -86,6 +91,8 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
+    environment:
+      MAP_IMAGERY_ORIGIN: ${MAP_IMAGERY_ORIGIN:-}
     ports: ["127.0.0.1:8080:80"]
     depends_on:
       api: {condition: service_healthy}
