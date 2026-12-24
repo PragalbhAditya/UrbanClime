@@ -1,7 +1,10 @@
 from alembic import context
 
 from app.db import engine
+from app.geometry import Geometry
 from app.models import Base
+
+engine.dialect.ischema_names["geometry"] = Geometry  # so a changed geometry column is noticed
 
 
 def ours(object, name, type_, reflected, compare_to) -> bool:

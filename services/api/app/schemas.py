@@ -2,10 +2,11 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from app.auth.permissions import Action
-from app.models import ProjectType, Role
+from app.geometry import Measurements, Polygon, Shape
+from app.models import FeatureKind, FeatureOrigin, HeightSource, PlotOrigin, ProjectType, Role
 
 Name = Annotated[
     str,
@@ -150,6 +151,119 @@ class FileOut(BaseModel):
     sha256: str
     uploaded_by: str | None
     created_at: datetime
+
+
+# Plots and what surrounds them
+
+
+class BoundaryIn(BaseModel):
+    boundary: Polygon
+
+
+class RectangleIn(BaseModel):
+    longitude: Annotated[float, Field(ge=-180, le=180)]
+    latitude: Annotated[float, Field(ge=-85, le=85)]
+    width_m: Annotated[float, Field(ge=1, le=10_000)]
+    depth_m: Annotated[float, Field(ge=1, le=10_000)]
+    bearing_deg: Annotated[float, Field(ge=0, lt=360)] = 0
+
+
+class RectangleOut(BaseModel):
+    boundary: dict[str, Any]
+    measurements: Measurements
+
+
+class SiteIn(BoundaryIn):
+    origin: PlotOrigin
+    base_revision: Annotated[int, Field(ge=0)]  # the revision this change started from; 0 for a first plot
+
+
+class SiteOut(BaseModel):
+    revision: int
+    boundary: dict[str, Any]
+    origin: PlotOrigin
+    crs: str = "EPSG:4326"
+    saved_by: str | None
+    created_at: datetime
+    measurements: Measurements
+
+
+class SiteRevisionOut(BaseModel):
+    revision: int
+    boundary: dict[str, Any]
+    origin: PlotOrigin
+    saved_by: str | None
+    created_at: datetime
+
+
+FeatureName = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=160, pattern=r"^[^\x00-\x1f\x7f]*$")
+]
+HeightM = Annotated[float, Field(gt=0, le=1000)]
+WidthM = Annotated[float, Field(gt=0, le=200)]
+ElevationM = Annotated[float, Field(ge=-500, le=9000)]
+
+
+class FeatureIn(BaseModel):
+    kind: FeatureKind
+    geometry: Shape
+    name: FeatureName = ""
+    height_m: HeightM | None = None
+    width_m: WidthM | None = None
+    elevation_m: ElevationM | None = None
+
+
+class FeaturePatch(BaseModel):
+    """Leave a field out to keep it. Send null to say it's unknown."""
+
+    name: FeatureName | None = None
+    height_m: HeightM | None = None
+    width_m: WidthM | None = None
+    elevation_m: ElevationM | None = None
+
+
+class FeatureOut(Out):
+    id: uuid.UUID
+    kind: FeatureKind
+    name: str
+    geometry: dict[str, Any]
+    height_m: float | None
+    height_source: HeightSource | None
+    width_m: float | None
+    elevation_m: float | None
+    properties: dict[str, Any]
+    origin: FeatureOrigin
+    external_id: str | None
+    source: str
+    licence: str
+    crs: str = "EPSG:4326"
+    acquired_at: datetime
+    data_date: datetime | None
+    resolution_m: float | None
+    edited_at: datetime | None
+
+
+class ImportIn(BaseModel):
+    radius_m: Annotated[int, Field(ge=50, le=1000)] = 250
+
+
+class ImportOut(BaseModel):
+    added: int
+    elevations: int
+    skipped: int
+    problems: list[str]
+
+
+class PlaceOut(BaseModel):
+    name: str
+    detail: str
+    longitude: float
+    latitude: float
+
+
+class MapConfigOut(BaseModel):
+    imagery_tiles_url: str | None
+    imagery_attribution: str
 
 
 # Dashboard and platform administration

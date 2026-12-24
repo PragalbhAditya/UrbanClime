@@ -20,6 +20,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.geometry import Geometry
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
@@ -40,6 +42,36 @@ class ProjectType(StrEnum):
     EXISTING_BUILDING = "existing_building"
     URBAN_HEAT_STUDY = "urban_heat_study"
     IOT_MONITORING = "iot_monitoring"
+
+
+class PlotOrigin(StrEnum):
+    DRAWN = "drawn"
+    GEOJSON = "geojson"
+    DIMENSIONS = "dimensions"
+
+
+class FeatureKind(StrEnum):
+    BUILDING = "building"
+    ROAD = "road"
+    FOOTPATH = "footpath"
+    TREE = "tree"
+    VEGETATION = "vegetation"
+    WATER = "water"
+    ADJACENT_PLOT = "adjacent_plot"
+    INFRASTRUCTURE = "infrastructure"
+    ELEVATION = "elevation"
+
+
+class FeatureOrigin(StrEnum):
+    USER = "user"
+    OPENSTREETMAP = "openstreetmap"
+    TERRAIN_TILES = "terrain_tiles"
+
+
+class HeightSource(StrEnum):
+    USER = "user"
+    TAGGED = "tagged"
+    ESTIMATED_FROM_LEVELS = "estimated_from_levels"
 
 
 class TokenPurpose(StrEnum):
@@ -188,6 +220,53 @@ class ProjectFile(Base):
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
     uploader: Mapped[User | None] = relationship()
+
+
+class Site(Base):
+    """One saved version of a project's plot. Rows never change: the highest revision is the current plot."""
+
+    __tablename__ = "sites"
+    __table_args__ = (
+        UniqueConstraint("project_id", "revision"),
+        Index("ix_sites_boundary", "boundary", postgresql_using="gist"),
+    )
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    revision: Mapped[int]
+    boundary: Mapped[dict[str, Any]] = mapped_column(Geometry("Polygon"))
+    origin: Mapped[PlotOrigin] = mapped_column(text_enum(PlotOrigin, "origin"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    author: Mapped[User | None] = relationship()
+
+
+class SiteFeature(Base):
+    """Something around the plot, with where it came from. Coordinates are always EPSG:4326."""
+
+    __tablename__ = "site_features"
+    __table_args__ = (
+        UniqueConstraint("project_id", "external_id"),
+        Index("ix_site_features_geometry", "geometry", postgresql_using="gist"),
+    )
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    kind: Mapped[FeatureKind] = mapped_column(text_enum(FeatureKind, "kind"))
+    name: Mapped[str] = mapped_column(String(160), server_default="")
+    geometry: Mapped[dict[str, Any]] = mapped_column(Geometry())
+    height_m: Mapped[float | None]  # None means unknown. Never filled with a guess
+    height_source: Mapped[HeightSource | None] = mapped_column(text_enum(HeightSource, "height_source"))
+    width_m: Mapped[float | None]
+    elevation_m: Mapped[float | None]
+    properties: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+
+    origin: Mapped[FeatureOrigin] = mapped_column(text_enum(FeatureOrigin, "origin"))
+    external_id: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(200))
+    licence: Mapped[str] = mapped_column(String(100), server_default="")
+    acquired_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    data_date: Mapped[datetime | None]
+    resolution_m: Mapped[float | None]
+    edited_at: Mapped[datetime | None]  # someone corrected it, so importing again leaves it alone
 
 
 class AuditLog(Base):

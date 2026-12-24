@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     mail_from: str
 
+    # Open data services. Each can be replaced by your own server without changing code.
+    external_user_agent: str = "climate-design-app/0.1"
+    geocoder_url: str = "https://photon.komoot.io/api/"
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    terrain_url: str = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
+    # Off until you have a provider whose terms allow your use. Example: https://tiles.example/{z}/{x}/{y}.jpg
+    imagery_tiles_url: str = ""
+    imagery_attribution: str = ""
+
     session_days: int = 14
     max_upload_bytes: int = 50 * 1024 * 1024
     download_link_seconds: int = 300
