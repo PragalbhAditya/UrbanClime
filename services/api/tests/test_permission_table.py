@@ -4,16 +4,24 @@ import pytest
 
 from app.auth.permissions import Action, Role, allowed
 
-FULL = {Action.VIEW, Action.EDIT, Action.CREATE, Action.ASSIGN, Action.ARCHIVE, Action.MANAGE_MEMBERS}
-MANAGER = {Action.VIEW, Action.EDIT, Action.CREATE, Action.ASSIGN}
+FULL = {
+    Action.VIEW,
+    Action.EDIT,
+    Action.SIMULATE,
+    Action.CREATE,
+    Action.ASSIGN,
+    Action.ARCHIVE,
+    Action.MANAGE_MEMBERS,
+}
+MANAGER = {Action.VIEW, Action.EDIT, Action.SIMULATE, Action.CREATE, Action.ASSIGN}
 
 EXPECTED = {
     # role: (rights without an assignment, rights when assigned to the project)
     Role.OWNER: (FULL, FULL),
     Role.ADMIN: (FULL, FULL),
     Role.PROJECT_MANAGER: (MANAGER, MANAGER),
-    Role.DESIGNER: (set(), {Action.VIEW, Action.EDIT}),
-    Role.ANALYST: (set(), {Action.VIEW}),
+    Role.DESIGNER: (set(), {Action.VIEW, Action.EDIT, Action.SIMULATE}),
+    Role.ANALYST: (set(), {Action.VIEW, Action.SIMULATE}),
     Role.VIEWER: (set(), {Action.VIEW}),
 }
 

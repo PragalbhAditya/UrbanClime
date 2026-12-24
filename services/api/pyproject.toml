@@ -14,8 +14,10 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "python-multipart>=0.0.37",
     "redis>=8.2.1",
+    "rq>=3.1.0",
     "shapely>=2.2.0",
     "sqlalchemy>=2.1.10",
+    "tzfpy>=2.2.0",
     "uvicorn>=0.58.0",
 ]
 
@@ -37,13 +39,21 @@ ignore = ["B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
 
+[[tool.mypy.overrides]]
+module = ["pvlib.*"]
+ignore_missing_imports = true
+
 [dependency-groups]
 dev = [
     "boto3-stubs>=1.45.8",
     "mypy>=2.5.0",
+    "pandas-stubs>=3.1.2.261202",
     "pyproj>=3.8.0",
     "pytest>=9.2.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
     "types-shapely>=2.2.0.20261224",
+]
+solar = [
+    "pvlib>=0.16.2",
 ]

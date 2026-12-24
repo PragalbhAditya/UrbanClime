@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Text, cast, func, select, text
 from sqlalchemy.orm import Session, joinedload
+from tzfpy import get_tz
 
 from app import library
 from app.audit import record
@@ -84,7 +85,7 @@ def check_scene(db: Session, project: Project, scene: Scene) -> dict[str, Any]:
     return data
 
 
-def _design(db: Session, project_id: uuid.UUID, design_id: uuid.UUID) -> Design:
+def find_design(db: Session, project_id: uuid.UUID, design_id: uuid.UUID) -> Design:
     design = db.scalar(select(Design).where(Design.id == design_id, Design.project_id == project_id))
     if design is None:
         raise HTTPException(404, "Design not found.")
@@ -195,7 +196,7 @@ def create(project_id: uuid.UUID, body: DesignIn, db: Db, user: CurrentUser) -> 
         raise HTTPException(409, f"A project can have up to {MAX_DESIGNS} designs.")
     source = None
     if body.copy_of:
-        source = latest_revision(db, _design(db, project_id, body.copy_of).id)
+        source = latest_revision(db, find_design(db, project_id, body.copy_of).id)
         scene = source.scene
     else:
         site = current_site(db, project_id)
@@ -227,7 +228,7 @@ def create(project_id: uuid.UUID, body: DesignIn, db: Db, user: CurrentUser) -> 
 @router.get("/projects/{project_id}/designs/{design_id}")
 def read(project_id: uuid.UUID, design_id: uuid.UUID, db: Db, user: CurrentUser) -> DesignDetailOut:
     require_project(db, user, project_id, Action.VIEW)
-    design = _design(db, project_id, design_id)
+    design = find_design(db, project_id, design_id)
     return _detail(design, latest_revision(db, design.id))
 
 
@@ -238,7 +239,7 @@ def save(
     project, _ = require_project(db, user, project_id, Action.EDIT)
     require_active(project)
     limit(f"design-save:{user.id}", 60, 60)
-    design = _design(db, project_id, design_id)
+    design = find_design(db, project_id, design_id)
     if design.archived_at:
         raise HTTPException(409, "This design is archived. Restore it to make changes.")
     if latest_revision(db, design.id).revision != body.base_revision:
@@ -264,7 +265,7 @@ def change(
 ) -> DesignOut:
     project, _ = require_project(db, user, project_id, Action.EDIT)
     require_active(project)
-    design = _design(db, project_id, design_id)
+    design = find_design(db, project_id, design_id)
     if body.name is not None:
         design.name = body.name
     if body.archived is not None and body.archived != (design.archived_at is not None):
@@ -278,7 +279,7 @@ def change(
 @router.get("/projects/{project_id}/designs/{design_id}/revisions")
 def revisions(project_id: uuid.UUID, design_id: uuid.UUID, db: Db, user: CurrentUser) -> Page[RevisionOut]:
     require_project(db, user, project_id, Action.VIEW)
-    design = _design(db, project_id, design_id)
+    design = find_design(db, project_id, design_id)
     mine = DesignRevision.design_id == design.id
     rows = db.scalars(
         select(DesignRevision)
@@ -305,7 +306,7 @@ def read_revision(
     project_id: uuid.UUID, design_id: uuid.UUID, revision: int, db: Db, user: CurrentUser
 ) -> DesignDetailOut:
     require_project(db, user, project_id, Action.VIEW)
-    design = _design(db, project_id, design_id)
+    design = find_design(db, project_id, design_id)
     row = db.scalar(
         select(DesignRevision)
         .where(DesignRevision.design_id == design.id, DesignRevision.revision == revision)
@@ -319,7 +320,7 @@ def read_revision(
 @router.get("/projects/{project_id}/designs/{design_id}/surroundings")
 def surroundings(project_id: uuid.UUID, design_id: uuid.UUID, db: Db, user: CurrentUser) -> SurroundingsOut:
     require_project(db, user, project_id, Action.VIEW)
-    scene = Scene.model_validate(latest_revision(db, _design(db, project_id, design_id).id).scene)
+    scene = Scene.model_validate(latest_revision(db, find_design(db, project_id, design_id).id).scene)
     return in_metres(db, project_id, scene.origin)
 
 
@@ -352,6 +353,7 @@ def in_metres(db: Session, project_id: uuid.UUID, origin: Origin) -> Surrounding
     )
     return SurroundingsOut(
         plot=json.loads(plot) if plot else None,
+        time_zone=get_tz(origin.longitude, origin.latitude) or "UTC",
         features=[
             NearbyOut(
                 id=r.id,

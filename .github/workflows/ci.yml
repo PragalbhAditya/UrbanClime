@@ -15,10 +15,10 @@ jobs:
       - run: docker compose up -d --wait db redis cache storage mail
       - working-directory: services/api
         run: |
-          uv sync --frozen
+          uv sync --frozen --all-groups
           uv run ruff check .
           uv run ruff format --check .
-          uv run mypy app
+          uv run mypy app worker
           uv run pytest -n 4
 
   web:

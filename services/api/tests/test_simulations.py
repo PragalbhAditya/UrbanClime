@@ -1,0 +1,314 @@
+import hashlib
+import json
+import signal
+import subprocess
+import tempfile
+from contextlib import contextmanager
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from rq import Queue
+from rq.job import Job
+
+from app import storage
+from app.models import JobStatus, Role, SimulationJob
+from tests.test_design import SCENE, new_design, put
+from tests.test_site import save
+from worker import __main__ as main
+from worker import run as worker
+
+SOLAR = {"engine": "solar", "dates": ["2026-06-21"], "step_minutes": 30, "cell_m": 5}
+
+
+@pytest.fixture
+def studio(person, project):
+    """Someone with a project, a plot and a saved house."""
+    asha = person()
+    campus = project(asha)
+    save(asha, campus)
+    design = new_design(asha, campus)
+    data = {**SCENE, "origin": design["scene"]["origin"]}
+    assert put(asha, campus, design, data).status_code == 200
+    return asha, campus, design
+
+
+def url(project, job=None, rest=""):
+    return f"/api/v1/projects/{project['id']}/simulations" + (f"/{job['id']}{rest}" if job else "")
+
+
+def start(person, project, design, status=201, **changes):
+    response = person.http.post(
+        url(project), json={"design_id": design["id"], "settings": {**SOLAR, **changes}}
+    )
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+@pytest.fixture
+def work(db, monkeypatch):
+    """Run a queued job here and now, as the worker container would."""
+
+    @contextmanager
+    def session():
+        yield db
+        db.commit()
+
+    monkeypatch.setattr(worker, "SessionLocal", session)
+    monkeypatch.setattr(worker, "POLL_S", 0.05)
+
+    def run(job):
+        worker.run(job["id"])
+        db.expire_all()
+        return db.get(SimulationJob, job["id"])
+
+    return run
+
+
+def test_a_simulation_runs_from_request_to_results(studio, work):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    assert (job["status"], job["design_revision"], job["engine"]) == ("queued", 2, "solar")
+
+    assert work(job).status == JobStatus.COMPLETED
+    done = asha.http.get(url(campus, job)).json()
+    assert done["status"] == "completed" and done["progress"] == 1
+    assert "pvlib" in done["engine_version"]
+    assert done["validation"] == "benchmarked"
+    assert done["started_at"] < done["finished_at"]
+    assert done["summary"]["frames"][0]["ground_mean_h"] > 5
+    assert any("clear" in a for a in done["assumptions"])
+    assert {o["name"] for o in done["outputs"]} == {"input.json", "surfaces.json", "direct_sun_hours.csv"}
+
+    grid = asha.http.get(url(campus, job, "/outputs/surfaces.json"))
+    assert grid.headers["content-type"] == "application/json"
+    assert grid.json()["variable"] == "direct_sun_hours"
+    table = asha.http.get(url(campus, job, "/outputs/direct_sun_hours.csv"))
+    assert "attachment" in table.headers["content-disposition"]
+    assert table.text.startswith("surface,kind,x_m")
+
+
+def test_the_input_is_frozen_when_the_job_is_made(studio, work, db):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    changed = {**SCENE, "origin": design["scene"]["origin"], "buildings": []}
+    assert put(asha, campus, design, changed, base=2).status_code == 200
+    work(job)
+    given = asha.http.get(url(campus, job, "/outputs/input.json"))
+    assert len(given.json()["scene"]["buildings"]) == 1
+    assert hashlib.sha256(given.content).hexdigest() == db.get(SimulationJob, job["id"]).input_sha256
+    used = given.json()["constructions"].values()
+    assert used and all(
+        layer["material_id"] in given.json()["materials"] for c in used for layer in c["layers"]
+    )
+
+
+def test_a_result_that_went_wrong_can_be_run_again_from_the_same_input(studio, work, db):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    assert asha.http.post(url(campus, job, "/retry")).status_code == 409  # it is still waiting
+    first = work(job)
+    again = asha.http.post(url(campus, job, "/retry"))
+    assert again.status_code == 201
+    second = db.get(SimulationJob, again.json()["id"])
+    assert (second.retry_of, second.input_sha256) == (first.id, first.input_sha256)
+    assert work(again.json()).summary == first.summary
+
+
+def test_a_waiting_job_can_be_cancelled_and_never_runs(studio, work):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    assert asha.http.post(url(campus, job, "/cancel")).json()["status"] == "cancelled"
+    assert work(job).status == JobStatus.CANCELLED
+    assert asha.http.post(url(campus, job, "/cancel")).status_code == 409
+
+
+def sleeper(monkeypatch, code):
+    """Replace the engine with a small program."""
+    monkeypatch.setattr(
+        worker, "command", lambda engine, given, out: [worker.sys.executable, "-c", code, out]
+    )
+
+
+def test_a_running_job_stops_when_cancelled(studio, work, db, monkeypatch):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    sleeper(monkeypatch, "import time; time.sleep(30)")
+    cancelled = []
+
+    def cancel_soon(seconds):
+        if not cancelled:
+            cancelled.append(asha.http.post(url(campus, job, "/cancel")).status_code)
+
+    monkeypatch.setattr(worker.time, "sleep", cancel_soon)
+    assert work(job).status == JobStatus.CANCELLED
+    assert cancelled == [200]
+
+
+@pytest.mark.parametrize(
+    "code,reason",
+    [
+        ("import time; time.sleep(30)", "longer than"),
+        ("raise SystemExit('secret /srv/path')", "stopped with an error"),
+        ("import sys, pathlib; pathlib.Path(sys.argv[1], 'result.json').write_text('{}')", "incomplete"),
+        ("import engine_that_is_missing", "engine_that_is_missing"),
+    ],
+)
+def test_an_engine_that_fails_is_reported_and_never_replaced(studio, work, monkeypatch, code, reason):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    monkeypatch.setattr(worker, "TIME_LIMIT_S", {"solar": 0.5})
+    sleeper(monkeypatch, code)
+    failed = work(job)
+    assert failed.status == JobStatus.FAILED
+    assert reason in failed.error
+    assert "/srv" not in failed.error
+    assert failed.summary == {}
+
+
+def test_the_engine_never_sees_passwords_or_keys(monkeypatch):
+    monkeypatch.setenv("S3_SECRET_KEY", "hidden")
+    monkeypatch.setenv("DATABASE_URL", "hidden")
+    assert "hidden" not in worker.surroundings_for_engine().values()
+
+
+def test_requests_the_engine_cannot_run_fail_with_its_reason(studio, work):
+    asha, campus, design = studio
+    failed = work(start(asha, campus, design, cell_m=0.25, dates=[f"2026-06-{d:02}" for d in range(1, 13)]))
+    assert failed.status == JobStatus.FAILED
+    assert "larger cell" in failed.error
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"dates": []}, {"dates": ["2026-13-01"]}, {"cell_m": 0}, {"step_minutes": 7}, {"engine": "made-up"},
+     {"dates": ["2026-06-21", "2026-06-21"]}],
+)  # fmt: skip
+def test_nonsense_settings_are_refused(studio, changes):
+    asha, campus, design = studio
+    start(asha, campus, design, status=422, **changes)
+
+
+@pytest.mark.parametrize(
+    "role,assigned,see,run",
+    [
+        (Role.PROJECT_MANAGER, False, 200, 201),
+        (Role.DESIGNER, True, 200, 201),
+        (Role.ANALYST, True, 200, 201),
+        (Role.VIEWER, True, 200, 403),
+        (Role.DESIGNER, False, 404, 404),
+        (Role.VIEWER, False, 404, 404),
+    ],
+)
+def test_simulations_follow_project_permissions(studio, person, join, assign, role, assigned, see, run):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    ravi = person("Ravi")
+    join(ravi, asha.organization_id, role)
+    if assigned:
+        assign(ravi, campus)
+    assert ravi.http.get(url(campus)).status_code == see
+    assert ravi.http.get(url(campus, job)).status_code == see
+    assert ravi.http.get(url(campus, job, "/outputs/input.json")).status_code == see
+    ask = {"design_id": design["id"], "settings": SOLAR}
+    assert ravi.http.post(url(campus), json=ask).status_code == run
+    assert ravi.http.post(url(campus, job, "/cancel")).status_code == (200 if run == 201 else run)
+    assert ravi.http.post(url(campus, job, "/retry")).status_code == run
+
+
+def test_a_job_cannot_be_reached_through_another_project(studio, project):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    other = project(asha, name="Other")
+    assert asha.http.get(url(other, job)).status_code == 404
+    assert asha.http.get(url(other, job, "/outputs/input.json")).status_code == 404
+    assert asha.http.post(url(other, job, "/cancel")).status_code == 404
+    ask = {"design_id": design["id"], "settings": SOLAR}
+    assert asha.http.post(url(other), json=ask).status_code == 404
+
+
+def test_one_organization_cannot_fill_the_queue(studio, monkeypatch):
+    asha, campus, design = studio
+    monkeypatch.setattr("app.routes.simulations.MAX_ACTIVE", 2)
+    start(asha, campus, design)
+    start(asha, campus, design)
+    assert "finish" in start(asha, campus, design, status=429)["detail"]
+
+
+def test_a_job_that_cannot_be_queued_says_so(studio, monkeypatch, db):
+    asha, campus, design = studio
+
+    def broken(*a, **k):
+        raise ConnectionError
+
+    monkeypatch.setattr("app.jobs.Queue.enqueue", broken)
+    response = asha.http.post(url(campus), json={"design_id": design["id"], "settings": SOLAR})
+    assert response.status_code == 503
+    [job] = asha.http.get(url(campus)).json()["items"]
+    assert job["status"] == "failed"
+
+
+def test_lists_can_be_narrowed_to_one_design(studio):
+    asha, campus, design = studio
+    start(asha, campus, design)
+    other = new_design(asha, campus, name="Option B")
+    of = lambda d: asha.http.get(url(campus), params={"design_id": d["id"]}).json()["total"]  # noqa: E731
+    assert (of(design), of(other)) == (1, 0)
+
+
+def test_results_are_kept_apart_in_storage(studio, work, db):
+    asha, campus, design = studio
+    job = start(asha, campus, design)
+    work(job)
+    key = f"simulations/{job['id']}/surfaces.json"
+    assert json.loads(storage.get(key).read())["unit"] == "h"
+
+
+def test_jobs_lost_in_a_crash_are_ended_or_queued_again(studio, db, monkeypatch):
+    from app.models import Engine, utcnow
+    from app.rate_limit import redis
+
+    asha, campus, design = studio
+    stuck, lost, waiting = (db.get(SimulationJob, start(asha, campus, design)["id"]) for _ in range(3))
+    stuck.status, stuck.started_at = JobStatus.RUNNING, utcnow() - timedelta(hours=2)
+    db.commit()
+    Job.fetch(str(lost.id), connection=redis).delete()
+
+    @contextmanager
+    def session():
+        yield db
+
+    monkeypatch.setattr(main, "SessionLocal", session)
+    main.tidy(Engine.SOLAR, redis)
+    db.expire_all()
+    assert (stuck.status, lost.status) == (JobStatus.FAILED, JobStatus.QUEUED)
+    assert Job.exists(str(lost.id), connection=redis)
+    queued = Queue("solar", connection=redis).job_ids
+    assert sorted(queued.count(str(j.id)) for j in (lost, waiting)) == [1, 1]
+
+
+def test_people_can_see_whether_an_engine_is_running(studio, monkeypatch):
+    asha, campus, _ = studio
+    assert asha.http.get(url(campus)).json()["engines"] == {"solar": False}
+    monkeypatch.setattr("app.jobs.Worker.count", lambda **k: 1)
+    assert asha.http.get(url(campus)).json()["engines"] == {"solar": True}
+
+
+def test_when_a_worker_dies_its_engine_is_stopped_and_the_job_fails(studio, db, monkeypatch):
+    asha, campus, design = studio
+    job = db.get(SimulationJob, start(asha, campus, design)["id"])
+    job.status = JobStatus.RUNNING
+    db.commit()
+
+    @contextmanager
+    def session():
+        yield db
+
+    monkeypatch.setattr(worker, "SessionLocal", session)
+    folder = Path(tempfile.mkdtemp(prefix=worker.folder_name(job.id)))
+    engine = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    (folder / "pid").write_text(str(engine.pid))
+    worker.abandoned(str(job.id))
+    db.expire_all()
+    assert (job.status, engine.wait(5), folder.exists()) == (JobStatus.FAILED, -signal.SIGKILL, False)
+    assert "coarser" in job.error

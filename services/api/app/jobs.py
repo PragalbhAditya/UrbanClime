@@ -1,0 +1,88 @@
+"""Putting simulations in the queue. The API never runs an engine and never imports one."""
+
+import hashlib
+import io
+import json
+import uuid
+from typing import Any
+
+from rq import Queue, Worker
+from sqlalchemy.orm import Session
+
+from app import storage
+from app.models import DesignRevision, Engine, Project, SimulationJob, SimulationOutput
+from app.rate_limit import redis
+from app.routes.designs import in_metres, load_library
+from app.scene import Scene, used_constructions
+
+TIME_LIMIT_S = {Engine.SOLAR: 900}
+
+
+def freeze(
+    db: Session, project: Project, revision: DesignRevision, settings: dict[str, Any]
+) -> dict[str, Any]:
+    """Everything an engine may use, copied, so later edits to the design or library can't alter a result."""
+    scene = Scene.model_validate(revision.scene)
+    around = in_metres(db, project.id, scene.origin)
+    known = load_library(db, project.organization_id)
+    used = used_constructions(scene).keys()
+    constructions = [c for c in known.constructions if c.id in used]
+    wanted = {layer.material_id for c in constructions for layer in c.layers}
+    wanted |= {o.material_id for o in scene.objects if o.shape != "tree"}
+    nearby = around.features if settings.get("include_surroundings") else []
+    return {
+        "format": 1,
+        "scene": scene.model_dump(mode="json"),
+        "constructions": {str(c.id): c.model_dump(mode="json") for c in constructions},
+        "materials": {str(m.id): m.model_dump(mode="json") for m in known.materials if m.id in wanted},
+        "plot": around.plot["coordinates"] if around.plot else None,
+        "neighbours": [f.model_dump(mode="json") for f in nearby],
+        "time_zone": around.time_zone,
+        "parameters": settings,
+    }
+
+
+def create(
+    db: Session,
+    project: Project,
+    revision: DesignRevision,
+    engine: Engine,
+    settings: dict[str, Any],
+    user_id: uuid.UUID,
+) -> SimulationJob:
+    content = json.dumps(freeze(db, project, revision, settings), separators=(",", ":")).encode()
+    job_id = uuid.uuid4()
+    key = f"simulations/{job_id}/input.json"
+    storage.put(key, io.BytesIO(content), len(content), "application/json")
+    digest = hashlib.sha256(content).hexdigest()
+    job = SimulationJob(
+        id=job_id,
+        project_id=project.id,
+        design_revision_id=revision.id,
+        engine=engine,
+        settings=settings,
+        input_key=key,
+        input_sha256=digest,
+        created_by=user_id,
+    )
+    job.outputs = [
+        SimulationOutput(name="input.json", storage_key=key, size_bytes=len(content), sha256=digest)
+    ]
+    db.add(job)
+    return job
+
+
+def enqueue(job: SimulationJob) -> None:
+    Queue(job.engine.value, connection=redis).enqueue(
+        "worker.run.run",
+        str(job.id),
+        job_id=str(job.id),
+        job_timeout=TIME_LIMIT_S[job.engine] + 120,  # the worker stops the engine itself, before this
+        result_ttl=0,
+        failure_ttl=24 * 3600,
+    )
+
+
+def engines() -> dict[Engine, bool]:
+    """Which engines have a worker running now."""
+    return {e: Worker.count(queue=Queue(e.value, connection=redis)) > 0 for e in Engine}

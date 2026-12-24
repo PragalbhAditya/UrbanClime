@@ -1,13 +1,31 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from app import library, scene
 from app.auth.permissions import Action
 from app.geometry import Measurements, Polygon, Shape
-from app.models import FeatureKind, FeatureOrigin, HeightSource, PlotOrigin, ProjectType, Role
+from app.models import (
+    Engine,
+    FeatureKind,
+    FeatureOrigin,
+    HeightSource,
+    JobStatus,
+    PlotOrigin,
+    ProjectType,
+    Role,
+    Validation,
+)
 
 Name = Annotated[
     str,
@@ -355,6 +373,7 @@ class SurroundingsOut(BaseModel):
 
     plot: dict[str, Any] | None
     features: list[NearbyOut]
+    time_zone: str
 
 
 Source = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
@@ -403,3 +422,64 @@ class LibraryOut(BaseModel):
     constructions: list[library.Construction]
     defaults: dict[str, uuid.UUID]  # constructions
     surfaces: dict[str, uuid.UUID]  # materials, by kind of site object
+
+
+# Simulations
+
+
+class SolarSettings(BaseModel):
+    """How long each surface can see the sun on each date, by geometry alone."""
+
+    engine: Literal["solar"]
+    dates: Annotated[list[date], Field(min_length=1, max_length=12)]
+    step_minutes: Literal[5, 10, 15, 30, 60] = 10
+    cell_m: Annotated[float, Field(ge=0.1, le=20, allow_inf_nan=False)] = 1
+    ground_margin_m: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] = 0
+    include_surroundings: bool = True
+
+    @field_validator("dates")
+    @classmethod
+    def different(cls, dates: list[date]) -> list[date]:
+        if len(set(dates)) != len(dates):
+            raise ValueError("Each date can be used once.")
+        return sorted(dates)
+
+
+class SimulationIn(BaseModel):
+    design_id: uuid.UUID
+    settings: SolarSettings
+
+
+class OutputOut(BaseModel):
+    name: str
+    size_bytes: int
+    sha256: str
+
+
+class SimulationOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    design_id: uuid.UUID
+    design_name: str
+    design_revision: int
+    engine: Engine
+    status: JobStatus
+    progress: float
+    settings: dict[str, Any]
+    engine_name: str
+    engine_version: str
+    validation: Validation
+    assumptions: list[str]
+    warnings: list[str]
+    summary: dict[str, Any]
+    error: str | None
+    retry_of: uuid.UUID | None
+    asked_by: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    outputs: list[OutputOut]
+
+
+class SimulationsOut(Page[SimulationOut]):
+    engines: dict[Engine, bool]  # whether a worker for it is running

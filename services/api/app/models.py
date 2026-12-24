@@ -101,6 +101,7 @@ class Base(DeclarativeBase):
         datetime: DateTime(timezone=True),
         dict[str, Any]: JSONB,
         list[dict[str, Any]]: JSONB,
+        list[str]: JSONB,
     }
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -355,3 +356,71 @@ class AuditLog(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
 
     user: Mapped[User | None] = relationship()
+
+
+class Engine(StrEnum):
+    SOLAR = "solar"
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    VALIDATING = "validating"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+ACTIVE = (JobStatus.QUEUED, JobStatus.VALIDATING, JobStatus.RUNNING)
+
+
+class Validation(StrEnum):
+    """How far to trust a result. `benchmarked`: this engine setup reproduces a published reference case."""
+
+    UNVALIDATED = "unvalidated"
+    BENCHMARKED = "benchmarked"
+    FIELD_VALIDATED = "field_validated"
+
+
+class SimulationOutput(Base):
+    __tablename__ = "simulation_outputs"
+    __table_args__ = (UniqueConstraint("job_id", "name"),)
+
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("simulation_jobs.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(100))
+    storage_key: Mapped[str] = mapped_column(String(200))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+
+
+class SimulationJob(Base):
+    """One run of one engine. The exact input is a stored file, so the run can be repeated and checked."""
+
+    __tablename__ = "simulation_jobs"
+    __table_args__ = (Index("ix_simulation_jobs_project_id_created_at", "project_id", "created_at"),)
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    design_revision_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("design_revisions.id", ondelete="RESTRICT")
+    )
+    engine: Mapped[Engine]
+    status: Mapped[JobStatus] = mapped_column(server_default=JobStatus.QUEUED.name)
+    settings: Mapped[dict[str, Any]]  # what was asked for
+    input_key: Mapped[str] = mapped_column(String(200))
+    input_sha256: Mapped[str] = mapped_column(String(64))
+    progress: Mapped[float] = mapped_column(server_default="0")
+    engine_name: Mapped[str] = mapped_column(String(120), server_default="")
+    engine_version: Mapped[str] = mapped_column(String(200), server_default="")
+    validation: Mapped[Validation] = mapped_column(server_default=Validation.UNVALIDATED.name)
+    assumptions: Mapped[list[str]] = mapped_column(server_default=text("'[]'::jsonb"))
+    warnings: Mapped[list[str]] = mapped_column(server_default=text("'[]'::jsonb"))
+    summary: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    error: Mapped[str | None] = mapped_column(Text)
+    retry_of: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("simulation_jobs.id", ondelete="SET NULL"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+
+    design_revision: Mapped[DesignRevision] = relationship()
+    author: Mapped[User | None] = relationship()
+    outputs: Mapped[list[SimulationOutput]] = relationship(order_by="SimulationOutput.name")

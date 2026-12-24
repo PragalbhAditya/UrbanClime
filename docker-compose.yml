@@ -55,7 +55,7 @@ services:
     build:
       context: services/api
       dockerfile: ../../infrastructure/docker/api.Dockerfile
-    environment:
+    environment: &settings
       ENVIRONMENT: ${ENVIRONMENT:-development}
       WEB_ORIGIN: ${STACK_WEB_ORIGIN:-http://localhost:8080}
       DATABASE_URL: postgresql+psycopg://urbanclime:${POSTGRES_PASSWORD}@db:5432/urbanclime
@@ -87,6 +87,24 @@ services:
       interval: 3s
       timeout: 5s
       retries: 30
+
+  # One worker per simulation engine, each with its own image and limits. Add more with --scale worker-solar=3
+  worker-solar:
+    build:
+      context: services/api
+      dockerfile: ../../infrastructure/docker/worker.Dockerfile
+      args: {ENGINE: solar}
+    environment: *settings
+    depends_on:
+      api: {condition: service_healthy}  # it creates the tables
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 2
 
   web:
     build:

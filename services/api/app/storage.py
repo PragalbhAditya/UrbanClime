@@ -50,6 +50,11 @@ def put(key: str, file: BinaryIO, size: int, content_type: str) -> None:
     )
 
 
+def get(key: str):
+    """A file's content, to be read once. It has read() and iter_chunks()."""
+    return _s3.get_object(Bucket=settings.s3_bucket, Key=key)["Body"]
+
+
 def delete(key: str) -> None:
     _s3.delete_object(Bucket=settings.s3_bucket, Key=key)
 

@@ -13,6 +13,7 @@ from app.models import Membership, Project, ProjectMember, Role, User
 class Action(StrEnum):
     VIEW = "view"
     EDIT = "edit"
+    SIMULATE = "simulate"
     CREATE = "create"
     ASSIGN = "assign"
     ARCHIVE = "archive"
@@ -20,12 +21,12 @@ class Action(StrEnum):
 
 
 _ALL = frozenset(Action)
-_MANAGER = frozenset({Action.VIEW, Action.EDIT, Action.CREATE, Action.ASSIGN})
+_MANAGER = frozenset({Action.VIEW, Action.EDIT, Action.SIMULATE, Action.CREATE, Action.ASSIGN})
 
 EVERY_PROJECT = {Role.OWNER: _ALL, Role.ADMIN: _ALL, Role.PROJECT_MANAGER: _MANAGER}
 ASSIGNED_ONLY = {
-    Role.DESIGNER: frozenset({Action.VIEW, Action.EDIT}),
-    Role.ANALYST: frozenset({Action.VIEW}),
+    Role.DESIGNER: frozenset({Action.VIEW, Action.EDIT, Action.SIMULATE}),
+    Role.ANALYST: frozenset({Action.VIEW, Action.SIMULATE}),
     Role.VIEWER: frozenset({Action.VIEW}),
 }
 
