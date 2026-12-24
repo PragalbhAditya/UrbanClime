@@ -643,6 +643,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organization_id}/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Library */
+        get: operations["read_library_api_v1_organizations__organization_id__library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Material */
+        post: operations["add_material_api_v1_organizations__organization_id__materials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/constructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Construction */
+        post: operations["add_construction_api_v1_organizations__organization_id__constructions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Designs */
+        get: operations["list_designs_api_v1_projects__project_id__designs_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_projects__project_id__designs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs/{design_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_projects__project_id__designs__design_id__get"];
+        /** Save */
+        put: operations["save_api_v1_projects__project_id__designs__design_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change */
+        patch: operations["change_api_v1_projects__project_id__designs__design_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs/{design_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revisions */
+        get: operations["revisions_api_v1_projects__project_id__designs__design_id__revisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs/{design_id}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Revision */
+        get: operations["read_revision_api_v1_projects__project_id__designs__design_id__revisions__revision__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs/{design_id}/surroundings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Surroundings */
+        get: operations["surroundings_api_v1_projects__project_id__designs__design_id__surroundings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/dashboard": {
         parameters: {
             query?: never;
@@ -710,6 +849,11 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * Blind
+         * @enum {string}
+         */
+        Blind: "none" | "interior" | "exterior";
         /** Body_upload_api_v1_projects__project_id__files_post */
         Body_upload_api_v1_projects__project_id__files_post: {
             /**
@@ -722,12 +866,71 @@ export interface components {
         BoundaryIn: {
             boundary: components["schemas"]["Polygon"];
         };
+        /** Building */
+        Building: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: [
+                number,
+                number
+            ];
+            /**
+             * Rotation Deg
+             * @default 0
+             */
+            rotation_deg: number;
+            /**
+             * Base M
+             * @default 0
+             */
+            base_m: number;
+            /** Storeys */
+            storeys: components["schemas"]["Storey"][];
+        };
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
             current_password: string;
             /** Password */
             password: string;
+        };
+        /** Construction */
+        Construction: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Layers
+             * @default []
+             */
+            layers: components["schemas"]["Layer"][];
+            /** U Value */
+            u_value: number;
+            /** Shgc */
+            shgc?: number | null;
+            /** Visible Transmittance */
+            visible_transmittance?: number | null;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /** Color */
+            color: string;
+            /**
+             * Built In
+             * @default true
+             */
+            built_in: boolean;
         };
         /** DashboardOut */
         DashboardOut: {
@@ -746,6 +949,87 @@ export interface components {
             recent_projects: components["schemas"]["ProjectOut"][];
             /** Recent Activity */
             recent_activity: components["schemas"]["ActivityOut"][];
+        };
+        /** DesignDetailOut */
+        DesignDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /** Note */
+            note: string;
+            /** Saved By */
+            saved_by: string | null;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Archived At */
+            archived_at: string | null;
+            scene: components["schemas"]["Scene"];
+        };
+        /** DesignIn */
+        DesignIn: {
+            /** Name */
+            name: string;
+            /** Copy Of */
+            copy_of?: string | null;
+        };
+        /** DesignOut */
+        DesignOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            /** Note */
+            note: string;
+            /** Saved By */
+            saved_by: string | null;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Archived At */
+            archived_at: string | null;
+        };
+        /** DesignPatch */
+        DesignPatch: {
+            /** Name */
+            name?: string | null;
+            /** Archived */
+            archived?: boolean | null;
         };
         /** EmailIn */
         EmailIn: {
@@ -868,6 +1152,31 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * Frame
+         * @enum {string}
+         */
+        Frame: "none" | "aluminium" | "steel" | "wood" | "upvc";
+        /** GlazingIn */
+        GlazingIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "glazing";
+            /** Name */
+            name: string;
+            /** U Value */
+            u_value: number;
+            /** Shgc */
+            shgc: number;
+            /** Visible Transmittance */
+            visible_transmittance: number;
+            /** Source */
+            source: string;
+            /** Color */
+            color: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -878,6 +1187,16 @@ export interface components {
          * @enum {string}
          */
         HeightSource: "user" | "tagged" | "estimated_from_levels";
+        /**
+         * Hvac
+         * @description What the thermal model is told. `None` means that side is off.
+         */
+        Hvac: {
+            /** Heating Setpoint C */
+            heating_setpoint_c?: number | null;
+            /** Cooling Setpoint C */
+            cooling_setpoint_c?: number | null;
+        };
         /** ImportIn */
         ImportIn: {
             /**
@@ -927,6 +1246,37 @@ export interface components {
              */
             expires_at: string;
         };
+        /** Layer */
+        Layer: {
+            /**
+             * Material Id
+             * Format: uuid
+             */
+            material_id: string;
+            /** Thickness M */
+            thickness_m: number;
+        };
+        /** LayerIn */
+        LayerIn: {
+            /**
+             * Material Id
+             * Format: uuid
+             */
+            material_id: string;
+            /** Thickness M */
+            thickness_m: number;
+        };
+        /** LibraryOut */
+        LibraryOut: {
+            /** Materials */
+            materials: components["schemas"]["Material"][];
+            /** Constructions */
+            constructions: components["schemas"]["Construction"][];
+            /** Defaults */
+            defaults: {
+                [key: string]: string;
+            };
+        };
         /** LineString */
         LineString: {
             /**
@@ -953,6 +1303,60 @@ export interface components {
             imagery_tiles_url: string | null;
             /** Imagery Attribution */
             imagery_attribution: string;
+        };
+        /** Material */
+        Material: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Conductivity */
+            conductivity?: number | null;
+            /** Density */
+            density?: number | null;
+            /** Specific Heat */
+            specific_heat?: number | null;
+            /** Thermal Resistance */
+            thermal_resistance?: number | null;
+            /** Solar Absorptance */
+            solar_absorptance: number;
+            /** Thermal Emittance */
+            thermal_emittance: number;
+            /** Source */
+            source: string;
+            /** Color */
+            color: string;
+            /**
+             * Built In
+             * @default true
+             */
+            built_in: boolean;
+        };
+        /** MaterialIn */
+        MaterialIn: {
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Conductivity */
+            conductivity: number;
+            /** Density */
+            density: number;
+            /** Specific Heat */
+            specific_heat: number;
+            /** Solar Absorptance */
+            solar_absorptance: number;
+            /** Thermal Emittance */
+            thermal_emittance: number;
+            /** Source */
+            source: string;
+            /** Color */
+            color: string;
         };
         /** MeOut */
         MeOut: {
@@ -1001,6 +1405,79 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
+        /** NearbyOut */
+        NearbyOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["FeatureKind"];
+            /** Name */
+            name: string;
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Height M */
+            height_m: number | null;
+            /** Width M */
+            width_m: number | null;
+            /** Elevation M */
+            elevation_m: number | null;
+        };
+        /** OpaqueIn */
+        OpaqueIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "opaque";
+            /** Name */
+            name: string;
+            /** Layers */
+            layers: components["schemas"]["LayerIn"][];
+            /** Color */
+            color: string;
+        };
+        /** Opening */
+        Opening: {
+            /** Id */
+            id: string;
+            kind: components["schemas"]["OpeningKind"];
+            /** Offset M */
+            offset_m: number;
+            /** Width M */
+            width_m: number;
+            /** Height M */
+            height_m: number;
+            /** Sill M */
+            sill_m: number;
+            /**
+             * Construction Id
+             * Format: uuid
+             */
+            construction_id: string;
+            /** @default none */
+            frame: components["schemas"]["Frame"];
+            /**
+             * Overhang M
+             * @default 0
+             */
+            overhang_m: number;
+            /**
+             * Fin M
+             * @default 0
+             */
+            fin_m: number;
+            /** @default none */
+            blind: components["schemas"]["Blind"];
+        };
+        /**
+         * OpeningKind
+         * @enum {string}
+         */
+        OpeningKind: "window" | "door";
         /** OrganizationIn */
         OrganizationIn: {
             /** Name */
@@ -1037,6 +1514,20 @@ export interface components {
             projects: number;
             /** Storage Bytes */
             storage_bytes: number;
+        };
+        /** Origin */
+        Origin: {
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+        };
+        /** Page[DesignOut] */
+        Page_DesignOut_: {
+            /** Items */
+            items: components["schemas"]["DesignOut"][];
+            /** Total */
+            total: number;
         };
         /** Page[FeatureOut] */
         Page_FeatureOut_: {
@@ -1084,6 +1575,13 @@ export interface components {
         Page_ProjectOut_: {
             /** Items */
             items: components["schemas"]["ProjectOut"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[RevisionOut] */
+        Page_RevisionOut_: {
+            /** Items */
+            items: components["schemas"]["RevisionOut"][];
             /** Total */
             total: number;
         };
@@ -1263,6 +1761,20 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** RevisionOut */
+        RevisionOut: {
+            /** Revision */
+            revision: number;
+            /** Note */
+            note: string;
+            /** Saved By */
+            saved_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * Role
          * @enum {string}
@@ -1271,6 +1783,80 @@ export interface components {
         /** RoleIn */
         RoleIn: {
             role: components["schemas"]["Role"];
+        };
+        /** Room */
+        Room: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** @default other */
+            use: components["schemas"]["RoomUse"];
+            /** Walls */
+            walls: components["schemas"]["Wall"][];
+            /**
+             * Floor Construction Id
+             * Format: uuid
+             */
+            floor_construction_id: string;
+            /**
+             * Roof Construction Id
+             * Format: uuid
+             */
+            roof_construction_id: string;
+            /**
+             * People
+             * @default 0
+             */
+            people: number;
+            /**
+             * Lighting W M2
+             * @default 0
+             */
+            lighting_w_m2: number;
+            /**
+             * Equipment W M2
+             * @default 0
+             */
+            equipment_w_m2: number;
+            /**
+             * Air Changes Per Hour
+             * @default 0.5
+             */
+            air_changes_per_hour: number;
+            /** @default {} */
+            hvac: components["schemas"]["Hvac"];
+        };
+        /**
+         * RoomUse
+         * @enum {string}
+         */
+        RoomUse: "bedroom" | "living" | "kitchen" | "bathroom" | "study" | "office" | "classroom" | "conference" | "laboratory" | "corridor" | "utility" | "stairs" | "lift" | "other";
+        /** Scene */
+        Scene: {
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            origin: components["schemas"]["Origin"];
+            /**
+             * Buildings
+             * @default []
+             */
+            buildings: components["schemas"]["Building"][];
+        };
+        /** SceneIn */
+        SceneIn: {
+            scene: components["schemas"]["Scene"];
+            /** Base Revision */
+            base_revision: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** Side */
         Side: {
@@ -1326,6 +1912,31 @@ export interface components {
              */
             created_at: string;
         };
+        /** Storey */
+        Storey: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Level */
+            level: number;
+            /** Height M */
+            height_m: number;
+            /** Rooms */
+            rooms: components["schemas"]["Room"][];
+        };
+        /**
+         * SurroundingsOut
+         * @description The plot and what is around it, in the design's own metres.
+         */
+        SurroundingsOut: {
+            /** Plot */
+            plot: {
+                [key: string]: unknown;
+            } | null;
+            /** Features */
+            features: components["schemas"]["NearbyOut"][];
+        };
         /** TokenIn */
         TokenIn: {
             /** Token */
@@ -1343,6 +1954,26 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Wall */
+        Wall: {
+            /** Id */
+            id: string;
+            /** Start */
+            start: [
+                number,
+                number
+            ];
+            /**
+             * Construction Id
+             * Format: uuid
+             */
+            construction_id: string;
+            /**
+             * Openings
+             * @default []
+             */
+            openings: components["schemas"]["Opening"][];
         };
     };
     responses: never;
@@ -2908,6 +3539,396 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_library_api_v1_organizations__organization_id__library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_material_api_v1_organizations__organization_id__materials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Material"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_construction_api_v1_organizations__organization_id__constructions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpaqueIn"] | components["schemas"]["GlazingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Construction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_designs_api_v1_projects__project_id__designs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DesignOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_projects__project_id__designs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_projects__project_id__designs__design_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_projects__project_id__designs__design_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_projects__project_id__designs__design_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revisions_api_v1_projects__project_id__designs__design_id__revisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RevisionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_revision_api_v1_projects__project_id__designs__design_id__revisions__revision__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+                revision: number;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    surroundings_api_v1_projects__project_id__designs__design_id__surroundings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurroundingsOut"];
                 };
             };
             /** @description Validation Error */

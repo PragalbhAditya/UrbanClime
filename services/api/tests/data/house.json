@@ -1,0 +1,235 @@
+{
+ "about": "Two rooms sharing part of one wall. The expected values were worked out by hand; the Python and TypeScript geometry must both match them.",
+ "scene": {
+  "schema_version": 1,
+  "origin": {
+   "longitude": 85.1435,
+   "latitude": 25.6175
+  },
+  "buildings": [
+   {
+    "id": "building-1",
+    "name": "House",
+    "position": [
+     10,
+     20
+    ],
+    "rotation_deg": 30,
+    "base_m": 0.45,
+    "storeys": [
+     {
+      "id": "storey-00",
+      "name": "Ground floor",
+      "level": 0,
+      "height_m": 3,
+      "rooms": [
+       {
+        "id": "living-1",
+        "name": "Living room",
+        "use": "living",
+        "walls": [
+         {
+          "id": "living-south",
+          "start": [
+           0,
+           0
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": [
+           {
+            "id": "window-1",
+            "kind": "window",
+            "offset_m": 1,
+            "width_m": 2,
+            "height_m": 1.2,
+            "sill_m": 0.9,
+            "construction_id": "a28294b5-63e6-5756-8818-9a1b02d5a28d",
+            "frame": "aluminium",
+            "overhang_m": 0.6,
+            "fin_m": 0,
+            "blind": "none"
+           }
+          ]
+         },
+         {
+          "id": "living-east",
+          "start": [
+           5,
+           0
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": [
+           {
+            "id": "door-0001",
+            "kind": "door",
+            "offset_m": 1.5,
+            "width_m": 0.9,
+            "height_m": 2.1,
+            "sill_m": 0,
+            "construction_id": "df1c931b-d2dc-5894-8ae2-851c33fdd72a",
+            "frame": "none",
+            "overhang_m": 0,
+            "fin_m": 0,
+            "blind": "none"
+           }
+          ]
+         },
+         {
+          "id": "living-north",
+          "start": [
+           5,
+           4
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": []
+         },
+         {
+          "id": "living-west",
+          "start": [
+           0,
+           4
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": []
+         }
+        ],
+        "floor_construction_id": "5366c541-9329-536f-88ab-55cd6de19801",
+        "roof_construction_id": "14dce5a1-e133-55b3-9574-15ee3689c455",
+        "people": 4,
+        "lighting_w_m2": 5,
+        "equipment_w_m2": 4,
+        "air_changes_per_hour": 1,
+        "hvac": {
+         "heating_setpoint_c": null,
+         "cooling_setpoint_c": 26
+        }
+       },
+       {
+        "id": "bedroom-1",
+        "name": "Bedroom",
+        "use": "bedroom",
+        "walls": [
+         {
+          "id": "bedroom-south",
+          "start": [
+           5,
+           0
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": []
+         },
+         {
+          "id": "bedroom-east",
+          "start": [
+           9,
+           0
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": []
+         },
+         {
+          "id": "bedroom-north",
+          "start": [
+           9,
+           3
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": []
+         },
+         {
+          "id": "bedroom-west",
+          "start": [
+           5,
+           3
+          ],
+          "construction_id": "2f3f26e9-ca48-5a9d-895a-55b82ec2aebc",
+          "openings": []
+         }
+        ],
+        "floor_construction_id": "5366c541-9329-536f-88ab-55cd6de19801",
+        "roof_construction_id": "14dce5a1-e133-55b3-9574-15ee3689c455",
+        "people": 2,
+        "lighting_w_m2": 5,
+        "equipment_w_m2": 2,
+        "air_changes_per_hour": 0.5,
+        "hvac": {
+         "heating_setpoint_c": null,
+         "cooling_setpoint_c": null
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "expected": {
+  "area_m2": {
+   "living-1": 20,
+   "bedroom-1": 12
+  },
+  "volume_m3": {
+   "living-1": 60,
+   "bedroom-1": 36
+  },
+  "facing_deg": {
+   "living-south": 150,
+   "living-east": 60,
+   "living-north": 330,
+   "living-west": 240
+  },
+  "beyond": {
+   "living-south": [
+    [
+     0,
+     5,
+     null
+    ]
+   ],
+   "living-east": [
+    [
+     0,
+     3,
+     "bedroom-west"
+    ],
+    [
+     3,
+     4,
+     null
+    ]
+   ],
+   "living-north": [
+    [
+     0,
+     5,
+     null
+    ]
+   ],
+   "living-west": [
+    [
+     0,
+     4,
+     null
+    ]
+   ],
+   "bedroom-south": [
+    [
+     0,
+     4,
+     null
+    ]
+   ],
+   "bedroom-west": [
+    [
+     0,
+     3,
+     "living-east"
+    ]
+   ]
+  },
+  "site_position_of_5_0": [
+   14.330127,
+   22.5
+  ]
+ }
+}

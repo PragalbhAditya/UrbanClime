@@ -1,9 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from app import library, scene
 from app.auth.permissions import Action
 from app.geometry import Measurements, Polygon, Shape
 from app.models import FeatureKind, FeatureOrigin, HeightSource, PlotOrigin, ProjectType, Role
@@ -295,3 +296,109 @@ class OrganizationUsageOut(BaseModel):
     members: int
     projects: int
     storage_bytes: int
+
+
+# Designs
+
+
+class DesignIn(BaseModel):
+    name: ProjectName
+    copy_of: uuid.UUID | None = None  # another design in the same project, to start from its latest version
+
+
+class DesignPatch(BaseModel):
+    name: ProjectName | None = None
+    archived: bool | None = None
+
+
+class DesignOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    name: str
+    revision: int
+    note: str
+    saved_by: str | None
+    saved_at: datetime
+    created_at: datetime
+    archived_at: datetime | None
+
+
+class DesignDetailOut(DesignOut):
+    scene: scene.Scene
+
+
+class SceneIn(BaseModel):
+    scene: scene.Scene
+    base_revision: Annotated[int, Field(ge=1)]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300, pattern=r"^[^\x00]*$")] = ""
+
+
+class RevisionOut(BaseModel):
+    revision: int
+    note: str
+    saved_by: str | None
+    created_at: datetime
+
+
+class NearbyOut(BaseModel):
+    id: uuid.UUID
+    kind: FeatureKind
+    name: str
+    geometry: dict[str, Any]  # GeoJSON shape, but in metres east and north of the design's origin
+    height_m: float | None
+    width_m: float | None
+    elevation_m: float | None
+
+
+class SurroundingsOut(BaseModel):
+    """The plot and what is around it, in the design's own metres."""
+
+    plot: dict[str, Any] | None
+    features: list[NearbyOut]
+
+
+Source = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
+class MaterialIn(BaseModel):
+    name: Name
+    category: Annotated[str, StringConstraints(pattern=r"^[a-z]{3,40}$")]
+    conductivity: Annotated[float, Field(ge=0.001, le=500)]
+    density: Annotated[float, Field(ge=1, le=25_000)]
+    specific_heat: Annotated[float, Field(ge=100, le=10_000)]
+    solar_absorptance: Annotated[float, Field(ge=0.01, le=0.99)]
+    thermal_emittance: Annotated[float, Field(ge=0.01, le=0.99)]
+    source: Source
+    color: Color
+
+
+class LayerIn(BaseModel):
+    material_id: uuid.UUID
+    thickness_m: Annotated[float, Field(ge=0.0005, le=3)]
+
+
+class OpaqueIn(BaseModel):
+    kind: Literal["opaque"]
+    name: Name
+    layers: Annotated[list[LayerIn], Field(min_length=1, max_length=10)]
+    color: Color
+
+
+class GlazingIn(BaseModel):
+    kind: Literal["glazing"]
+    name: Name
+    u_value: Annotated[float, Field(ge=0.1, le=7)]
+    shgc: Annotated[float, Field(gt=0, lt=1)]
+    visible_transmittance: Annotated[float, Field(gt=0, lt=1)]
+    source: Source
+    color: Color
+
+
+ConstructionIn = Annotated[OpaqueIn | GlazingIn, Field(discriminator="kind")]
+
+
+class LibraryOut(BaseModel):
+    materials: list[library.Material]
+    constructions: list[library.Construction]
+    defaults: dict[str, uuid.UUID]

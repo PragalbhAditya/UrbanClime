@@ -97,7 +97,11 @@ class Base(DeclarativeBase):
             "pk": "pk_%(table_name)s",
         }
     )
-    type_annotation_map = {datetime: DateTime(timezone=True), dict[str, Any]: JSONB}
+    type_annotation_map = {
+        datetime: DateTime(timezone=True),
+        dict[str, Any]: JSONB,
+        list[dict[str, Any]]: JSONB,
+    }
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -267,6 +271,75 @@ class SiteFeature(Base):
     data_date: Mapped[datetime | None]
     resolution_m: Mapped[float | None]
     edited_at: Mapped[datetime | None]  # someone corrected it, so importing again leaves it alone
+
+
+class Design(Base):
+    """One design alternative for a project. What it looks like is in its revisions."""
+
+    __tablename__ = "designs"
+    __table_args__ = (Index("ix_designs_project_id_updated_at", "project_id", "updated_at"),)
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(160))
+    copied_from: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("design_revisions.id", ondelete="SET NULL", use_alter=True)
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    archived_at: Mapped[datetime | None]
+
+
+class DesignRevision(Base):
+    """One saved version of a design. Rows never change, so a simulation can always be traced to its input."""
+
+    __tablename__ = "design_revisions"
+    __table_args__ = (UniqueConstraint("design_id", "revision"),)
+
+    design_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("designs.id", ondelete="RESTRICT"))
+    revision: Mapped[int]
+    scene: Mapped[dict[str, Any]]  # see app/scene.py
+    note: Mapped[str] = mapped_column(String(300), server_default="")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    author: Mapped[User | None] = relationship()
+
+
+class Material(Base):
+    """A material an organization added. Rows never change; the ones built in are in app/library.py."""
+
+    __tablename__ = "materials"
+    __table_args__ = (UniqueConstraint("organization_id", "name"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(40))
+    conductivity: Mapped[float | None]
+    density: Mapped[float | None]
+    specific_heat: Mapped[float | None]
+    thermal_resistance: Mapped[float | None]
+    solar_absorptance: Mapped[float]
+    thermal_emittance: Mapped[float]
+    source: Mapped[str] = mapped_column(String(500))
+    color: Mapped[str] = mapped_column(String(7))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class Construction(Base):
+    """Layers of material, or a glazing product, that an organization added. Rows never change."""
+
+    __tablename__ = "constructions"
+    __table_args__ = (UniqueConstraint("organization_id", "name"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(20))
+    layers: Mapped[list[dict[str, Any]]] = mapped_column(server_default=text("'[]'::jsonb"))
+    u_value: Mapped[float]
+    shgc: Mapped[float | None]
+    visible_transmittance: Mapped[float | None]
+    source: Mapped[str] = mapped_column(String(500))
+    color: Mapped[str] = mapped_column(String(7))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class AuditLog(Base):

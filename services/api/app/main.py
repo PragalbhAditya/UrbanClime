@@ -10,7 +10,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from app.config import settings
-from app.routes import admin, auth, dashboard, files, health, organizations, projects, sites
+from app.routes import admin, auth, dashboard, designs, files, health, organizations, projects, sites
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx2").setLevel(logging.WARNING)  # it logs what people search for
@@ -73,6 +73,6 @@ def unavailable(request: Request, error: RedisError) -> JSONResponse:
 
 
 api = APIRouter(prefix="/api/v1")
-for module in (health, auth, organizations, projects, files, sites, dashboard, admin):
+for module in (health, auth, organizations, projects, files, sites, designs, dashboard, admin):
     api.include_router(module.router)
 app.include_router(api)
