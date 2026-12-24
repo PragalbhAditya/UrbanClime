@@ -50,7 +50,7 @@ def given(tmp_path, buildings, objects=(), weather_text=None, **parameters):
     scene = {**copy.deepcopy(SCENE), "buildings": list(buildings), "objects": list(objects)}
     (folder / "input.json").write_text(json.dumps({
         "scene": scene, "constructions": constructions, "materials": {}, "plot": None, "neighbours": [],
-        "time_zone": "Asia/Kolkata", "parameters": asked,
+        "time_zone": "Asia/Kolkata", "weather": {"name": "Test year"}, "parameters": asked,
     }))  # fmt: skip
     if weather_text:
         (folder / "weather.epw").write_text(weather_text)

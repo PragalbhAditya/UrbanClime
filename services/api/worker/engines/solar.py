@@ -1,6 +1,5 @@
 """Direct sun and shadows. Geometry only: how long each place can see the sun, not how bright or hot it is."""
 
-import csv
 import json
 import math
 from collections.abc import Callable
@@ -13,6 +12,7 @@ import shapely
 from shapely.geometry import Polygon
 
 from app.scene import Scene
+from worker.engines import tables
 from worker.engines.shade import (
     MOST_CELLS,
     Cells,
@@ -158,16 +158,20 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
         ],
     }  # fmt: skip
     (out / "surfaces.json").write_text(json.dumps(result, separators=(",", ":")))
-    with (out / "direct_sun_hours.csv").open("w", newline="") as file:
-        rows = csv.writer(file)
-        rows.writerow(
-            ["surface", "kind", "x_m", "y_m", "z_m", *(f"direct_sun_hours_{f['label']}" for f in frames)]
-        )
-        for index, grid in enumerate(grids):
-            for n, point in enumerate(points[index]):
-                rows.writerow(
-                    [grid.id, grid.kind, *np.round(point, 3), *(round(float(d[index][n]), 3) for d in hours)]
-                )
+    tables.write(
+        out / "direct_sun_hours.csv",
+        ["surface", "kind", "x_m", "y_m", "z_m", *(f"direct_sun_hours_{f['label']}" for f in frames)],
+        (
+            [
+                grid.id,
+                grid.kind,
+                *np.round(point, 3).tolist(),
+                *(round(float(day[index][n]), 3) for day in hours),
+            ]
+            for index, grid in enumerate(grids)
+            for n, point in enumerate(points[index])
+        ),
+    )
     return {
         "engine": NAME, "engine_version": VERSION, "validation": "benchmarked",
         "outputs": ["surfaces.json", "direct_sun_hours.csv"],

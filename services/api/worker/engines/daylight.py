@@ -1,6 +1,5 @@
 """Daylight in rooms, calculated by Radiance: at one moment, or for every working hour of a year."""
 
-import csv
 import json
 import math
 import re
@@ -17,7 +16,7 @@ from shapely.geometry.base import BaseGeometry
 
 from app.scene import Building, Room, Scene, Storey, edges, stretches
 from app.weather import Weather, read_epw
-from worker.engines import radiance
+from worker.engines import radiance, tables
 from worker.engines.radiance import tool
 from worker.engines.shade import Cells, Surface, TooFine, floors, level, neighbours, placed
 from worker.engines.solar import sun_positions
@@ -395,7 +394,7 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
         frames, values = _moment(study, folder, progress)
         maps = {"daylight_illuminance": ("surfaces.json", "lx")}
         by_map = {"daylight_illuminance": values}
-        assumptions, extra = ASSUMPTIONS, {}
+        extra = {}
         if study.asked["sky"] == "clear":
             sky = "The sky is the CIE clear sky with sun, without clouds or this place's real haze."
         else:
@@ -422,7 +421,8 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
                 "mean_lux": round(float(lux.mean()), 1), "reach_m": _reach(study, index, autonomy >= 50),
             })  # fmt: skip
         frames = [{"label": "Year", "rooms": rooms}]
-        assumptions, extra = [*ASSUMPTIONS, *YEAR_ASSUMPTIONS], {"occupied_hours": len(hours)}
+        assumptions = [*ASSUMPTIONS, *YEAR_ASSUMPTIONS]
+        extra = {"occupied_hours": len(hours), "weather": study.data["weather"]["name"]}
 
     for variable, (file, unit) in maps.items():
         result = {
@@ -434,16 +434,20 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
             ],
         }  # fmt: skip
         (out / file).write_text(json.dumps(result, separators=(",", ":")))
-    with (out / "daylight.csv").open("w", newline="") as table:
-        rows = csv.writer(table)
-        columns = [(v, n, f["label"]) for v in maps for n, f in enumerate(frames)]
-        rows.writerow(
-            ["room", "x_m", "y_m", "z_m", *(f"{v} ({maps[v][1]}), {label}" for v, _, label in columns)]
-        )
-        for index, grid in enumerate(study.grids):
-            for n, point in enumerate(grid.points()):
-                cells = (round(float(by_map[v][frame][index][n]), 1) for v, frame, _ in columns)
-                rows.writerow([study.rooms[index][3].name, *np.round(point, 3), *cells])
+    columns = [(v, n, f"{v} ({maps[v][1]}), {f['label']}") for v in maps for n, f in enumerate(frames)]
+    tables.write(
+        out / "daylight.csv",
+        ["room", "x_m", "y_m", "z_m", *(title for _, _, title in columns)],
+        (
+            [
+                study.rooms[index][3].name,
+                *np.round(point, 3).tolist(),
+                *(round(float(by_map[v][frame][index][n]), 1) for v, frame, _ in columns),
+            ]
+            for index, grid in enumerate(study.grids)
+            for n, point in enumerate(grid.points())
+        ),
+    )
     return {
         "engine": NAME, "engine_version": radiance.VERSION, "validation": "benchmarked",
         "outputs": [*(file for file, _ in maps.values()), "daylight.csv"],
