@@ -19,6 +19,7 @@ from shapely.ops import unary_union
 from app.scene import (
     Block,
     Building,
+    Room,
     Scene,
     Storey,
     Strip,
@@ -31,6 +32,7 @@ from app.scene import (
 )
 
 MOST_CELLS = 2_000_000  # in all grids together, empty cells included
+FRAME_M = 0.06  # width of a window's frame, all round
 SKIN = 0.01  # sample points sit this far off their surface, in metres
 
 
@@ -168,6 +170,29 @@ def solid(storey: Storey, thickness: dict[str, float]) -> BaseGeometry:
         if thickness.get(str(wall.construction_id), 0) > 0
     ]
     return unary_union([*rooms, *walls])
+
+
+def interiors(storey: Storey, thickness: dict[str, float]) -> dict[str, BaseGeometry]:
+    """The clear floor of every room: its outline less the walls that stand on it."""
+    walls = unary_union(
+        [
+            LineString([a, b]).buffer(thickness[str(wall.construction_id)] / 2, cap_style="square")
+            for room in storey.rooms
+            for wall, a, b in edges(room)
+            if thickness.get(str(wall.construction_id), 0) > 0
+        ]
+    )
+    return {room.id: outline(room).difference(walls) for room in storey.rooms}
+
+
+def ceiling_height(building: Building, storey: Storey, room: Room, thickness: dict[str, float]) -> float:
+    """From floor to ceiling. The slab above takes its thickness from the top of the storey."""
+    above = next((s for s in building.storeys if s.level == storey.level + 1), None)
+    over = [r for r in above.rooms if outline(r).intersection(outline(room)).area > 0.01] if above else []
+    slabs = [thickness.get(str(r.floor_construction_id), 0) for r in over] or [
+        thickness.get(str(room.roof_construction_id), 0)
+    ]
+    return max(storey.height_m - max(slabs), storey.height_m / 2)
 
 
 def floors(building: Building) -> list[tuple[Storey, float]]:

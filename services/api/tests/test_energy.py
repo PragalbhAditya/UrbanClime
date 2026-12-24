@@ -5,6 +5,8 @@ import csv
 import json
 import math
 import os
+import subprocess
+import sys
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -14,8 +16,8 @@ import pandas as pd
 import pytest
 
 from app import library
-from worker.engines import energy, energyplus
-from worker.engines.solar import sun_positions
+from worker.engines import energy, energyplus, exposure, shade
+from worker.engines.solar import direction, sun_positions
 
 LATITUDE, LONGITUDE = 25.6, 85.15
 AIR = 1.2041 * 1006  # J/(m³K), for air at 20 °C and sea level
@@ -239,7 +241,7 @@ def settled(values):
 
 def model_of(tmp_path, *args, **kwargs):
     study = energy.Study.load(given(tmp_path, *args, **kwargs))
-    return energyplus.write(study.data, study.scene, study.thickness, study.weather)
+    return energyplus.describe(study.data, study.scene, study.thickness, study.weather)[0]
 
 
 # What comes out
@@ -420,12 +422,33 @@ def test_every_room_is_closed_and_has_the_right_size(tmp_path):
         faces = np.array([vector(p) for p in mine])
         # What faces one way must face back the other way, or there is a gap.
         assert np.abs(faces.sum(0)).max() < 1e-3, one["name"]
-        inside = (
-            sum(p.mean(0) @ f if len(p) in (3, 4) else p[0] @ f for p, f in zip(mine, faces, strict=True)) / 3
-        )
         x, y = np.array([w["start"] for w in one["walls"]]).T
         area = abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2
-        assert inside == pytest.approx(area * 3, rel=1e-3), one["name"]
+        floors = faces[(faces[:, 2] < 0) & (np.abs(faces[:, :2]).max(1) < 1e-6)]
+        assert -floors[:, 2].sum() == pytest.approx(area, rel=1e-3), one["name"]
+        heights = np.concatenate(mine)[:, 2]
+        assert heights.max() - heights.min() == pytest.approx(3), one["name"]
+
+
+def test_no_wall_stands_in_the_light_of_another(tmp_path):
+    """The sheets that dim a wall would dim what is behind them too. So every wall is in line or behind."""
+    model = model_of(tmp_path, tangle())["BuildingSurface:Detailed"].values()
+    walls = [
+        corners(s)
+        for s in model
+        if s["outside_boundary_condition"] == "Outdoors" and s["surface_type"] == "Wall"
+    ]
+    assert len(walls) > 15
+    for one in walls:
+        ahead = vector(one) / np.linalg.norm(vector(one))
+        for other in walls:
+            assert ((other - one[0]) @ ahead).max() < 1e-3
+    roofs = [corners(s) for s in model if s["surface_type"] == "Roof"]
+    for low in roofs:
+        for high in roofs:
+            rise = high[0, 2] - low[0, 2]
+            if rise > 0:
+                assert np.linalg.norm(high[:, None, :2] - low[None, :, :2], axis=2).min() > 50 * rise
 
 
 def test_shared_surfaces_match_from_both_sides(tmp_path):
@@ -631,6 +654,73 @@ def test_things_outside_shade(tmp_path):
     assert behind < 0.01 * open_sky
     beside = calculate(tmp_path, house, climate=climate, neighbours=[nearby])[1]["solar_gain"]["Sunny"][noon]
     assert beside < 0.01 * open_sky
+
+
+def block(y, height, x=(-30, 30), deep=6):
+    """A neighbour whose near side is `y` metres north of the origin, so below 0 for one in the south."""
+    ring = [[x[0], y - deep], [x[1], y - deep], [x[1], y], [x[0], y], [x[0], y - deep]]
+    return {"kind": "building", "height_m": height, "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+
+CITY = [
+    block(y, h, x=(x, x + 12), deep=12)
+    for y, h in [(-12, 6), (-40, 9), (-70, 30), (-100, 12), (-130, 25)]
+    for x in range(-90, 90, 18)
+]
+WOOD = [
+    tree(0.3, id=f"tree-{n:04}", position=[-40 + 9 * (n % 10), -10 - 9 * (n // 10)], height_m=9)
+    for n in range(100)
+]
+
+
+@pytest.mark.parametrize("around", [{"neighbours": CITY}, {"objects": WOOD[:10]}, {"objects": WOOD}])
+def test_a_crowded_site_shades_as_it_should(tmp_path, around):
+    """Left to work out shadows itself, EnergyPlus gives up on these and halves the sun by mistake."""
+    climate, _ = clear()
+    house = building([sunny_room()], base=0)
+    open_sky = calculate(tmp_path, house, climate=climate)[1]["solar_gain"]["Sunny"]
+    result, hourly = calculate(tmp_path, house, climate=climate, **around)
+    assert result["warnings"] == []
+    # The share of sunlight that reaches a hundred points of the glass, from the engine for sun and shade
+    along, up = np.meshgrid(np.linspace(1.1, 2.9, 10), np.linspace(1, 2, 10))
+    glass = np.column_stack([along.ravel(), np.full(100, -0.01), up.ravel()])
+    study = energy.Study.load(tmp_path / "in")
+    prisms, crowns = shade.on_site(study.scene)
+    prisms += shade.neighbours(study.data["neighbours"])[0]
+    off = []
+    for date in (day(12, 21), day(3, 21), day(10, 10)):
+        quarters = pd.Timestamp("2025-01-01", tz="Etc/GMT-5") + pd.to_timedelta(
+            (np.arange(date.start * 4, date.stop * 4) + 0.5) / 4, unit="h"
+        )
+        sun = sun_positions(quarters, LATITUDE, LONGITUDE)
+        lit = [
+            shade.arriving(glass, direction(azimuth, altitude), prisms, crowns).mean()
+            for altitude, azimuth in sun[["altitude", "azimuth"]].to_numpy()
+        ]
+        exact = np.array(lit).reshape(24, 4).mean(1)
+        seen = open_sky[date] > 100  # hours with enough sun to tell
+        assert seen.sum() > 5
+        off += list(hourly["solar_gain"]["Sunny"][date][seen] / open_sky[date][seen] - exact[seen])
+    assert np.abs(off).max() < 0.2 and np.abs(off).mean() < 0.04
+
+
+@pytest.mark.parametrize("ours", [True, False])
+def test_the_sky_seen_past_a_long_wall(tmp_path, ours):
+    """Past a very long wall that rises to an angle b, an upright window sees 1 - sin(b) of its open sky.
+
+    When the wall is part of the design, the window's building shades it in turn. That must not count twice.
+    """
+    dull = weather(air=20, direct=0, diffuse=lambda n: 200 * (8 <= n % 24 < 16), sky=400)
+    window_at = {0: [window(199, 2, 0.9, 1.2)]}
+    house = building([room("Long", rectangle(-200, 0, 400, 5), window_at, wall=THIN)], base=0, height=9)
+    opposite = building([room("Wall", rectangle(-200, 0, 400, 5), wall=THIN)], base=0, height=9, at=(0, -15), key="0002")  # fmt: skip  # noqa: E501
+    _, alone = calculate(tmp_path, house, climate=dull)
+    if ours:
+        _, faced = calculate(tmp_path, house, opposite, climate=dull)
+    else:
+        _, faced = calculate(tmp_path, house, climate=dull, neighbours=[block(-10, 9, x=(-200, 200))])
+    seen = faced["solar_gain"]["Long"].sum() / alone["solar_gain"]["Long"].sum()
+    assert seen == pytest.approx(1 - math.sin(math.atan2(9 - 1.5, 10)), abs=0.04)
 
 
 def test_buildings_shade_one_another(tmp_path):
@@ -914,6 +1004,14 @@ def test_months_add_up_to_the_year(tmp_path):
     )
 
 
+def test_it_runs_without_what_the_other_engines_need():
+    """Each engine has its own image, with only its own programs."""
+    without = "import sys; sys.modules |= {'pyradiance': None}"
+    code = f"{without}; import worker.engines.energy"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
 # What can't be done
 
 
@@ -931,8 +1029,10 @@ def test_unusable_designs_are_refused(tmp_path):
 
 def test_what_energyplus_says_when_it_fails_reaches_our_log(tmp_path):
     study = energy.Study.load(given(tmp_path, building([room("Room", rectangle(0, 0, 4, 5))])))
-    model = energyplus.write(study.data, study.scene, study.thickness, study.weather)
+    model, lit, _ = energyplus.describe(study.data, study.scene, study.thickness, study.weather)
     model["BuildingSurface:Detailed"]["S0"]["construction_name"] = "NOWHERE"
+    (tmp_path / "work").mkdir()
+    exposure.save(lit, tmp_path / "work" / energyplus.SUNLIGHT)
     with pytest.raises(energyplus.EnergyPlusFailed, match="NOWHERE"):
         energyplus.run(
             model, (tmp_path / "in/weather.epw").read_text(), tmp_path / "work", lambda share: None

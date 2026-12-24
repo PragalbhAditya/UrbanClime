@@ -18,7 +18,18 @@ from app.scene import Building, Room, Scene, Storey, edges, stretches
 from app.weather import Weather, read_epw
 from worker.engines import radiance, tables
 from worker.engines.radiance import tool
-from worker.engines.shade import Cells, Surface, TooFine, floors, level, neighbours, placed
+from worker.engines.shade import (
+    FRAME_M,
+    Cells,
+    Surface,
+    TooFine,
+    ceiling_height,
+    floors,
+    interiors,
+    level,
+    neighbours,
+    placed,
+)
 from worker.engines.solar import sun_positions
 
 NAME = "Radiance"
@@ -32,7 +43,7 @@ QUALITY = {"quick": (4, 2048), "standard": (6, 8192), "fine": (8, 32_768)}
 
 ASSUMPTIONS = [
     "Rooms are empty and glass is clean. Doors are closed and blinds are open.",
-    f"Window frames are {radiance.FRAME_M * 100:.0f} cm wide. Windows without a frame are all glass.",
+    f"Window frames are {FRAME_M * 100:.0f} cm wide. Windows without a frame are all glass.",
     "The ground is flat. Nearby buildings, walls and roofs outside reflect the same share of light.",
     "Colours are neutral: the share of light reflected is what was entered, not measured on your materials.",
 ]
@@ -71,7 +82,7 @@ class Study:
                 wanted = [room for room in storey.rooms if room.id in asked["room_ids"]]
                 if not wanted:
                     continue
-                inside = radiance.interiors(storey, thickness)
+                inside = interiors(storey, thickness)
                 for room in wanted:
                     grid = None
                     if not inside[room.id].is_empty:
@@ -125,7 +136,7 @@ def validate(folder: Path) -> list[str]:
     if sum(int(grid.keep.sum()) for grid in study.grids) > MOST_POINTS:
         return ["That is too many points. Choose a larger cell or fewer rooms."]
     if any(
-        study.asked["plane_m"] >= radiance.ceiling_height(building, storey, room, study.thickness)
+        study.asked["plane_m"] >= ceiling_height(building, storey, room, study.thickness)
         for building, storey, _, room in study.rooms
     ):
         return ["The height to measure at is above the ceiling."]

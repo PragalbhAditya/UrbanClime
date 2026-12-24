@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import shapely
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -42,24 +42,23 @@ from app.scene import (
     to_site,
 )
 from app.weather import HOURS, Weather, read_epw
-from worker.engines import radiance
-from worker.engines.shade import Crown, floors, neighbours, on_site, placed
+from worker.engines.exposure import OPEN, STEPS, Face, Light
+from worker.engines.shade import FRAME_M, SKIN, ceiling_height, floors, interiors, neighbours, obstacles
 
 VERSION = "26.2.0"
 HOME = Path(os.environ.get("ENGINE_ENERGYPLUS", "/opt/energyplus"))
 
-STEPS = 4  # an hour. Quarter hours fit every clock in the world.
+SUNLIGHT = "sunlight.csv"
+FAR_M = 5000
 PLINTH_M = 1.5  # a lowest floor up to this high stands on filled earth, higher ones have air below
 GAP_M = 0.01  # left around an opening that would fill its whole wall
-LOW_SUN = math.tan(math.radians(5))  # things that stay below this angle from the design are left out
-MOST_SHADES = 2000
 
 # How much a frame resists heat between its faces, m²K/W
 METAL = 1 / 56.4  # the frame in EnergyPlus's dataset Window5DataFile
 FRAMES = {
     "aluminium": METAL,
     "steel": METAL,
-    "wood": radiance.FRAME_M / 0.144,  # timber as in our library, as deep as the frame is wide
+    "wood": FRAME_M / 0.144,  # timber as in our library, as deep as the frame is wide
     # From a U-value of 2.2 often quoted from ISO 10077-1, which we have not been able to check.
     "upvc": 1 / 2.2 - library.R_INSIDE - library.R_OUTSIDE,
 }
@@ -126,6 +125,8 @@ class Model:
     thickness: dict[str, float]
     objects: dict[str, dict[str, dict]] = field(default_factory=lambda: defaultdict(dict))
     warnings: list[str] = field(default_factory=list)
+    faces: list[Face] = field(default_factory=list)
+    rows: dict[int, float] = field(default_factory=lambda: defaultdict(float))
 
     def add(self, kind: str, name: str, **fields) -> str:
         self.objects[kind][name] = fields
@@ -200,15 +201,6 @@ class Model:
         )
         return names
 
-    def shade(self, corners: Iterable[Point], through: float = 0) -> None:
-        fields = {}
-        if through > 0:
-            fields["transmittance_schedule_name"] = self._once(
-                "Schedule:Constant", f"Lets through {through:.4f}", schedule_type_limits_name="ANY",
-                hourly_value=through,
-            )  # fmt: skip
-        self.number("Shading:Building:Detailed", "H", vertices=_vertices(corners), **fields)
-
 
 def _vertices(corners: Iterable[Point]) -> list[dict]:
     return [
@@ -220,11 +212,11 @@ def zones(scene: Scene, thickness: dict[str, float]) -> list[Zone]:
     found = []
     for building in scene.buildings:
         for storey, low in floors(building):
-            inside = radiance.interiors(storey, thickness)
+            inside = interiors(storey, thickness)
             for room in storey.rooms:
                 # A room that its own walls fill is as large as its outline.
                 area = inside[room.id].area or outline(room).area
-                tall = radiance.ceiling_height(building, storey, room, thickness)
+                tall = ceiling_height(building, storey, room, thickness)
                 found.append(Zone(building, storey, low, room, area, area * tall))
     return found
 
@@ -292,7 +284,10 @@ def _surfaces(model: Model, found: list[Zone]) -> None:
                 top = low + storey.height_m
                 for piece in pieces(shape.difference(covered)):
                     made = model.construction(room.roof_construction_id)
-                    model.surface(mine, "Roof", made, _level(building, piece, top), "Outdoors")
+                    # Moved aside by its height, so that no roof's sheets hang over a lower roof: see _apart
+                    corners = [(x + 100 * top, y, z) for x, y, z in _level(building, piece, top)]
+                    model.surface(mine, "Roof", made, corners, "Outdoors")
+                    model.faces.append(_roof_face(building, piece, top, corners))
 
 
 def _lowest(model: Model, building, room: Room, mine: int, piece: Polygon, low: float, footing) -> None:
@@ -342,9 +337,15 @@ def _walls(model: Model, numbers: dict[str, int], number: int, zone: Zone) -> No
                     model.surface(number, "Wall", made, corners, "Ground")
                     continue
                 made = model.construction(wall.construction_id)
+                apart = _apart(model, place, part)
+                corners = _upright(apart(part.start_m), apart(part.end_m), low, high)
                 name = model.surface(number, "Wall", made, corners, "Outdoors")
+                holes = [_hole(o, o.offset_m, part, storey) for o in openings]
+                whole = (part.start_m, part.end_m, 0, storey.height_m)
+                face = model.thickness.get(str(wall.construction_id), 0) / 2
+                model.faces.append(_upright_face(place, apart, low, whole, holes, front=face))
                 for opening in openings:
-                    _outside(model, number, name, zone, wall, opening, part, place)
+                    _outside(model, number, name, zone, wall, opening, part, place, apart)
             elif numbers[part.room_id] > number:
                 pair = (number, numbers[part.room_id])
                 names = model.pair(pair, ("Wall", "Wall"), wall.construction_id, corners)
@@ -400,7 +401,7 @@ def _frame(model: Model, base: str, opening: Opening, hole, place) -> tuple[floa
     """
     left, right, bottom, top = hole
     wide, tall = right - left, top - bottom
-    glass = max(wide - 2 * radiance.FRAME_M, 0) * max(tall - 2 * radiance.FRAME_M, 0)
+    glass = max(wide - 2 * FRAME_M, 0) * max(tall - 2 * FRAME_M, 0)
     strip = min((wide * tall - glass) / tall / 2, 0.45 * wide)
     layer = model._once(
         "Material:NoMass",
@@ -428,16 +429,18 @@ def _pane(model: Model, base: str, made: str, corners: list[Point], *, solid: bo
 
 
 def _outside(
-    model: Model, number: int, base: str, zone: Zone, wall: Wall, opening: Opening, part, place
+    model: Model, number: int, base: str, zone: Zone, wall: Wall, opening: Opening, part, place, apart
 ) -> None:
-    """A window or door to the outdoors, with its blind and what shades it."""
+    """A window or door to the outdoors, with its blind."""
     solid = _solid(model, opening.construction_id)
-    left, right, bottom, top = _hole(opening, opening.offset_m, part, zone.storey)
+    left, right, bottom, top = hole = _hole(opening, opening.offset_m, part, zone.storey)
+    face = model.thickness.get(str(wall.construction_id), 0) / 2
+    model.faces.append(_upright_face(place, apart, zone.low, hole, depth=face))
     bottom, top = zone.low + bottom, zone.low + top
     if not solid and opening.frame != "none":
-        left, right = _frame(model, base, opening, (left, right, bottom, top), place)
+        left, right = _frame(model, base, opening, (left, right, bottom, top), apart)
     made = model.construction(opening.construction_id)
-    pane = _pane(model, base, made, _upright(place(left), place(right), bottom, top), solid=solid)
+    pane = _pane(model, base, made, _upright(apart(left), apart(right), bottom, top), solid=solid)
     if not solid and opening.blind != "none":
         cloth = model._once("WindowMaterial:Shade", "Blind", **BLIND)
         model.number(
@@ -446,82 +449,108 @@ def _outside(
             shading_control_type="OnIfHighSolarOnWindow", setpoint=BLIND_SUN_W_M2,
             fenestration_surfaces=[{"fenestration_surface_name": pane}],
         )  # fmt: skip
-    # The glass sits in the middle of the wall, so the wall's own thickness shades it too.
-    face = model.thickness.get(str(wall.construction_id), 0) / 2
-    left, right = opening.offset_m, opening.offset_m + opening.width_m
-    low, high = zone.low + opening.sill_m, zone.low + opening.sill_m + opening.height_m
-    (px, py), (qx, qy) = place(left), place(right)
-    long = math.hypot(qx - px, qy - py)
-    out = (qy - py) / long, (px - qx) / long
-
-    def forward(point: tuple[float, float], depth: float) -> tuple[float, float]:
-        return point[0] + out[0] * depth, point[1] + out[1] * depth
-
-    p, q = (px, py), (qx, qy)
-    if (deep := face + opening.overhang_m) > GAP_M:
-        model.shade([(*p, high), (*forward(p, deep), high), (*forward(q, deep), high), (*q, high)])
-    if (deep := face + opening.fin_m) > GAP_M:
-        for side in (p, q):
-            model.shade(_upright(side, forward(side, deep), low, high))
 
 
-def _sides(shape: BaseGeometry, low: float, high: float) -> Iterator[list[Point]]:
-    for part in shapely.get_parts(shape):
-        for ring in (part.exterior, *part.interiors):
-            for a, b in pairwise(ring.coords):
-                if math.dist(a, b) > 0.01:
-                    yield _upright(a[:2], b[:2], low, high)
+# Sun and sky
 
 
-def _around(model: Model, scene: Scene, nearby: list[dict]) -> None:
-    """Everything outside that casts a shadow, except the buildings of the design, which already do."""
-    built = unary_union([placed(b, outline(r)) for b in scene.buildings for s in b.storeys for r in s.rooms])
-    blocks, crowns = on_site(scene)
-    near, trees, warnings = neighbours(nearby)
-    model.warnings += warnings
-    # How tall each thing looks, its faces, and the light through each face
-    faces: list[tuple[float, list[list[Point]], float]] = []
-    for thing in [*blocks, *near]:
-        if thing.high <= 0:
-            continue
-        # Sunlight that meets a solid thing always meets a side of it, unless it can pass below.
-        shape = thing.shape.simplify(0.2)
-        sides = list(_sides(shape, thing.low, thing.high))
-        if thing.low > 0:
-            sides += [[(x, y, thing.high) for x, y in p.exterior.coords[:-1]] for p in pieces(shape)]
-        faces.append((thing.high / max(built.distance(thing.shape), 0.1), sides, 0))
-    for crown in [*crowns, *trees]:
-        away = max(built.distance(shapely.Point(crown.x, crown.y)), 0.1)
-        faces.append(((crown.z + crown.up) / away, _leaves(crown), math.sqrt(crown.through)))
-    count, left_out = 0, 0
-    for tall, sides, through in sorted(faces, key=lambda f: -f[0]):
-        if tall < LOW_SUN:
-            continue
-        if count + len(sides) > MOST_SHADES:
-            left_out += 1
-            continue
-        count += len(sides)
-        for side in sides:
-            model.shade(side, through)
-    if left_out:
-        model.warnings.append(
-            f"{left_out} of the things around the design were left out, because there are too many. The most "
-            "prominent were kept."
-        )
+def _apart(model: Model, place, part) -> Callable[[float], tuple[float, float]]:
+    """Where a stretch of outside wall stands in the model: far out, in a row with all that face its way.
 
-
-def _leaves(crown: Crown) -> list[list[Point]]:
-    """A crown as an upright shape with eight sides, as wide and with as much leaf as the ellipsoid.
-
-    Sunlight crosses exactly two faces of a closed shape, so each lets through the square root of the crown's.
+    Every wall has sheets in front of it that hold back its share of the light. If walls stood where they do
+    in the design, one wall's sheets would also hold back light on its way to the next. Where a wall stands
+    makes no other difference to EnergyPlus.
     """
-    turns = [math.radians(45 * n + 22.5) for n in range(8)]
-    reach = crown.across * math.sqrt(math.pi / (2 * math.sqrt(2)))  # the same area as the circle
-    ring = [(crown.x + reach * math.cos(t), crown.y + reach * math.sin(t)) for t in turns]
-    half = crown.up * math.pi / 4
-    low, high = crown.z - half, crown.z + half
-    sides = [_upright(a, b, low, high) for a, b in zip(ring, [*ring[1:], ring[0]], strict=True)]
-    return [*sides, [(*p, high) for p in ring], [(*p, low) for p in ring[::-1]]]
+    (px, py), (qx, qy) = place(0), place(1)
+    east, north = qx - px, qy - py
+    row = round(math.degrees(math.atan2(north, east)))
+    first = model.rows[row] - part.start_m
+    model.rows[row] += part.end_m - part.start_m + 1
+    return lambda at: (north * FAR_M + east * (first + at), -east * FAR_M + north * (first + at))
+
+
+def _spread(west: float, east: float, south: float, north: float, count: int) -> np.ndarray:
+    """Points spread evenly, no two in line, so that a shadow's edge can't slip between their rows."""
+    n = np.arange(count)
+    x, y = (n + 0.5) / count, (0.5 + n * 0.6180339887) % 1
+    return np.column_stack([west + x * (east - west), south + y * (north - south)])
+
+
+def _count(area_m2: float) -> int:
+    return min(max(round(area_m2), 16), 100)
+
+
+def _upright_face(place, apart, low: float, whole, holes=(), front=0.0, depth=0.0) -> Face:
+    """A wall less its openings, or an opening whose glass lies `depth` behind the front of its wall.
+
+    `whole` and `holes` give left, right, bottom and top, along the wall and above the floor.
+    """
+    (px, py), (qx, qy) = place(0), place(1)
+    along, out = np.array([qx - px, qy - py, 0]), np.array([qy - py, px - qx, 0])
+    left, right, bottom, top = whole
+    # A window lets the sun in, so where its shadow ends matters more than on a wall.
+    count = 32 if depth else _count((right - left) * (top - bottom))
+    s, z = _spread(left, right, bottom, top, count).T
+    shape = box(left, bottom, right, top).difference(unary_union([box(a, c, b, d) for a, b, c, d in holes]))
+    if (on := shapely.contains_xy(shape, s, z)).any():
+        s, z = s[on], z[on]
+    points = np.array([px, py, low]) + np.outer(s, along) + np.outer(z, [0, 0, 1]) + (front + SKIN) * out
+
+    def in_front(at: float, height: float) -> Point:
+        x, y = apart(at)
+        return x + out[0] * GAP_M, y + out[1] * GAP_M, low + height
+
+    sheets = [[in_front(at, height) for at, height in p.exterior.coords[:-1]] for p in pieces(shape)]
+    room = np.column_stack([left - s, right - s, bottom - z, top - z]) if depth else OPEN
+    return Face(sheets, points, out, along, depth, room)
+
+
+def _roof_face(building: Building, piece: Polygon, top: float, corners: list[Point]) -> Face:
+    west, south, east, north = piece.bounds
+    spots = _spread(west, east, south, north, _count((east - west) * (north - south)))
+    spots = spots[shapely.contains_xy(piece, spots)]
+    if not len(spots):
+        spots = np.array(piece.representative_point().coords)
+    points = np.array([(*to_site(building, (a, b)), top + SKIN) for a, b in spots.tolist()])
+    return Face([[(x, y, z + GAP_M) for x, y, z in corners]], points, np.array([0.0, 0, 1]))
+
+
+def _light(model: Model, scene: Scene, weather: Weather, progress) -> np.ndarray:
+    """Sheets in front of all that is shaded. Returns how much sun each sheet lets through, step by step."""
+    prisms, crowns = obstacles(scene, model.thickness)
+    near, trees, warnings = neighbours(model.data["neighbours"])
+    model.warnings += warnings
+    light = Light(model.faces, [*prisms, *near], [*crowns, *trees])
+    lit = light.year(weather, progress)
+    # See exposure.save. EnergyPlus looks at the sky at the end of the day, when only these sheets are shut.
+    night = model._once(
+        "Schedule:Compact", "Shut before midnight", schedule_type_limits_name="ANY",
+        data=[{"field": v} for v in ("Through: 12/31", "For: AllDays", "Until: 23:00", 1, "Until: 24:00", 0)],
+    )  # fmt: skip
+    shaded = []
+    for n, (face, sky) in enumerate(zip(model.faces, light.sky(), strict=True)):
+        if sky < 0.999:
+            for sheet in face.sheets:
+                middle = np.mean(sheet, axis=0)
+                _sheet(model, middle + math.sqrt(1 - sky) * (np.array(sheet) - middle), night)
+        if lit[:, n].min() < 0.999:
+            shaded.append(n)
+            sun = model.add(
+                "Schedule:File", f"Sun {len(shaded) - 1}", schedule_type_limits_name="ANY",
+                file_name=SUNLIGHT, column_number=len(shaded) + 1, rows_to_skip_at_top=1,
+                minutes_per_item=60 // STEPS,
+            )  # fmt: skip
+            for sheet in face.sheets:
+                _sheet(model, sheet, sun)
+    return lit[:, shaded]
+
+
+def _sheet(model: Model, corners, through: str) -> None:
+    """It faces inwards, because EnergyPlus lets a sheet shade only what is behind it."""
+    model.number(
+        "Shading:Building:Detailed", "H", vertices=_vertices(corners[::-1]),
+        transmittance_schedule_name=through,
+    )  # fmt: skip
 
 
 # Clocks
@@ -672,16 +701,14 @@ def _soil(weather: Weather) -> list[float]:
     return [round(monthly[month - 3], 2) for month in range(12)]
 
 
-def write(
-    data: dict, scene: Scene, thickness: dict[str, float], weather: Weather
-) -> dict[str, dict[str, dict]]:
-    return describe(data, scene, thickness, weather)[0]
-
-
 def describe(
-    data: dict, scene: Scene, thickness, weather: Weather
-) -> tuple[dict[str, dict[str, dict]], list[str]]:
-    """The design as EnergyPlus's input, and what the reader should know about it."""
+    data: dict,
+    scene: Scene,
+    thickness: dict[str, float],
+    weather: Weather,
+    progress: Callable[[float], None] = lambda share: None,
+) -> tuple[dict[str, dict[str, dict]], np.ndarray, list[str]]:
+    """The design as EnergyPlus's input, the sunlight to go with it, and what the reader should know."""
     model = Model(data, thickness)
     asked = data["parameters"]
     model.add("Version", "Version 1", version_identifier="26.2")
@@ -691,8 +718,12 @@ def describe(
         run_simulation_for_weather_file_run_periods="Yes",
     )  # fmt: skip
     model.add("Building", "Design", terrain=asked["terrain"].capitalize(), solar_distribution="FullExterior")
-    # Unless told otherwise, EnergyPlus works out shadows for every 20 days together.
-    model.add("ShadowCalculation", "Shadows", shading_calculation_update_frequency=1)
+    model.add(
+        "ShadowCalculation", "Shadows", shading_calculation_method="PolygonClipping",
+        shading_calculation_update_frequency=1, disable_self_shading_within_shading_zone_groups="Yes",
+        disable_self_shading_from_shading_zone_groups_to_other_zones="Yes",
+    )  # fmt: skip
+    model.add("Output:Diagnostics", "One side", diagnostics=[{"key": "DoNotMirrorDetachedShading"}])
     model.add("Timestep", "Steps", number_of_timesteps_per_hour=STEPS)
     model.add(
         "GlobalGeometryRules", "Rules", starting_vertex_position="UpperLeftCorner",
@@ -719,7 +750,7 @@ def describe(
     )
     found = zones(scene, thickness)
     _surfaces(model, found)
-    _around(model, scene, data["neighbours"])
+    lit = _light(model, scene, weather, progress)
     _inside(model, found, ahead_minutes(data["time_zone"], weather))
     for n, variable in enumerate((*OUTPUTS.values(), OUTDOORS)):
         model.add("Output:Variable", f"Output {n}", variable_name=variable, reporting_frequency="Hourly")
@@ -729,7 +760,7 @@ def describe(
     model.add(
         "OutputControl:Files", "Files", output_csv="Yes", **{f"output_{name}": "No" for name in files.split()}
     )
-    return dict(model.objects), model.warnings
+    return dict(model.objects), lit, model.warnings
 
 
 def plain(weather: Weather, text: str) -> str:

@@ -11,7 +11,7 @@ import pytest
 
 from app import library, weather
 from tests.test_weather import power_answer
-from worker.engines import daylight, radiance
+from worker.engines import daylight, radiance, shade
 
 SCENE = json.loads((Path(__file__).parent / "data/house.json").read_text())["scene"]
 WALL = str(library.DEFAULTS["wall"])
@@ -251,7 +251,7 @@ def test_the_ceiling_is_under_the_slab():
     building = Scene.model_validate({**SCENE, "buildings": [box()], "objects": []}).buildings[0]
     storey = building.storeys[0]
     slab = {str(library.DEFAULTS["roof"]): 0.2}
-    assert radiance.ceiling_height(building, storey, storey.rooms[0], slab) == pytest.approx(2.8)
+    assert shade.ceiling_height(building, storey, storey.rooms[0], slab) == pytest.approx(2.8)
 
 
 def test_the_gain_from_shading_is_reported_when_asked(tmp_path):

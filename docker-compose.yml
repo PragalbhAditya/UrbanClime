@@ -119,6 +119,15 @@ services:
     mem_limit: 4g
     cpus: 4
 
+  worker-energy:
+    <<: *worker
+    build:
+      context: services/api
+      dockerfile: ../../infrastructure/docker/worker.Dockerfile
+      additional_contexts: {infrastructure: infrastructure}
+      args: {ENGINE: energy, BASE: energyplus}
+    cpus: 1  # EnergyPlus uses one
+
   web:
     build:
       context: .

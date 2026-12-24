@@ -13,6 +13,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: cp .env.example .env
       - run: docker compose up -d --wait db redis cache storage mail
+      - run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libx11-6
+          sh infrastructure/energyplus.sh services/api/.energyplus
+          sh infrastructure/bestest.sh
       - working-directory: services/api
         run: |
           uv sync --frozen --all-groups

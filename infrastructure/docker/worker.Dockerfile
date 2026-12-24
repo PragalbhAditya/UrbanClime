@@ -1,5 +1,18 @@
 # One image per simulation engine, so each has only its own dependencies.
-FROM python:3.13-slim
+ARG BASE=python:3.13-slim
+
+FROM python:3.13-slim AS download
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+COPY --from=infrastructure energyplus.sh /
+RUN sh /energyplus.sh /opt/energyplus
+
+# The base for the energy engine. The last line fails the build if a library is missing.
+FROM python:3.13-slim AS energyplus
+RUN apt-get update && apt-get install -y --no-install-recommends libx11-6 && rm -rf /var/lib/apt/lists/*
+COPY --from=download /opt/energyplus /opt/energyplus
+RUN /opt/energyplus/energyplus --version
+
+FROM $BASE
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 WORKDIR /srv
 ARG ENGINE

@@ -11,8 +11,9 @@ import numpy as np
 
 from app.scene import Scene
 from app.weather import HOURS, Weather, read_epw
-from worker.engines import energyplus, radiance, tables
+from worker.engines import energyplus, exposure, tables
 from worker.engines.energyplus import ahead_minutes, closed_days, is_on
+from worker.engines.shade import FRAME_M
 
 NAME = "EnergyPlus"
 MOST_ROOMS = 100
@@ -105,9 +106,15 @@ def in_use(study: Study, use: str, starts: list[datetime]) -> np.ndarray:
 def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
     study = Study.load(folder)
     asked = study.data["parameters"]
-    model, warnings = energyplus.describe(study.data, study.scene, study.thickness, study.weather)
+    model, lit, warnings = energyplus.describe(
+        study.data, study.scene, study.thickness, study.weather, lambda s: progress(0.4 * s)
+    )
+    exposure.save(lit, out / energyplus.SUNLIGHT)
     with tempfile.TemporaryDirectory() as work:
-        found, outdoors = energyplus.run(model, study.weather_text, Path(work), lambda s: progress(0.9 * s))
+        Path(work, energyplus.SUNLIGHT).symlink_to((out / energyplus.SUNLIGHT).resolve())
+        found, outdoors = energyplus.run(
+            model, study.weather_text, Path(work), lambda s: progress(0.4 + 0.5 * s)
+        )
         said = energyplus.messages(Path(work))
     found["internal_gain"] = found["people_gain"] + found["lighting"] + found["equipment"]
     (out / "model.epJSON").write_text(json.dumps(model, separators=(",", ":")))
@@ -177,7 +184,10 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
     used_kwh = float((electric + found["lighting"] + found["equipment"]).sum() / 1000)
     return {
         "engine": NAME, "engine_version": energyplus.VERSION, "validation": "benchmarked",
-        "outputs": [*(file for file, _, _ in MAPS.values()), "hourly.csv", "model.epJSON", "messages.txt"],
+        "outputs": [
+            *(file for file, _, _ in MAPS.values()),
+            "hourly.csv", "model.epJSON", energyplus.SUNLIGHT, "messages.txt",
+        ],
         "warnings": warnings, "assumptions": _assumptions(study, zones),
         "summary": {
             "rooms": rooms, "months": months, "weather": study.data["weather"]["name"],
@@ -204,7 +214,7 @@ def _assumptions(study: Study, zones: list[energyplus.Zone]) -> list[str]:
         said.append(BELOW)
     if any(o.frame != "none" for z in zones for wall in z.room.walls for o in wall.openings):
         said.append(
-            f"Window frames are {radiance.FRAME_M * 100:.0f} cm wide, and pass as much heat as is typical of "
+            f"Window frames are {FRAME_M * 100:.0f} cm wide, and pass as much heat as is typical of "
             "their material, not your product."
         )
     return said

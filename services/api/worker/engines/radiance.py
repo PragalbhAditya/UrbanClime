@@ -13,15 +13,27 @@ from pathlib import Path
 import numpy as np
 import pyradiance
 import shapely
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import Polygon, box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from app.scene import Building, Opening, Room, Scene, Storey, edges, outline, stretches
-from worker.engines.shade import Crown, Prism, floors, neighbours, on_site, placed, shades, solid, whole
+from app.scene import Building, Opening, Scene, Storey, edges, stretches
+from worker.engines.shade import (
+    FRAME_M,
+    Crown,
+    Prism,
+    ceiling_height,
+    floors,
+    interiors,
+    neighbours,
+    on_site,
+    placed,
+    shades,
+    solid,
+    whole,
+)
 
 HOME = Path(pyradiance.__file__).parent
-FRAME_M = 0.06  # width of a window's frame, all round
 GROUND_M = 2000
 VERSION = "6.1 (pyradiance 1.3.1)"
 
@@ -126,19 +138,6 @@ def _pieces(shape: BaseGeometry) -> Iterator[Polygon]:
             yield part
 
 
-def interiors(storey: Storey, thickness: dict[str, float]) -> dict[str, BaseGeometry]:
-    """The clear floor of every room: its outline less the walls that stand on it."""
-    walls = unary_union(
-        [
-            LineString([a, b]).buffer(thickness[str(wall.construction_id)] / 2, cap_style="square")
-            for room in storey.rooms
-            for wall, a, b in edges(room)
-            if thickness.get(str(wall.construction_id), 0) > 0
-        ]
-    )
-    return {room.id: outline(room).difference(walls) for room in storey.rooms}
-
-
 def _holes(storey: Storey, thickness: dict[str, float], ceiling: float):
     """Every opening with its wall's line, and the piece of plan it cuts from the walls."""
     built = {wall.id: thickness.get(str(wall.construction_id), 0) for r in storey.rooms for wall in r.walls}
@@ -170,16 +169,6 @@ def masonry(storey: Storey, thickness: dict[str, float], ceiling: float):
         for low, high in zip(heights[:-1], heights[1:], strict=True)
         if high - low > 1e-6
     ]
-
-
-def ceiling_height(building: Building, storey: Storey, room: Room, thickness: dict[str, float]) -> float:
-    """From floor to ceiling. The slab above takes its thickness from the top of the storey."""
-    above = next((s for s in building.storeys if s.level == storey.level + 1), None)
-    over = [r for r in above.rooms if outline(r).intersection(outline(room)).area > 0.01] if above else []
-    slabs = [thickness.get(str(r.floor_construction_id), 0) for r in over] or [
-        thickness.get(str(room.roof_construction_id), 0)
-    ]
-    return max(storey.height_m - max(slabs), storey.height_m / 2)
 
 
 def _detailed(model: Model, building: Building, storey: Storey, low: float, thickness, glass: dict[str, str]):
