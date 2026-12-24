@@ -6,7 +6,7 @@ import type { Schemas } from "@/services/api"
 import { elevations, find, moveCorner, rectangleBetween } from "./model"
 import { corners, distance, edges, holes, middle, minus, plus, snap, stretches, toBuilding, toSite, type Building, type Room, type Scene, type Storey, type XY } from "./plan" // prettier-ignore
 import { anchor, findObject, moveObject, siteKind, type SiteObject } from "./site"
-import type { Grid as SurfaceGrid, Result } from "./results"
+import type { Result } from "./results"
 import { isLit, useStudio, useSun, type Tool } from "./store"
 import { ResultSurfaces, SunLight } from "./sun-view"
 import { TREE_COLOR } from "./tools"
@@ -49,12 +49,6 @@ function bounds(all: XY[]): { center: XY; size: number } {
   const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])]
   const [west, east, south, north] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   return { center: [(west + east) / 2, (south + north) / 2], size: Math.max(east - west, north - south, 10) }
-}
-
-/** The corners of a result's surface, seen from above. */
-function outline({ origin, u, v, cell_u, cell_v, nu, nv }: SurfaceGrid): XY[] {
-  const at = (axis: 0 | 1, a: number, b: number) => origin[axis]! + u[axis]! * a + v[axis]! * b
-  return [0, nu * cell_u].flatMap((a) => [0, nv * cell_v].map((b): XY => [at(0, a, b), at(1, a, b)]))
 }
 
 type Props = {
@@ -108,9 +102,9 @@ function CameraRig({ around, onTurn }: Pick<Props, "around" | "onTurn">) {
   const size = useThree((s) => s.size)
   const camera = useThree((s) => s.camera)
   const [focus] = useState(() => useSun.getState().focus)
-  const [fit] = useState(() => (focus ? bounds(focus.flatMap(outline)) : extent(useStudio.getState().scene, around)))
+  const [fit] = useState(() => (focus ? bounds(focus.flatMap((f) => f.points)) : extent(useStudio.getState().scene, around)))
   const [x, y] = fit.center
-  const z = focus?.[0]?.origin[2] ?? 0
+  const z = focus?.[0]?.z ?? 0
   const far = fit.size * 40 + 500
   const back = fit.size * Math.max(1, size.height / size.width) // further away on a tall, narrow screen
   const zoom = Math.min(size.width, size.height) / (fit.size * 1.35)
@@ -314,7 +308,7 @@ function BuildingMesh({ building, look, canEdit, actions }: MeshProps & { buildi
             active={storey.id === storeyId}
             whole={chosen}
           />
-          {storey.id === storeyId && canEdit && <Corners storey={storey} building={building} z={0} />}
+          {storey.id === storeyId && canEdit && !inside && <Corners storey={storey} building={building} z={0} />}
         </group>
       ))}
     </group>
@@ -330,7 +324,10 @@ function StoreyMesh({ storey, building, look, actions, roof, active, whole }: St
   const cuts = holes(storey)
   const beyond = stretches(storey)
   const sunny = useSun(isLit)
-  const cutHeight = view === "plan" && active && !sunny ? Math.min(1.5, storey.height_m) : storey.height_m
+  // Walls are cut low so that a result on the floor can be seen over them.
+  const inside = useSun((s) => s.on && s.inside)
+  const cut = inside ? 1.2 : view === "plan" ? 1.5 : Infinity
+  const cutHeight = active && !sunny ? Math.min(cut, storey.height_m) : storey.height_m
 
   /** The first click picks the building. Once you are in it, clicks pick its parts. */
   const pick = (event: ThreeEvent<MouseEvent>, wanted: string) => {
@@ -349,7 +346,7 @@ function StoreyMesh({ storey, building, look, actions, roof, active, whole }: St
     const isChosen = whole || selected.includes(room.id) || selected.includes(storey.id)
     return (
       <group key={room.id}>
-        <Slab points={corners(room)} thickness={floor?.thickness ?? 0.15} z={-(floor?.thickness ?? 0.15)} color={isChosen ? "#e6b9ad" : (floor?.color ?? "#bbb")} onClick={(e) => pick(e, room.id)} />
+        <Slab points={corners(room)} thickness={floor?.thickness ?? 0.15} z={-(floor?.thickness ?? 0.15)} color={isChosen && !inside ? "#e6b9ad" : (floor?.color ?? "#bbb")} onClick={(e) => pick(e, room.id)} />
         {roof && <Slab points={corners(room)} thickness={top?.thickness ?? 0.15} z={storey.height_m - (top?.thickness ?? 0.15)} color={isChosen ? "#e6b9ad" : (top?.color ?? "#bbb")} onClick={(e) => pick(e, room.id)} />}
         {edges(room).map(({ wall, a, b, length }, i) => {
           const parts = beyond.get(wall.id) ?? []

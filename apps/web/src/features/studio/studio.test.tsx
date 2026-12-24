@@ -31,6 +31,7 @@ const construction = (id: string, name: string, kind: string): Schemas["LibraryO
 })
 const LIBRARY = (): Schemas["LibraryOut"] => ({
   surfaces,
+  hours: {},
   materials: [],
   constructions: [
     construction(wall.construction_id, "Brick wall", "opaque"), construction(ids.floor_construction_id, "Tiled floor", "opaque"),

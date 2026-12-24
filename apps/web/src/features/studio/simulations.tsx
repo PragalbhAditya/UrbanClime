@@ -6,7 +6,8 @@ import { call, http, type Schemas } from "@/services/api"
 import { isActive, useAction } from "@/services/queries"
 import { DaylightDetails } from "./daylight-panel"
 import { SelectField } from "./fields"
-import { frameName, VALIDATION, VARIABLES, type Result, type SurfaceFile } from "./results"
+import { HeatDetails, hourName } from "./heat-panel"
+import { frameName, VALIDATION, VARIABLES, type Result, type RoomFile, type SurfaceFile } from "./results"
 import { useSun } from "./store"
 
 export type Job = Schemas["SimulationOut"]
@@ -19,6 +20,7 @@ type SolarFrame = { label: string; possible_h: number; ground_mean_h?: number; r
 /** What a simulation is about, in a few words. */
 function subject(job: Job) {
   if (job.engine === "daylight") return job.settings.mode === "year" ? "Daylight through a year" : `Daylight, ${frameName(String(job.settings.date))} at ${String(job.settings.time)}`
+  if (job.engine === "energy") return `Heat in rooms${job.summary.weather ? `, ${String(job.summary.weather)}` : ""}`
   const dates = (job.settings.dates ?? []) as string[]
   return `Direct sun, ${dates.length === 1 ? frameName(dates[0]!) : `${dates.length} dates in ${dates[0]?.slice(0, 4)}`}`
 }
@@ -48,7 +50,7 @@ export function JobList({ project, jobs, canRun, engines }: { project: string; j
             <div className="flex items-start justify-between gap-2">
               <span className="grid">
                 <span className="font-medium">{subject(job)}</span>
-                <span className="text-muted-foreground text-sm">Version {job.design_revision}, {String(job.settings.cell_m)} m cells, {timeAgo(job.created_at)}</span>
+                <span className="text-muted-foreground text-sm">Version {job.design_revision}, {job.engine === "energy" ? "a whole year" : `${String(job.settings.cell_m)} m cells`}, {timeAgo(job.created_at)}</span>
               </span>
               {job.status === "completed" && (
                 <Button variant="outline" size="sm" aria-pressed={shown?.job === job.id} onClick={() => useSun.setState({ shown: shown?.job === job.id ? null : { job: job.id, frame: 0 } })}>
@@ -92,7 +94,9 @@ function Details({ project, job, frame }: { project: string; job: Job; frame: nu
           ))}
         </div>
       )}
-      {job.engine === "daylight" ? <DaylightDetails job={job} frame={frame} /> : <SolarDetails job={job} frame={frame} />}
+      {job.engine === "daylight" && <DaylightDetails job={job} frame={frame} />}
+      {job.engine === "solar" && <SolarDetails job={job} frame={frame} />}
+      {job.engine === "energy" && <HeatDetails project={project} job={job} name={shown?.file ?? maps[0]!.file} />}
       <label className="grid grid-cols-[auto_1fr] items-center gap-3">
         Strength
         <input type="range" className="accent-primary" min={0.2} max={1} step={0.05} value={opacity} onChange={(e) => useSun.setState({ opacity: Number(e.target.value) })} />
@@ -193,7 +197,7 @@ function ShadeChart({ points }: { points: { time: string; shaded_percent: number
 const tick = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 })
 
 /** Always beside the colours: what is shown, its unit, when, how finely and where it came from. */
-export function Legend({ job, file, result, stale }: { job: Job; file: SurfaceFile; result: Result; stale: boolean }) {
+export function Legend({ job, file, result, stale }: { job: Job; file: SurfaceFile | RoomFile; result: Result; stale: boolean }) {
   const [open, setOpen] = useState(window.innerWidth >= 640) // a phone needs the room
   const variable = VARIABLES[file.variable]!
   const { ramp, stops, over } = result.scale
@@ -207,7 +211,7 @@ export function Legend({ job, file, result, stale }: { job: Job; file: SurfaceFi
       <div className="h-3 rounded-sm border" style={{ background: gradient }} />
       <div className="flex justify-between tabular-nums">{stops.map((t, i) => <span key={t}>{tick.format(t)}{over && i === stops.length - 1 && "+"}</span>)}</div>
       <p>{variable.unit}</p>
-      <p>{period(job, file.frames[result.frame]!)}, {String(job.settings.cell_m)} m cells</p>
+      <p>{"rooms" in file ? `${hourName(file, result.frame)}, ${String(job.summary.weather)}` : `${period(job, file.frames[result.frame]!)}, ${String(job.settings.cell_m)} m cells`}</p>
       <p className="text-muted-foreground">{job.engine_name} {job.engine_version}</p>
       {open && (
         <>

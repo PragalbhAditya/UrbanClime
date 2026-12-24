@@ -12,7 +12,7 @@ import { queries } from "@/services/queries"
 import { useOrganization } from "@/services/session"
 
 const PLANNED = [
-  { name: "Indoor heat and outdoor comfort", about: "Simulations beyond sun and daylight.", phase: "Phases 7 and 8" },
+  { name: "Outdoor comfort", about: "Heat felt by people outside, and shade from trees.", phase: "Phase 8" },
   { name: "Monitoring stations", about: "Live readings from sensors on site.", phase: "Phase 9" },
   { name: "Reports", about: "Documents with the methods and assumptions behind every result.", phase: "Phase 12" },
 ]

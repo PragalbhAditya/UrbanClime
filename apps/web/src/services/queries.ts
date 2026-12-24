@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, queryOptions, useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
-import type { SurfaceFile } from "@/features/studio/results"
+import type { RoomFile, SurfaceFile } from "@/features/studio/results"
 import type { Polygon } from "@/lib/geojson"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 
@@ -121,7 +121,7 @@ export const queries = {
   library: (organization_id: string) =>
     queryOptions({
       queryKey: ["organization", organization_id, "library"],
-      queryFn: () => call(http.GET("/api/v1/organizations/{organization_id}/library", { params: { path: { organization_id } } })),
+      queryFn: () => call(http.GET("/api/v1/organizations/{organization_id}/library", { params: { path: { organization_id } } })) as Promise<Schemas["LibraryOut"]>,
     }),
   designs: (project_id: string) =>
     queryOptions({
@@ -155,7 +155,7 @@ export const queries = {
       refetchInterval: ({ state }) => (state.data?.items.some((job) => isActive(job.status)) ? 1000 : false),
     }),
   /** A finished simulation never changes, so its file is fetched once. */
-  surfaces: (project_id: string, job_id: string, name = "surfaces.json") =>
+  output: (project_id: string, job_id: string, name = "surfaces.json") =>
     queryOptions({
       queryKey: ["project", project_id, "simulation", job_id, name],
       queryFn: () =>
@@ -163,7 +163,7 @@ export const queries = {
           http.GET("/api/v1/projects/{project_id}/simulations/{job_id}/outputs/{name}", {
             params: { path: { project_id, job_id, name } },
           }),
-        ) as unknown as Promise<SurfaceFile>,
+        ) as unknown as Promise<SurfaceFile | RoomFile>,
       staleTime: Infinity,
     }),
   designSurroundings: (project_id: string, design_id: string) =>

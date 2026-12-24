@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
 import { sunAt, wallTime } from "@/lib/sun"
-import type { XY } from "./plan"
-import { paint, valueAt, type Grid, type Result } from "./results"
+import { elevations, find } from "./model"
+import { corners, toSite, type XY } from "./plan"
+import { along, colorAt, paint, valueAt, type Grid, type Result } from "./results"
 import { useStudio, useSun } from "./store"
 
 const rad = (degrees: number) => (degrees * Math.PI) / 180
@@ -48,7 +49,34 @@ export function SunLight({ zone, fit }: { zone: string; fit: { center: XY; size:
 
 /** A result's coloured cells, laid just off the surfaces they belong to. */
 export function ResultSurfaces({ result, onPointer }: { result: Result; onPointer: (text: string) => void }) {
-  return result.grids.map((grid) => <GridMesh key={grid.id} grid={grid} result={result} onPointer={onPointer} />)
+  return (
+    <>
+      {result.grids.map((grid) => <GridMesh key={grid.id} grid={grid} result={result} onPointer={onPointer} />)}
+      {result.rooms.map((room) => <RoomMesh key={room.id} room={room} result={result} onPointer={onPointer} />)}
+    </>
+  )
+}
+
+/** A room's floor in one even colour, because its result is one number. */
+function RoomMesh({ room, result, onPointer }: { room: Result["rooms"][number]; result: Result; onPointer: (text: string) => void }) {
+  const scene = useStudio((s) => s.scene)
+  const selecting = useStudio((s) => s.tool === "select" && !s.dragging)
+  const { geometry, z } = useMemo(() => {
+    const { building, storey, room: found } = find(scene, room.id) ?? {} // it may have been deleted since
+    if (!building || !storey || !found) return { geometry: undefined, z: 0 }
+    const outline = corners(found).map((p) => new THREE.Vector2(...toSite(building, p)))
+    return { geometry: new THREE.ShapeGeometry(new THREE.Shape(outline)), z: elevations(building).get(storey.id)! }
+  }, [scene, room.id])
+  useEffect(() => () => geometry?.dispose(), [geometry])
+  if (!geometry) return null
+  const [r, g, b] = colorAt(result.scale.ramp, along(result.scale.stops, room.value))
+  return (
+    <mesh geometry={geometry} position={[0, 0, z + 0.03]}
+      onPointerMove={selecting ? (event) => (event.stopPropagation(), onPointer(`${result.read(room.value)}, ${room.name}`)) : undefined}
+    >
+      <meshBasicMaterial color={`rgb(${r}, ${g}, ${b})`} transparent opacity={result.opacity} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+  )
 }
 
 function GridMesh({ grid, result, onPointer }: { grid: Grid; result: Result; onPointer: (text: string) => void }) {

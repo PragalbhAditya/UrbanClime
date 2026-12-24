@@ -1,3 +1,5 @@
+import type { XY } from "./plan"
+
 /** Simulation results drawn on surfaces. The files are written by services/api/worker/engines. */
 
 export type Grid = {
@@ -12,6 +14,10 @@ type Ramp = readonly (readonly [number, number, number])[]
 export const SUN_RAMP: Ramp = [[74, 52, 19], [125, 85, 20], [176, 122, 26], [220, 161, 42], [255, 216, 115]]
 /** One hue from dark to bright, for daylight of any kind. */
 export const LIGHT_RAMP: Ramp = [[23, 37, 74], [44, 76, 132], [84, 122, 178], [143, 173, 211], [222, 233, 245]]
+/** One hue from cool to hot, for temperatures indoors and heat added or taken away. */
+export const HEAT_RAMP: Ramp = [[216, 150, 185], [192, 108, 150], [161, 70, 122], [123, 42, 93], [80, 17, 59]]
+/** One hue from dry to damp. */
+export const DAMP_RAMP: Ramp = [[126, 178, 175], [84, 147, 146], [53, 116, 121], [29, 86, 92], [11, 54, 60]]
 
 /** Colours run evenly from one stop to the next, so limits that matter get room on the scale. */
 export type Scale = { ramp: Ramp; stops: number[]; over: boolean } // over: some values are above the last stop
@@ -59,8 +65,62 @@ export function valueAt(grid: Grid, frame: number, u: number, v: number): number
 
 export type SurfaceFile = { variable: string; unit: string; period: string; frames: string[]; surfaces: Grid[] }
 
-/** What the 3D view needs to draw a result. */
-export type Result = { grids: Grid[]; frame: number; scale: Scale; opacity: number; read: (value: number) => string }
+/** One value for each room and hour of a year. The first hour begins at `start`, on the clock on the wall. */
+export type RoomFile = {
+  variable: string; unit: string; period: string; start: string
+  outdoors: number[] // air temperature
+  rooms: { id: string; name: string; storey: string; building: string; values: number[] }[]
+} // prettier-ignore
+
+const HOUR = 3_600_000
+const written = (start: string) => Date.parse(`${start.slice(0, 16)}Z`) // what the clock says, whatever the zone
+
+/** Which hour of the file a date and time fall in. The year of the date doesn't matter: the weather has its own. */
+export function hourOf({ start, outdoors: { length } }: RoomFile, day: string, minute: number): number {
+  const year = new Date(written(start) + 24 * HOUR).getUTCFullYear()
+  const date = day.endsWith("-02-29") ? "02-28" : day.slice(5)
+  const hour = Math.floor((Date.parse(`${year}-${date}T00:00Z`) + minute * 60_000 - written(start)) / HOUR)
+  return (hour + length) % length
+}
+
+/** When an hour of the file begins: a month and day, and minutes after midnight. */
+export function startOf({ start }: RoomFile, hour: number): { date: string; minute: number } {
+  const at = new Date(written(start) + hour * HOUR)
+  return { date: at.toISOString().slice(5, 10), minute: at.getUTCHours() * 60 + at.getUTCMinutes() }
+}
+
+/** Five round numbers, evenly spread, that hold everything from the lowest to the highest. */
+export function evenStops(lowest: number, highest: number): number[] {
+  const neat = (n: number) => Number(n.toPrecision(12)) // 0.1 + 0.2 is not quite 0.3
+  for (let ten = 0.1; ; ten *= 10) {
+    // How far apart, and what the first must be a multiple of
+    for (const [step, multiple] of [[1, 0.5], [1.5, 1.5], [2, 1], [2.5, 2.5], [4, 2], [5, 5]].map((pair) => pair.map((n) => neat(n * ten)))) {
+      const first = Math.floor(lowest / multiple!) * multiple!
+      if (neat(first + 4 * step!) >= highest) return [0, 1, 2, 3, 4].map((n) => neat(first + n * step!))
+    }
+  }
+}
+
+/** One scale for the whole year, so that hours can be compared. */
+export function roomScale({ variable, rooms }: RoomFile): Scale {
+  const { ramp, stops } = VARIABLES[variable]!
+  if (stops) return { ramp, stops, over: false }
+  let [lowest, highest] = [Infinity, -Infinity]
+  for (const { values } of rooms) for (const v of values) [lowest, highest] = [Math.min(lowest, v), Math.max(highest, v)]
+  return { ramp, stops: evenStops(lowest, highest), over: false }
+}
+
+/** The corners of a result's surface, seen from above. */
+export function outline({ origin, u, v, cell_u, cell_v, nu, nv }: Grid): XY[] {
+  const at = (axis: 0 | 1, a: number, b: number) => origin[axis]! + u[axis]! * a + v[axis]! * b
+  return [0, nu * cell_u].flatMap((a) => [0, nv * cell_v].map((b): XY => [at(0, a, b), at(1, a, b)]))
+}
+
+/** What the 3D view needs to draw a result. Rooms are coloured evenly: there is one value for each. */
+export type Result = {
+  grids: Grid[]; frame: number; rooms: { id: string; name: string; value: number }[]
+  scale: Scale; opacity: number; read: (value: number) => string
+} // prettier-ignore
 
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 })
 type Variable = { title: string; unit: string; ramp: Ramp; stops?: number[]; read: (value: number) => string; not: string }
@@ -105,6 +165,63 @@ export const VARIABLES: Record<string, Variable> = {
     stops: [0, 125, 250, 500, 1000],
     read: (v) => `${whole.format(v)} working hours a year of strong direct sun`,
     not: "More than 250 hours usually means glare and overheating. It is light, not temperature.",
+  },
+  operative_temperature: {
+    title: "Operative temperature",
+    unit: "°C, one value for each room",
+    ramp: HEAT_RAMP,
+    read: (v) => `${v.toFixed(1)} °C`,
+    not: "The average of the air and the surfaces around you, which is close to what people feel. It doesn't show warm and cool spots within a room.",
+  },
+  zone_air_temperature: {
+    title: "Air temperature in rooms",
+    unit: "°C, one value for each room",
+    ramp: HEAT_RAMP,
+    read: (v) => `${v.toFixed(1)} °C`,
+    not: "What a shaded thermometer would show. It leaves out warmth from sunny or hot surfaces, and doesn't show differences within a room.",
+  },
+  zone_radiant_temperature: {
+    title: "Radiant temperature in rooms",
+    unit: "°C, one value for each room",
+    ramp: HEAT_RAMP,
+    read: (v) => `${v.toFixed(1)} °C`,
+    not: "The average temperature of the surfaces around you. It is neither the air's temperature nor any one surface's.",
+  },
+  relative_humidity: {
+    title: "Relative humidity in rooms",
+    unit: "%, one value for each room",
+    ramp: DAMP_RAMP,
+    stops: [0, 25, 50, 75, 100],
+    read: (v) => `${whole.format(v)}%`,
+    not: "From the weather, people and cooling. Moisture from cooking, washing and walls is left out.",
+  },
+  cooling_load: {
+    title: "Heat removed by cooling",
+    unit: "W, for the whole room",
+    ramp: HEAT_RAMP,
+    read: (v) => `${whole.format(v)} W`,
+    not: "Heat taken out to hold the room's setting. It is not electricity, which is less.",
+  },
+  heating_load: {
+    title: "Heat added by heating",
+    unit: "W, for the whole room",
+    ramp: HEAT_RAMP,
+    read: (v) => `${whole.format(v)} W`,
+    not: "Heat put in to hold the room's setting. It is not electricity.",
+  },
+  solar_gain: {
+    title: "Sun's heat through windows",
+    unit: "W, for the whole room",
+    ramp: SUN_RAMP,
+    read: (v) => `${whole.format(v)} W`,
+    not: "Sunlight that comes through the glass. Heat that comes through walls and roofs is not in it.",
+  },
+  internal_gain: {
+    title: "Heat from people, lights and equipment",
+    unit: "W, for the whole room",
+    ramp: HEAT_RAMP,
+    read: (v) => `${whole.format(v)} W`,
+    not: "From the numbers in each room's properties and the hours of use.",
   },
 }
 

@@ -5093,11 +5093,120 @@
         ],
         "title": "EmailIn"
       },
+      "EnergySettings": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "const": "energy",
+            "title": "Engine"
+          },
+          "weather_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Weather Id"
+          },
+          "hours": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoomHours"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/RoomUse"
+            },
+            "type": "object",
+            "title": "Hours",
+            "default": {}
+          },
+          "closed": {
+            "type": "string",
+            "enum": [
+              "weekend",
+              "sunday",
+              "never"
+            ],
+            "title": "Closed",
+            "default": "weekend"
+          },
+          "hvac_hours": {
+            "type": "string",
+            "enum": [
+              "in_use",
+              "always"
+            ],
+            "title": "Hvac Hours",
+            "default": "in_use"
+          },
+          "cooling_cop": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Cooling Cop",
+            "default": 3
+          },
+          "heating_cop": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Heating Cop",
+            "default": 1
+          },
+          "windows_ach": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windows Ach",
+            "default": 5
+          },
+          "too_hot_c": {
+            "type": "number",
+            "maximum": 45.0,
+            "minimum": 20.0,
+            "title": "Too Hot C",
+            "default": 30
+          },
+          "terrain": {
+            "type": "string",
+            "enum": [
+              "country",
+              "suburbs",
+              "city"
+            ],
+            "title": "Terrain",
+            "default": "suburbs"
+          },
+          "ground_reflectance": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Ground Reflectance",
+            "default": 0.2
+          },
+          "include_surroundings": {
+            "type": "boolean",
+            "title": "Include Surroundings",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "weather_id"
+        ],
+        "title": "EnergySettings",
+        "description": "Heat in every room, hour by hour through a year."
+      },
       "Engine": {
         "type": "string",
         "enum": [
           "solar",
-          "daylight"
+          "daylight",
+          "energy"
         ],
         "title": "Engine"
       },
@@ -5777,6 +5886,16 @@
             },
             "type": "object",
             "title": "Surfaces"
+          },
+          "hours": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoomHours"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/RoomUse"
+            },
+            "type": "object",
+            "title": "Hours"
           }
         },
         "type": "object",
@@ -5784,7 +5903,8 @@
           "materials",
           "constructions",
           "defaults",
-          "surfaces"
+          "surfaces",
+          "hours"
         ],
         "title": "LibraryOut"
       },
@@ -7299,6 +7419,58 @@
         ],
         "title": "Room"
       },
+      "RoomHours": {
+        "properties": {
+          "people": {
+            "prefixItems": [
+              {
+                "type": "integer",
+                "maximum": 24.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "integer",
+                "maximum": 24.0,
+                "minimum": 0.0
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "People"
+          },
+          "lights": {
+            "prefixItems": [
+              {
+                "type": "integer",
+                "maximum": 24.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "integer",
+                "maximum": 24.0,
+                "minimum": 0.0
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Lights"
+          },
+          "every_day": {
+            "type": "boolean",
+            "title": "Every Day",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "people",
+          "lights"
+        ],
+        "title": "RoomHours",
+        "description": "When a kind of room is in use, on the clock on its wall. From 21 to 7 runs through the night."
+      },
       "RoomUse": {
         "type": "string",
         "enum": [
@@ -7435,6 +7607,9 @@
               },
               {
                 "$ref": "#/components/schemas/DaylightSettings"
+              },
+              {
+                "$ref": "#/components/schemas/EnergySettings"
               }
             ],
             "title": "Settings",
@@ -7442,6 +7617,7 @@
               "propertyName": "engine",
               "mapping": {
                 "daylight": "#/components/schemas/DaylightSettings",
+                "energy": "#/components/schemas/EnergySettings",
                 "solar": "#/components/schemas/SolarSettings"
               }
             }

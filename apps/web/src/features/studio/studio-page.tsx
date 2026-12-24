@@ -10,10 +10,10 @@ import { today } from "@/lib/sun"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 import { queries } from "@/services/queries"
 import { LibraryDialog } from "./library-dialog"
-import { addBuilding, addOpening, addRoom, CantDo, duplicateBuilding, find, partition, remove, type Defaults } from "./model"
-import { crossesItself, type Scene } from "./plan"
+import { addBuilding, addOpening, addRoom, CantDo, duplicateBuilding, elevations, find, partition, remove, type Defaults } from "./model"
+import { corners, crossesItself, toSite, type Scene } from "./plan"
 import { Properties, type Edit } from "./properties"
-import { scaleFor, VARIABLES, type Result } from "./results"
+import { hourOf, outline, roomScale, scaleFor, VARIABLES, type Result } from "./results"
 import { Legend } from "./simulations"
 import { isLit, useStudio, useSun, type View } from "./store"
 import { AnalysisPanel, Timeline } from "./sun-panel"
@@ -61,36 +61,53 @@ function Studio({ project, design, library }: { project: Project; design: Design
     setFrame((n) => n + 1)
   }
   const [panel, setPanel] = useState<"none" | "versions" | "materials">("none")
-  const { on: analysing, shown, awaited, opacity, hidden } = useSun()
+  const { on: analysing, shown, awaited, opacity, hidden, day, minute } = useSun()
   const sunny = useSun(isLit)
   const [tab, setTab] = useState<"analysis" | "properties">("analysis")
   const zone = around.data?.time_zone ?? "UTC"
   const jobs = useQuery({ ...queries.simulations(project.id, design.id), enabled: analysing })
   const job = jobs.data?.items.find((j) => j.id === shown?.job)
-  const file = useQuery({ ...queries.surfaces(project.id, shown?.job ?? "", shown?.file), enabled: !!shown })
+  const maps = job?.summary.maps as { file: string }[] | undefined
+  const file = useQuery({ ...queries.output(project.id, shown?.job ?? "", shown?.file ?? maps?.[0]?.file), enabled: !!shown && !!job })
+  const scale = useMemo(() => file.data && ("rooms" in file.data ? roomScale(file.data) : scaleFor(file.data.variable, file.data.surfaces)), [file.data])
+  const hour = file.data && "rooms" in file.data && day ? hourOf(file.data, day, minute) : 0
   const result = useMemo<Result | null>(() => {
-    if (!analysing || !shown || !file.data) return null
-    const { surfaces, variable } = file.data
+    if (!analysing || !shown || !file.data || !scale) return null
+    const { read } = VARIABLES[file.data.variable]!
     // Rooms are looked at one storey at a time, because the storeys above are lifted off.
     const rooms = scene.buildings.flatMap((b) => b.storeys).find((s) => s.id === storeyId)?.rooms.map((r) => r.id)
-    const grids = surfaces.filter((g) => (g.kind === "workplane" ? rooms?.includes(g.object_id!) : !hidden.includes(g.kind)))
-    return { grids, frame: Math.min(shown.frame, file.data.frames.length - 1), scale: scaleFor(variable, surfaces), opacity, read: VARIABLES[variable]!.read }
-  }, [analysing, shown, file.data, opacity, hidden, scene.buildings, storeyId])
+    if ("rooms" in file.data) {
+      const here = file.data.rooms.filter((r) => rooms?.includes(r.id))
+      return { grids: [], frame: hour, rooms: here.map(({ id, name, values }) => ({ id, name, value: values[hour]! })), scale, opacity, read }
+    }
+    const grids = file.data.surfaces.filter((g) => (g.kind === "workplane" ? rooms?.includes(g.object_id!) : !hidden.includes(g.kind)))
+    return { grids, frame: Math.min(shown.frame, file.data.frames.length - 1), rooms: [], scale, opacity, read }
+  }, [analysing, shown, file.data, scale, hour, opacity, hidden, scene.buildings, storeyId])
   const finished = jobs.data?.items.some((j) => j.id === awaited && j.status === "completed")
   useEffect(() => {
     if (finished) useSun.setState({ shown: { job: awaited!, frame: 0 }, awaited: null })
   }, [finished, awaited])
   // A result inside rooms opens the building at their storey.
-  const indoors = useMemo(() => (analysing && shown ? (file.data?.surfaces.filter((g) => g.kind === "workplane") ?? []) : []), [analysing, shown, file.data])
+  const showing = analysing && !!shown
+  const indoors = useMemo(() => {
+    if (!showing || !file.data) return []
+    if (!("rooms" in file.data)) return file.data.surfaces.filter((g) => g.kind === "workplane").map((g) => ({ object_id: g.object_id!, points: outline(g), z: g.origin[2]! }))
+    const { scene } = useStudio.getState()
+    return file.data.rooms.flatMap(({ id }) => {
+      const { building, storey, room } = find(scene, id) ?? {}
+      return building && storey && room ? [{ object_id: id, points: corners(room).map((p) => toSite(building, p)), z: elevations(building).get(storey.id)! }] : []
+    })
+  }, [showing, file.data])
+  const wholeHouse = !!file.data && "rooms" in file.data
   const firstRoom = indoors[0]?.object_id
   useEffect(() => {
     useSun.setState({ inside: indoors.length > 0, focus: indoors.length > 0 ? indoors : null })
   }, [indoors])
   useEffect(() => {
     const { storeyId, set, scene } = useStudio.getState()
-    const place = find(scene, firstRoom ?? undefined)
-    if (place?.storey && place.storey.id !== storeyId) set({ storeyId: place.storey.id, selected: [] })
-  }, [firstRoom])
+    const place = find(scene, firstRoom)
+    if (place?.storey && place.storey.id !== storeyId && !(wholeHouse && storeyId)) set({ storeyId: place.storey.id, selected: [] })
+  }, [firstRoom, wholeHouse])
   const pointer = useRef<HTMLOutputElement>(null)
   const compass = useRef<HTMLDivElement>(null)
   // These run on every mouse move and camera turn, so they write to the page directly instead of re-rendering it.
@@ -302,14 +319,14 @@ function Studio({ project, design, library }: { project: Project; design: Design
             <Versions projectId={project.id} designId={design.id} canEdit={canEdit} onClose={() => setPanel("none")} />
           ) : analysing && tab === "analysis" ? (
             <AnalysisPanel project={project.id} design={design.id} zone={zone} canRun={project.archived_at === null && design.archived_at === null && project.permissions.includes("simulate")}
-              dirty={dirty && canEdit} save={() => save.mutateAsync(scene)} jobs={jobs.data?.items} engines={jobs.data?.engines} />
+              dirty={dirty && canEdit} save={() => save.mutateAsync(scene)} jobs={jobs.data?.items} engines={jobs.data?.engines} hours={library.hours} />
           ) : (
             <Properties library={library} edit={edit} canEdit={canEdit} onMaterials={() => setPanel("materials")} />
           )}
         </aside>
       </div>
 
-      {sunny && <Timeline zone={zone} />}
+      {(sunny || (result && wholeHouse)) && <Timeline zone={zone} night={wholeHouse} />}
       <footer className="bg-card text-muted-foreground flex flex-wrap justify-between gap-x-6 border-t px-3 py-1.5 text-sm">
         <span role="status">{hintFor(tool)}</span>
         <output ref={pointer} className="tabular-nums" />

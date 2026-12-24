@@ -6,8 +6,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { clock, sunAt, sunTimes, wallTime } from "@/lib/sun"
 import { compass } from "@/lib/units"
+import type { Schemas } from "@/services/api"
 import { DaylightForm } from "./daylight-panel"
 import { SelectField } from "./fields"
+import { HeatForm } from "./heat-panel"
 import { useRun, type RunProps } from "./run"
 import { JobList, type Job } from "./simulations"
 import { useStudio, useSun, type Study } from "./store"
@@ -20,18 +22,20 @@ function usePlace(zone: string): Place {
   return { zone, latitude, longitude }
 }
 
-type Props = RunProps & { zone: string; canRun: boolean; jobs: Job[] | undefined; engines: Record<string, boolean> | undefined }
+type Props = RunProps & { zone: string; canRun: boolean; jobs: Job[] | undefined; engines: Record<string, boolean> | undefined; hours: Schemas["LibraryOut"]["hours"] }
 
-const STUDIES: [Study, string][] = [["sun", "Sun and shade"], ["daylight", "Daylight in rooms"]]
+const STUDIES: [Study, string][] = [["sun", "Sun and shade"], ["daylight", "Daylight in rooms"], ["heat", "Heat in rooms"]]
 
 /** Everything that can be worked out about this design. One kind of study is open at a time. */
-export function AnalysisPanel({ zone, canRun, jobs, engines, ...run }: Props) {
+export function AnalysisPanel({ zone, canRun, jobs, engines, hours, ...run }: Props) {
   const study = useSun((s) => s.study)
   return (
     <section aria-label="Analysis" className="grid gap-5">
       <SelectField label="Study" value={study} onChange={(study) => useSun.setState({ study })} options={STUDIES} />
       <SunToday zone={zone} />
-      {canRun && (study === "sun" ? <SunForm {...run} /> : <DaylightForm {...run} />)}
+      {canRun && study === "sun" && <SunForm {...run} />}
+      {canRun && study === "daylight" && <DaylightForm {...run} />}
+      {canRun && study === "heat" && <HeatForm {...run} usual={hours} />}
       <JobList project={run.project} jobs={jobs} canRun={canRun} engines={engines} />
     </section>
   )
@@ -157,8 +161,8 @@ function SunDiagram({ place }: { place: Place }) {
   )
 }
 
-/** The bar under the 3D view: drag through the day, or play it. */
-export function Timeline({ zone }: { zone: string }) {
+/** The bar under the 3D view: drag through the day, or play it. Indoors the night counts too. */
+export function Timeline({ zone, night }: { zone: string; night: boolean }) {
   const place = usePlace(zone)
   const { day, minute, playing } = useSun()
   const sun = sunAt(wallTime(day, minute, zone), place.latitude, place.longitude)
@@ -171,13 +175,14 @@ export function Timeline({ zone }: { zone: string }) {
     const step = (now: number) => {
       at += ((now - last) / 1000) * 90 // an hour and a half each second
       last = now
-      if (at < (rise ?? 0) || at > (set ?? 1439)) at = rise ?? 0
+      const [first, end] = night ? [0, 1439] : [rise ?? 0, set ?? 1439]
+      if (at < first || at > end) at = first
       useSun.setState({ minute: Math.floor(at) })
       frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
-  }, [playing, rise, set])
+  }, [playing, rise, set, night])
   const place100 = (at: number) => `calc(8px + (100% - 16px) * ${at / 1439})` // the thumb is 16 px wide
   const where = sun.altitude > 0 ? `${Math.round(sun.altitude)}° high, in the ${compass(sun.azimuth)}` : "The sun is down"
   return (

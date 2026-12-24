@@ -1306,10 +1306,81 @@ export interface components {
             email: string;
         };
         /**
+         * EnergySettings
+         * @description Heat in every room, hour by hour through a year.
+         */
+        EnergySettings: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            engine: "energy";
+            /**
+             * Weather Id
+             * Format: uuid
+             */
+            weather_id: string;
+            /**
+             * Hours
+             * @default {}
+             */
+            hours: {
+                [key: string]: components["schemas"]["RoomHours"];
+            };
+            /**
+             * Closed
+             * @default weekend
+             * @enum {string}
+             */
+            closed: "weekend" | "sunday" | "never";
+            /**
+             * Hvac Hours
+             * @default in_use
+             * @enum {string}
+             */
+            hvac_hours: "in_use" | "always";
+            /**
+             * Cooling Cop
+             * @default 3
+             */
+            cooling_cop: number;
+            /**
+             * Heating Cop
+             * @default 1
+             */
+            heating_cop: number;
+            /**
+             * Windows Ach
+             * @default 5
+             */
+            windows_ach: number | null;
+            /**
+             * Too Hot C
+             * @default 30
+             */
+            too_hot_c: number;
+            /**
+             * Terrain
+             * @default suburbs
+             * @enum {string}
+             */
+            terrain: "country" | "suburbs" | "city";
+            /**
+             * Ground Reflectance
+             * @default 0.2
+             */
+            ground_reflectance: number;
+            /**
+             * Include Surroundings
+             * @default true
+             */
+            include_surroundings: boolean;
+        };
+        /**
          * Engine
          * @enum {string}
          */
-        Engine: "solar" | "daylight";
+        Engine: "solar" | "daylight" | "energy";
         /** FeatureIn */
         FeatureIn: {
             kind: components["schemas"]["FeatureKind"];
@@ -1555,6 +1626,10 @@ export interface components {
             /** Surfaces */
             surfaces: {
                 [key: string]: string;
+            };
+            /** Hours */
+            hours: {
+                [key: string]: components["schemas"]["RoomHours"];
             };
         };
         /** LineString */
@@ -2165,6 +2240,27 @@ export interface components {
             hvac: components["schemas"]["Hvac"];
         };
         /**
+         * RoomHours
+         * @description When a kind of room is in use, on the clock on its wall. From 21 to 7 runs through the night.
+         */
+        RoomHours: {
+            /** People */
+            people: [
+                number,
+                number
+            ];
+            /** Lights */
+            lights: [
+                number,
+                number
+            ];
+            /**
+             * Every Day
+             * @default true
+             */
+            every_day: boolean;
+        };
+        /**
          * RoomUse
          * @enum {string}
          */
@@ -2215,7 +2311,7 @@ export interface components {
              */
             design_id: string;
             /** Settings */
-            settings: components["schemas"]["SolarSettings"] | components["schemas"]["DaylightSettings"];
+            settings: components["schemas"]["SolarSettings"] | components["schemas"]["DaylightSettings"] | components["schemas"]["EnergySettings"];
         };
         /** SimulationOut */
         SimulationOut: {

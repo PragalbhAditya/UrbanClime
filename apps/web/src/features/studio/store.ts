@@ -1,7 +1,6 @@
 import { produce } from "immer"
 import { create } from "zustand"
-import type { Scene } from "./plan"
-import type { Grid } from "./results"
+import type { Scene, XY } from "./plan"
 import type { SiteKind } from "./site"
 
 export type Tool = "select" | "building" | "outline" | "room" | "partition" | "window" | "door" | SiteKind
@@ -81,13 +80,13 @@ export const useStudio = create<State>((set, get) => ({
   set: (values) => set(values),
 }))
 
-export type Study = "sun" | "daylight"
+export type Study = "sun" | "daylight" | "heat"
 
 type SunState = {
   on: boolean // analysing, so the 3D view is lit by the real sun
   study: Study
   inside: boolean // the result shown is in rooms, so the building is opened up and the sun is put away
-  focus: Grid[] | null // what the camera looks at, instead of everything
+  focus: { object_id: string; points: XY[]; z: number }[] | null // what the camera looks at, instead of everything
   day: string // "2026-06-21", on the site's calendar
   minute: number // after midnight, on the site's clocks
   playing: boolean
