@@ -1108,6 +1108,8 @@ export interface components {
             members: number;
             /** Storage Bytes */
             storage_bytes: number;
+            /** Simulations Completed */
+            simulations_completed: number;
             /** Pending Invitations */
             pending_invitations: number | null;
             /** Recent Projects */

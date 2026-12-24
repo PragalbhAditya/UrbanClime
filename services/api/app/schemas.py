@@ -302,6 +302,7 @@ class DashboardOut(BaseModel):
     projects_archived: int
     members: int
     storage_bytes: int
+    simulations_completed: int
     pending_invitations: int | None  # None when your role can't see invitations
     recent_projects: list[ProjectOut]
     recent_activity: list[ActivityOut]

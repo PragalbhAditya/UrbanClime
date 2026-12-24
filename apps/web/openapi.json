@@ -4544,6 +4544,10 @@
             "type": "integer",
             "title": "Storage Bytes"
           },
+          "simulations_completed": {
+            "type": "integer",
+            "title": "Simulations Completed"
+          },
           "pending_invitations": {
             "anyOf": [
               {
@@ -4577,6 +4581,7 @@
           "projects_archived",
           "members",
           "storage_bytes",
+          "simulations_completed",
           "pending_invitations",
           "recent_projects",
           "recent_activity"

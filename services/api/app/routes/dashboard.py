@@ -7,11 +7,21 @@ from sqlalchemy.orm import joinedload
 from app.auth.permissions import Action, allowed, require_membership, visible_projects
 from app.auth.sessions import CurrentUser
 from app.db import Db
-from app.models import AuditLog, Invitation, Membership, Project, ProjectFile, utcnow
+from app.models import (
+    AuditLog,
+    Invitation,
+    JobStatus,
+    Membership,
+    Project,
+    ProjectFile,
+    SimulationJob,
+    utcnow,
+)
 from app.routes.organizations import describe
 from app.schemas import ActivityOut, DashboardOut, ProjectOut
 
 router = APIRouter(tags=["dashboard"])
+ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation")
 
 
 @router.get("/organizations/{organization_id}/dashboard")
@@ -24,6 +34,11 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
     storage_bytes = db.scalar(
         select(func.coalesce(func.sum(ProjectFile.size_bytes), 0)).where(
             ProjectFile.project_id.in_(select(visible.c.id))
+        )
+    )
+    simulations = db.scalar(
+        select(func.count()).where(
+            SimulationJob.project_id.in_(select(visible.c.id)), SimulationJob.status == JobStatus.COMPLETED
         )
     )
     members = db.scalar(select(func.count()).where(Membership.organization_id == organization_id))
@@ -42,8 +57,7 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
         activity = activity.where(
             or_(
                 AuditLog.user_id == user.id,
-                AuditLog.action.startswith("project."),
-                AuditLog.action.startswith("file."),
+                *(AuditLog.action.startswith(f"{kind}.") for kind in ABOUT_PROJECTS),
             )
         )
     else:
@@ -66,6 +80,7 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
         projects_archived=total - active,
         members=members or 0,
         storage_bytes=int(storage_bytes or 0),
+        simulations_completed=simulations or 0,
         pending_invitations=pending,
         recent_projects=[ProjectOut.model_validate(p) for p in recent],
         recent_activity=[

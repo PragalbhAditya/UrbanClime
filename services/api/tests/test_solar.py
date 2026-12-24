@@ -215,3 +215,12 @@ def test_a_long_thin_plot_cannot_fill_the_memory(tmp_path):
     tracemalloc.stop()
     assert "larger cell" in problem
     assert used < 50e6
+
+
+def test_the_browser_and_the_engine_share_reference_sun_positions():
+    """apps/web/src/lib/sun.test.ts checks its own formula against the same file."""
+    for row in json.loads((Path(__file__).parent / "data/sun.json").read_text()):
+        when = pd.DatetimeIndex([row["when"]])
+        sun = solar.sun_positions(when, row["latitude"], row["longitude"])
+        assert sun.altitude.iloc[0] == pytest.approx(row["altitude"], abs=1e-3)
+        assert sun.azimuth.iloc[0] == pytest.approx(row["azimuth"], abs=1e-3)
