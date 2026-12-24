@@ -3,6 +3,7 @@
 import copy
 import json
 import math
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,7 @@ from shapely.geometry import Polygon, box
 
 from app import library
 from worker.engines import solar
-from worker.engines.shade import Crown, Prism, arriving, obstacles, surfaces
+from worker.engines.shade import Cells, Crown, Prism, arriving, obstacles, surfaces
 
 SCENE = json.loads((Path(__file__).parent / "data/house.json").read_text())["scene"]
 SOUTH_45 = (0, -math.cos(math.radians(45)), math.sin(math.radians(45)))  # sun due south, 45° up
@@ -168,7 +169,7 @@ def test_shared_walls_and_covered_floors_are_not_surfaces():
     upper = copy.deepcopy(house["storeys"][0])
     upper = json.loads(json.dumps(upper).replace('"living-', '"liveup-').replace('"bedroom-', '"bedrup-'))
     house["storeys"].append({**upper, "id": "storey-up", "level": 1})
-    found = surfaces(solar.Scene.model_validate(scene(buildings=[house])), {}, None, cell_m=1, margin_m=0)
+    found = surfaces(solar.Scene.model_validate(scene(buildings=[house])), {}, None, Cells(1), margin_m=0)
     assert {s.kind for s in found} == {"wall", "roof"}
     roof = [s for s in found if s.kind == "roof"]
     assert {round(float(s.origin[2])) for s in roof} == {6}  # only the top storey has one
@@ -201,3 +202,16 @@ def test_a_crown_never_darkens_more_than_it_should():
     assert arriving(
         np.array([[0.0, 0, 12]]), (0, 0, 1), [Prism(box(-1, -1, 1, 1), 0, 5)], crowns
     ).tolist() == [1]
+
+
+def test_a_long_thin_plot_cannot_fill_the_memory(tmp_path):
+    """Its area is small, but the grid around it would have 16 million cells."""
+    thin = [[[0, 0], [2000, 0], [2000, 2000], [1999, 2000], [1999, 1], [0, 1], [0, 0]]]
+    data = {**job(cell_m=0.5), "plot": thin}
+    (tmp_path / "input.json").write_text(json.dumps(data))
+    tracemalloc.start()
+    [problem] = solar.validate(tmp_path)
+    used = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert "larger cell" in problem
+    assert used < 50e6

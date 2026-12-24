@@ -3539,6 +3539,429 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/simulations": {
+      "get": {
+        "tags": [
+          "simulations"
+        ],
+        "summary": "Index",
+        "operationId": "index_api_v1_projects__project_id__simulations_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "design_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Design Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "simulations"
+        ],
+        "summary": "Create",
+        "operationId": "create_api_v1_projects__project_id__simulations_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/simulations/{job_id}": {
+      "get": {
+        "tags": [
+          "simulations"
+        ],
+        "summary": "Read",
+        "operationId": "read_api_v1_projects__project_id__simulations__job_id__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/simulations/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "simulations"
+        ],
+        "summary": "Cancel",
+        "operationId": "cancel_api_v1_projects__project_id__simulations__job_id__cancel_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/simulations/{job_id}/retry": {
+      "post": {
+        "tags": [
+          "simulations"
+        ],
+        "summary": "Retry",
+        "description": "A new job with exactly the same input. The old one stays as it was.",
+        "operationId": "retry_api_v1_projects__project_id__simulations__job_id__retry_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/simulations/{job_id}/outputs/{name}": {
+      "get": {
+        "tags": [
+          "simulations"
+        ],
+        "summary": "Output",
+        "operationId": "output_api_v1_projects__project_id__simulations__job_id__outputs__name__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]{1,100}$",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization_id}/dashboard": {
       "get": {
         "tags": [
@@ -3680,6 +4103,7 @@
         "enum": [
           "view",
           "edit",
+          "simulate",
           "create",
           "assign",
           "archive",
@@ -4380,6 +4804,13 @@
         ],
         "title": "EmailIn"
       },
+      "Engine": {
+        "type": "string",
+        "enum": [
+          "solar"
+        ],
+        "title": "Engine"
+      },
       "FeatureIn": {
         "properties": {
           "kind": {
@@ -4972,6 +5403,18 @@
           "expires_at"
         ],
         "title": "InvitationOut"
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "validating",
+          "running",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "JobStatus"
       },
       "Layer": {
         "properties": {
@@ -5689,6 +6132,29 @@
           "latitude"
         ],
         "title": "Origin"
+      },
+      "OutputOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size_bytes",
+          "sha256"
+        ],
+        "title": "OutputOut"
       },
       "Page_DesignOut_": {
         "properties": {
@@ -6581,6 +7047,224 @@
         ],
         "title": "Side"
       },
+      "SimulationIn": {
+        "properties": {
+          "design_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Design Id"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SolarSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "design_id",
+          "settings"
+        ],
+        "title": "SimulationIn"
+      },
+      "SimulationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "design_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Design Id"
+          },
+          "design_name": {
+            "type": "string",
+            "title": "Design Name"
+          },
+          "design_revision": {
+            "type": "integer",
+            "title": "Design Revision"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/Engine"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings"
+          },
+          "engine_name": {
+            "type": "string",
+            "title": "Engine Name"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Validation"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Summary"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "retry_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Of"
+          },
+          "asked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/OutputOut"
+            },
+            "type": "array",
+            "title": "Outputs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "design_id",
+          "design_name",
+          "design_revision",
+          "engine",
+          "status",
+          "progress",
+          "settings",
+          "engine_name",
+          "engine_version",
+          "validation",
+          "assumptions",
+          "warnings",
+          "summary",
+          "error",
+          "retry_of",
+          "asked_by",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "outputs"
+        ],
+        "title": "SimulationOut"
+      },
+      "SimulationsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "engines": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Engine"
+            },
+            "type": "object",
+            "title": "Engines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "engines"
+        ],
+        "title": "SimulationsOut"
+      },
       "SiteIn": {
         "properties": {
           "boundary": {
@@ -6693,6 +7377,63 @@
           "created_at"
         ],
         "title": "SiteRevisionOut"
+      },
+      "SolarSettings": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "const": "solar",
+            "title": "Engine"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Dates"
+          },
+          "step_minutes": {
+            "type": "integer",
+            "enum": [
+              5,
+              10,
+              15,
+              30,
+              60
+            ],
+            "title": "Step Minutes",
+            "default": 10
+          },
+          "cell_m": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.1,
+            "title": "Cell M",
+            "default": 1
+          },
+          "ground_margin_m": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Ground Margin M",
+            "default": 0
+          },
+          "include_surroundings": {
+            "type": "boolean",
+            "title": "Include Surroundings",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "dates"
+        ],
+        "title": "SolarSettings",
+        "description": "How long each surface can see the sun on each date, by geometry alone."
       },
       "Storey": {
         "properties": {
@@ -6843,12 +7584,17 @@
             },
             "type": "array",
             "title": "Features"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
           }
         },
         "type": "object",
         "required": [
           "plot",
-          "features"
+          "features",
+          "time_zone"
         ],
         "title": "SurroundingsOut",
         "description": "The plot and what is around it, in the design's own metres."
@@ -6948,6 +7694,16 @@
         ],
         "title": "Tree",
         "description": "The crown is an ellipsoid between `crown_base_m` and the top. `light_through` is the share of direct\nsunlight that passes through it."
+      },
+      "Validation": {
+        "type": "string",
+        "enum": [
+          "unvalidated",
+          "benchmarked",
+          "field_validated"
+        ],
+        "title": "Validation",
+        "description": "How far to trust a result. `benchmarked`: this engine setup reproduces a published reference case."
       },
       "ValidationError": {
         "properties": {

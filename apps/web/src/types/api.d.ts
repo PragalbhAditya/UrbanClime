@@ -782,6 +782,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Index */
+        get: operations["index_api_v1_projects__project_id__simulations_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_projects__project_id__simulations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/simulations/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_projects__project_id__simulations__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/simulations/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_projects__project_id__simulations__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/simulations/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry
+         * @description A new job with exactly the same input. The old one stays as it was.
+         */
+        post: operations["retry_api_v1_projects__project_id__simulations__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/simulations/{job_id}/outputs/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Output */
+        get: operations["output_api_v1_projects__project_id__simulations__job_id__outputs__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/dashboard": {
         parameters: {
             query?: never;
@@ -827,7 +916,7 @@ export interface components {
          * Action
          * @enum {string}
          */
-        Action: "view" | "edit" | "create" | "assign" | "archive" | "manage_members";
+        Action: "view" | "edit" | "simulate" | "create" | "assign" | "archive" | "manage_members";
         /** ActivityOut */
         ActivityOut: {
             /**
@@ -1115,6 +1204,11 @@ export interface components {
              */
             email: string;
         };
+        /**
+         * Engine
+         * @enum {string}
+         */
+        Engine: "solar";
         /** FeatureIn */
         FeatureIn: {
             kind: components["schemas"]["FeatureKind"];
@@ -1322,6 +1416,11 @@ export interface components {
              */
             expires_at: string;
         };
+        /**
+         * JobStatus
+         * @enum {string}
+         */
+        JobStatus: "queued" | "validating" | "running" | "completed" | "failed" | "cancelled";
         /** Layer */
         Layer: {
             /**
@@ -1601,6 +1700,15 @@ export interface components {
             longitude: number;
             /** Latitude */
             latitude: number;
+        };
+        /** OutputOut */
+        OutputOut: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
         };
         /** Page[DesignOut] */
         Page_DesignOut_: {
@@ -1950,6 +2058,86 @@ export interface components {
             /** Bearing Deg */
             bearing_deg: number;
         };
+        /** SimulationIn */
+        SimulationIn: {
+            /**
+             * Design Id
+             * Format: uuid
+             */
+            design_id: string;
+            settings: components["schemas"]["SolarSettings"];
+        };
+        /** SimulationOut */
+        SimulationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Design Id
+             * Format: uuid
+             */
+            design_id: string;
+            /** Design Name */
+            design_name: string;
+            /** Design Revision */
+            design_revision: number;
+            engine: components["schemas"]["Engine"];
+            status: components["schemas"]["JobStatus"];
+            /** Progress */
+            progress: number;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Engine Name */
+            engine_name: string;
+            /** Engine Version */
+            engine_version: string;
+            validation: components["schemas"]["Validation"];
+            /** Assumptions */
+            assumptions: string[];
+            /** Warnings */
+            warnings: string[];
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error: string | null;
+            /** Retry Of */
+            retry_of: string | null;
+            /** Asked By */
+            asked_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Outputs */
+            outputs: components["schemas"]["OutputOut"][];
+        };
+        /** SimulationsOut */
+        SimulationsOut: {
+            /** Items */
+            items: components["schemas"]["SimulationOut"][];
+            /** Total */
+            total: number;
+            /** Engines */
+            engines: {
+                [key: string]: boolean;
+            };
+        };
         /** SiteIn */
         SiteIn: {
             boundary: components["schemas"]["Polygon"];
@@ -1996,6 +2184,40 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * SolarSettings
+         * @description How long each surface can see the sun on each date, by geometry alone.
+         */
+        SolarSettings: {
+            /**
+             * Engine
+             * @constant
+             */
+            engine: "solar";
+            /** Dates */
+            dates: string[];
+            /**
+             * Step Minutes
+             * @default 10
+             * @enum {integer}
+             */
+            step_minutes: 5 | 10 | 15 | 30 | 60;
+            /**
+             * Cell M
+             * @default 1
+             */
+            cell_m: number;
+            /**
+             * Ground Margin M
+             * @default 0
+             */
+            ground_margin_m: number;
+            /**
+             * Include Surroundings
+             * @default true
+             */
+            include_surroundings: boolean;
         };
         /** Storey */
         Storey: {
@@ -2058,6 +2280,8 @@ export interface components {
             } | null;
             /** Features */
             features: components["schemas"]["NearbyOut"][];
+            /** Time Zone */
+            time_zone: string;
         };
         /** TokenIn */
         TokenIn: {
@@ -2098,6 +2322,12 @@ export interface components {
             /** Light Through */
             light_through: number;
         };
+        /**
+         * Validation
+         * @description How far to trust a result. `benchmarked`: this engine setup reproduces a published reference case.
+         * @enum {string}
+         */
+        Validation: "unvalidated" | "benchmarked" | "field_validated";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -4086,6 +4316,213 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SurroundingsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_api_v1_projects__project_id__simulations_get: {
+        parameters: {
+            query?: {
+                design_id?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_projects__project_id__simulations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_projects__project_id__simulations__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_projects__project_id__simulations__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_v1_projects__project_id__simulations__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    output_api_v1_projects__project_id__simulations__job_id__outputs__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+                name: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

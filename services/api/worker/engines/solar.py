@@ -12,8 +12,17 @@ import pvlib
 import shapely
 from shapely.geometry import Polygon
 
-from app.scene import Scene, outline
-from worker.engines.shade import Surface, arriving, neighbours, obstacles, surfaces
+from app.scene import Scene
+from worker.engines.shade import (
+    MOST_CELLS,
+    Cells,
+    Surface,
+    TooFine,
+    arriving,
+    neighbours,
+    obstacles,
+    surfaces,
+)
 
 NAME = "UrbanClime solar geometry"
 VERSION = f"1.0 (pvlib {pvlib.__version__}, shapely {shapely.__version__})"
@@ -23,6 +32,7 @@ MAX_VALUES = 400_000  # points x dates kept in the result
 ASSUMPTIONS = [
     "The sky is always clear: this is the time a place can see the sun, not measured sunshine.",
     "The ground is flat at the height of the plot.",
+    "Tree trunks and canopy posts cast no shadow. Buildings are solid, so no light passes through windows.",
     "Sun positions use the NREL SPA method with air refraction at the design's origin.",
 ]
 
@@ -77,7 +87,8 @@ def _moments(day: str, zone: str, minutes: int) -> pd.DatetimeIndex:
 
 def _grids(data, scene, thickness, plot) -> list[Surface]:
     asked = data["parameters"]
-    return surfaces(scene, thickness, plot, asked["cell_m"], asked["ground_margin_m"])
+    cells = Cells(asked["cell_m"], MOST_CELLS // len(asked["dates"]))
+    return surfaces(scene, thickness, plot, cells, asked["ground_margin_m"])
 
 
 def validate(folder: Path) -> list[str]:
@@ -85,17 +96,10 @@ def validate(folder: Path) -> list[str]:
     asked = data["parameters"]
     if not asked["dates"]:
         return ["Choose at least one date."]
-    # Count roughly before building anything, so a tiny cell size can't fill the memory.
-    ground = plot.buffer(asked["ground_margin_m"]).area if plot else 0
-    built = sum(
-        outline(room).area + outline(room).length * storey.height_m
-        for building in scene.buildings
-        for storey in building.storeys
-        for room in storey.rooms
-    )
-    if (ground + built) / asked["cell_m"] ** 2 > MAX_VALUES:
+    try:
+        points = sum(int(s.keep.sum()) for s in _grids(data, scene, thickness, plot))
+    except TooFine:
         return ["That is too fine for a site this size. Choose a larger cell."]
-    points = sum(int(s.keep.sum()) for s in _grids(data, scene, thickness, plot))
     if points == 0:
         return ["There is nothing to analyse yet. Add a plot or a building."]
     moments = len(asked["dates"]) * 12 * 60 / asked["step_minutes"]

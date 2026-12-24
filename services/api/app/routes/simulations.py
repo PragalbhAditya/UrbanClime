@@ -19,6 +19,7 @@ from app.models import (
     DesignRevision,
     Engine,
     JobStatus,
+    Organization,
     Project,
     SimulationJob,
     SimulationOutput,
@@ -68,6 +69,9 @@ def _job(db: Session, project_id: uuid.UUID, job_id: uuid.UUID) -> SimulationJob
 
 def _check_room(db: Session, project: Project, user_id: uuid.UUID) -> None:
     limit(f"simulate:{user_id}", 60, 3600)
+    # Others in this organization wait here until our job is saved, so two can't both take the last place.
+    mine = select(Organization.id).where(Organization.id == project.organization_id)
+    db.execute(mine.with_for_update(key_share=True))
     active = db.scalar(
         select(func.count())
         .select_from(SimulationJob)

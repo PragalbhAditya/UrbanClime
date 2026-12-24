@@ -3,16 +3,31 @@ import json
 import signal
 import subprocess
 import tempfile
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 from rq import Queue
 from rq.job import Job
+from sqlalchemy import delete
 
 from app import storage
-from app.models import JobStatus, Role, SimulationJob
+from app.models import (
+    Design,
+    DesignRevision,
+    JobStatus,
+    Organization,
+    Project,
+    Role,
+    SimulationJob,
+    User,
+)
 from tests.test_design import SCENE, new_design, put
 from tests.test_site import save
 from worker import __main__ as main
@@ -312,3 +327,65 @@ def test_when_a_worker_dies_its_engine_is_stopped_and_the_job_fails(studio, db, 
     db.expire_all()
     assert (job.status, engine.wait(5), folder.exists()) == (JobStatus.FAILED, -signal.SIGKILL, False)
     assert "coarser" in job.error
+
+
+def test_two_requests_at_once_cannot_both_take_the_last_place(database, monkeypatch):
+    """Needs two real connections, so its rows are really saved and then removed."""
+    from app.db import SessionLocal
+    from app.routes import simulations
+
+    monkeypatch.setattr(simulations, "MAX_ACTIVE", 1)
+    with SessionLocal(expire_on_commit=False) as db:
+        user = User(email=f"race-{uuid.uuid4().hex}@example.com", name="Race", password_hash="unused")
+        organization = Organization(name="Race")
+        db.add_all([user, organization])
+        db.flush()
+        project = Project(
+            organization_id=organization.id, name="Race", type="building_design", created_by=user.id
+        )
+        db.add(project)
+        db.flush()
+        design = Design(project_id=project.id, name="A")
+        db.add(design)
+        db.flush()
+        revision = DesignRevision(design_id=design.id, revision=1, scene={}, created_by=user.id)
+        db.add(revision)
+        db.commit()
+    ready = threading.Barrier(2)
+
+    def ask() -> bool:
+        with SessionLocal() as db:
+            ready.wait()
+            try:
+                simulations._check_room(db, project, user.id)
+            except HTTPException:
+                return False
+            time.sleep(0.2)  # the other request looks now, before this one is saved
+            db.add(
+                SimulationJob(
+                    project_id=project.id,
+                    design_revision_id=revision.id,
+                    engine="solar",
+                    settings={},
+                    input_key="race",
+                    input_sha256="0" * 64,
+                )
+            )
+            db.commit()
+            return True
+
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            assert sorted(pool.map(lambda _: ask(), range(2))) == [False, True]
+    finally:
+        with SessionLocal() as db:
+            for table, id in (
+                (SimulationJob.project_id, project.id),
+                (DesignRevision.id, revision.id),
+                (Design.id, design.id),
+                (Project.id, project.id),
+                (Organization.id, organization.id),
+                (User.id, user.id),
+            ):
+                db.execute(delete(table.class_).where(table == id))
+            db.commit()

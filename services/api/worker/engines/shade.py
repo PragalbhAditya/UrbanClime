@@ -30,7 +30,27 @@ from app.scene import (
     to_site,
 )
 
+MOST_CELLS = 2_000_000  # in all grids together, empty cells included
 SKIN = 0.01  # sample points sit this far off their surface, in metres
+
+
+class TooFine(Exception):
+    """The grids would have more cells than allowed."""
+
+
+class Cells:
+    """Divides surfaces into cells, and stops before the grids get too big. A long thin plot can have a small
+    area and still need an enormous grid around it, so this counts the empty cells too."""
+
+    def __init__(self, size_m: float, most: int = MOST_CELLS):
+        self.size, self.left = size_m, most
+
+    def split(self, width: float, height: float) -> tuple[int, int]:
+        across, up = (max(1, math.ceil(length / self.size - 1e-6)) for length in (width, height))
+        self.left -= across * up
+        if self.left < 0:
+            raise TooFine
+        return across, up
 
 
 @dataclass
@@ -209,11 +229,11 @@ def _shades(wall, a, b, face: float):
 
 
 def _flat(
-    id, kind, object_id, name, region: BaseGeometry, z: float, cell: float, building: Building | None = None
+    id, kind, object_id, name, region: BaseGeometry, z: float, cells: Cells, building: Building | None = None
 ):
     """A level grid over a region given in the building's axes, or in the site's when there is no building."""
     west, south, east, north = region.bounds
-    nu, nv = max(1, math.ceil((east - west) / cell - 1e-6)), max(1, math.ceil((north - south) / cell - 1e-6))
+    nu, nv = cells.split(east - west, north - south)
     cu, cv = (east - west) / nu, (north - south) / nv
     i, j = np.meshgrid(np.arange(nu) + 0.5, np.arange(nv) + 0.5)
     keep = shapely.contains_xy(region, west + i * cu, south + j * cv)
@@ -227,7 +247,7 @@ def _flat(
 
 
 def surfaces(
-    scene: Scene, thickness: dict[str, float], plot: Polygon | None, cell_m: float, margin_m: float
+    scene: Scene, thickness: dict[str, float], plot: Polygon | None, cells: Cells, margin_m: float
 ) -> list[Surface]:
     """The ground of the plot, and every roof and outside wall of the design."""
     found: list[Surface | None] = []
@@ -246,7 +266,7 @@ def surfaces(
         ground = plot.buffer(margin_m, join_style="mitre") if margin_m else plot
         open_ground = ground.difference(unary_union([*built, *solid]))
         if not open_ground.is_empty:
-            found.append(_flat("ground", "ground", None, "Ground", open_ground, 0.0, cell_m))
+            found.append(_flat("ground", "ground", None, "Ground", open_ground, 0.0, cells))
     for building in scene.buildings:
         floors = _heights(building)
         for index, storey in enumerate(building.storeys):
@@ -262,7 +282,7 @@ def surfaces(
                     name = f"Roof of {building.name}, {storey.name}"
                     z = low + storey.height_m
                     found.append(
-                        _flat(f"{storey.id}@roof{n}", "roof", storey.id, name, piece, z, cell_m, building)
+                        _flat(f"{storey.id}@roof{n}", "roof", storey.id, name, piece, z, cells, building)
                     )
             if low < -0.5:
                 continue
@@ -273,18 +293,18 @@ def surfaces(
                     for part in beyond[wall.id]:
                         if part.room_id is None:
                             found.append(
-                                _wall(building, room.name, wall.id, a, b, part, face, low, storey, cell_m)
+                                _wall(building, room.name, wall.id, a, b, part, face, low, storey, cells)
                             )
     return [s for s in found if s is not None]
 
 
-def _wall(building, room_name, wall_id, a, b, part, face, low, storey, cell) -> Surface | None:
+def _wall(building, room_name, wall_id, a, b, part, face, low, storey, cells: Cells) -> Surface:
     along = np.subtract(b, a) / math.dist(a, b)
     out = np.array([along[1], -along[0]])
     start = np.array(a) + along * part.start_m + out * face
     p, q = to_site(building, tuple(start)), to_site(building, tuple(start + along))
     length = part.end_m - part.start_m
-    nu, nv = max(1, round(length / cell)), max(1, round(storey.height_m / cell))
+    nu, nv = cells.split(length, storey.height_m)
     return Surface(
         f"{wall_id}@{part.start_m:g}", "wall", wall_id, f"Wall of {room_name}", np.array([*p, low]),
         np.array([q[0] - p[0], q[1] - p[1], 0]), np.array([0.0, 0, 1]),
