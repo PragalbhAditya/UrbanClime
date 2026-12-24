@@ -92,10 +92,10 @@ def run(job_id: str) -> None:
             given, out = Path(folder, "in"), Path(folder, "out")
             given.mkdir()
             out.mkdir()
-            content = storage.get(job.input_key).read()
-            if hashlib.sha256(content).hexdigest() != job.input_sha256:
-                raise Failed("The stored input doesn't match its checksum, so it can't be trusted.")
+            content = _checked(job.input_key, job.input_sha256)
             (given / "input.json").write_bytes(content)
+            if weather := json.loads(content).get("weather"):
+                (given / "weather.epw").write_bytes(_checked(weather["key"], weather["sha256"]))
             _watch(id, job.engine.value, given, out)
             _keep(id, out)
         log.info("job=%s completed", id)
@@ -109,6 +109,13 @@ def run(job_id: str) -> None:
         _change(
             id, status=JobStatus.FAILED, error="The simulation stopped unexpectedly.", finished_at=utcnow()
         )
+
+
+def _checked(key: str, sha256: str) -> bytes:
+    content = storage.get(key).read()
+    if hashlib.sha256(content).hexdigest() != sha256:
+        raise Failed("The stored input doesn't match its checksum, so it can't be trusted.")
+    return content
 
 
 def _watch(id: uuid.UUID, engine: str, given: Path, out: Path) -> None:

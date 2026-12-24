@@ -154,11 +154,11 @@ def arriving(
     return share
 
 
-def _placed(building: Building, shape: BaseGeometry) -> BaseGeometry:
+def placed(building: Building, shape: BaseGeometry) -> BaseGeometry:
     return translate(rotate(shape, building.rotation_deg, origin=(0, 0)), *building.position)
 
 
-def _solid(storey: Storey, thickness: dict[str, float]) -> BaseGeometry:
+def solid(storey: Storey, thickness: dict[str, float]) -> BaseGeometry:
     """Everything a storey takes up, out to the outer face of its walls."""
     rooms = [outline(room) for room in storey.rooms]
     walls = [
@@ -170,31 +170,48 @@ def _solid(storey: Storey, thickness: dict[str, float]) -> BaseGeometry:
     return unary_union([*rooms, *walls])
 
 
-def _heights(building: Building) -> dict[str, float]:
-    """How high each storey's floor is above the site's ground."""
+def floors(building: Building) -> list[tuple[Storey, float]]:
+    """Every storey with the height of its floor above the site's ground."""
     ground = -sum(s.height_m for s in building.storeys if s.level < 0)
-    floors, at = {}, building.base_m + ground
+    found, at = [], building.base_m + ground
     for storey in building.storeys:
-        floors[storey.id] = at
+        found.append((storey, at))
         at += storey.height_m
-    return floors
+    return found
 
 
 def obstacles(scene: Scene, thickness: dict[str, float]) -> tuple[list[Prism], list[Crown]]:
+    prisms = [
+        prism
+        for building in scene.buildings
+        for storey, low in floors(building)
+        for prism in [*whole(building, storey, low, thickness), *shades(building, storey, low, thickness)]
+    ]
+    blocks, crowns = on_site(scene)
+    return [*prisms, *blocks], crowns
+
+
+def whole(building: Building, storey: Storey, low: float, thickness: dict[str, float]) -> list[Prism]:
+    """A storey as one solid piece."""
+    if not storey.rooms or low + storey.height_m <= 0:
+        return []
+    return [Prism(placed(building, solid(storey, thickness)), low, low + storey.height_m)]
+
+
+def shades(building: Building, storey: Storey, low: float, thickness: dict[str, float]) -> list[Prism]:
+    """The overhangs and side fins of a storey's windows and doors."""
+    return [
+        Prism(placed(building, shape), low + bottom, low + top)
+        for room in storey.rooms
+        for wall, a, b in edges(room)
+        for shape, bottom, top in _shades(wall, a, b, thickness.get(str(wall.construction_id), 0) / 2)
+    ]
+
+
+def on_site(scene: Scene) -> tuple[list[Prism], list[Crown]]:
+    """Everything that isn't a building."""
     prisms: list[Prism] = []
     crowns: list[Crown] = []
-    for building in scene.buildings:
-        floors = _heights(building)
-        for storey in building.storeys:
-            low = floors[storey.id]
-            if storey.rooms and low + storey.height_m > 0:
-                solid = _placed(building, _solid(storey, thickness))
-                prisms.append(Prism(solid, low, low + storey.height_m))
-            for room in storey.rooms:
-                for wall, a, b in edges(room):
-                    face = thickness.get(str(wall.construction_id), 0) / 2
-                    for shape, bottom, top in _shades(wall, a, b, face):
-                        prisms.append(Prism(_placed(building, shape), low + bottom, low + top))
     for thing in scene.objects:
         if isinstance(thing, Tree):
             middle, half = (
@@ -228,7 +245,7 @@ def _shades(wall, a, b, face: float):
             yield plate(o.offset_m + o.width_m, o.offset_m + o.width_m + 0.06, o.fin_m), o.sill_m, top
 
 
-def _flat(
+def level(
     id, kind, object_id, name, region: BaseGeometry, z: float, cells: Cells, building: Building | None = None
 ):
     """A level grid over a region given in the building's axes, or in the site's when there is no building."""
@@ -252,37 +269,35 @@ def surfaces(
     """The ground of the plot, and every roof and outside wall of the design."""
     found: list[Surface | None] = []
     built = [
-        _placed(b, _solid(s, thickness))
+        placed(b, solid(s, thickness))
         for b in scene.buildings
-        for s in b.storeys
-        if s.rooms and _heights(b)[s.id] <= 0.5 < _heights(b)[s.id] + s.height_m
+        for s, low in floors(b)
+        if s.rooms and low <= 0.5 < low + s.height_m
     ]
-    solid = [
+    standing = [
         footprint(o)
         for o in scene.objects
         if (isinstance(o, Block) and o.clearance_m == 0) or (isinstance(o, Strip) and o.height_m > 0)
     ]
     if plot is not None:
         ground = plot.buffer(margin_m, join_style="mitre") if margin_m else plot
-        open_ground = ground.difference(unary_union([*built, *solid]))
+        open_ground = ground.difference(unary_union([*built, *standing]))
         if not open_ground.is_empty:
-            found.append(_flat("ground", "ground", None, "Ground", open_ground, 0.0, cells))
+            found.append(level("ground", "ground", None, "Ground", open_ground, 0.0, cells))
     for building in scene.buildings:
-        floors = _heights(building)
-        for index, storey in enumerate(building.storeys):
-            low = floors[storey.id]
+        for index, (storey, low) in enumerate(floors(building)):
             if low + storey.height_m <= 0:
                 continue
             above = building.storeys[index + 1] if index + 1 < len(building.storeys) else None
-            top = _solid(storey, thickness)
+            top = solid(storey, thickness)
             if above is not None and above.rooms:
-                top = top.difference(_solid(above, thickness))
+                top = top.difference(solid(above, thickness))
             for n, piece in enumerate(shapely.get_parts(top)):
                 if piece.area >= 0.5:
                     name = f"Roof of {building.name}, {storey.name}"
                     z = low + storey.height_m
                     found.append(
-                        _flat(f"{storey.id}@roof{n}", "roof", storey.id, name, piece, z, cells, building)
+                        level(f"{storey.id}@roof{n}", "roof", storey.id, name, piece, z, cells, building)
                     )
             if low < -0.5:
                 continue

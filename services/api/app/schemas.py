@@ -1,6 +1,7 @@
+import datetime as dt
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -10,6 +11,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from app import library, scene
@@ -428,6 +430,35 @@ class LibraryOut(BaseModel):
 # Simulations
 
 
+class NasaWeatherIn(BaseModel):
+    source: Literal["nasa_power"]
+    year: Annotated[int, Field(ge=2001, le=2100)]
+
+
+class WeatherFileIn(BaseModel):
+    source: Literal["file"]
+    file_id: uuid.UUID
+
+
+WeatherIn = Annotated[NasaWeatherIn | WeatherFileIn, Field(discriminator="source")]
+
+
+class WeatherOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    origin: Literal["modelled", "user_supplied"]
+    source: str
+    licence: str
+    latitude: float
+    longitude: float
+    elevation_m: float
+    utc_offset_h: float
+    distance_km: float | None  # from the plot
+    notes: list[str]
+    summary: dict[str, Any]
+    created_at: datetime
+
+
 class SolarSettings(BaseModel):
     """How long each surface can see the sun on each date, by geometry alone."""
 
@@ -446,9 +477,52 @@ class SolarSettings(BaseModel):
         return sorted(dates)
 
 
+class Reflectances(BaseModel):
+    """The share of light each kind of surface reflects."""
+
+    ceiling: Annotated[float, Field(ge=0, le=0.95)] = 0.7
+    wall: Annotated[float, Field(ge=0, le=0.95)] = 0.5
+    floor: Annotated[float, Field(ge=0, le=0.95)] = 0.2
+    ground: Annotated[float, Field(ge=0, le=0.95)] = 0.2
+    outside: Annotated[float, Field(ge=0, le=0.95)] = 0.3
+
+
+class DaylightSettings(BaseModel):
+    """Daylight on a level plane in chosen rooms, at one moment or through the working hours of a year."""
+
+    engine: Literal["daylight"]
+    mode: Literal["moment", "year"]
+    room_ids: Annotated[list[scene.Id], Field(min_length=1, max_length=40)]
+    cell_m: Annotated[float, Field(ge=0.1, le=5, allow_inf_nan=False)] = 0.5
+    plane_m: Annotated[float, Field(ge=0, le=2, allow_inf_nan=False)] = 0.8
+    quality: Literal["quick", "standard", "fine"] = "standard"
+    reflectance: Reflectances = Reflectances()
+    include_surroundings: bool = True
+    # For one moment
+    date: dt.date | None = None
+    time: Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")] | None = None
+    sky: Literal["clear", "overcast"] = "clear"
+    without_shading: bool = False  # calculate again without overhangs and fins
+    glare: bool = False
+    # For a year
+    weather_id: uuid.UUID | None = None
+    occupied_from: Annotated[int, Field(ge=0, le=23)] = 8
+    occupied_to: Annotated[int, Field(ge=1, le=24)] = 18
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if self.mode == "moment" and (self.date is None or self.time is None):
+            raise ValueError("Choose a date and a time.")
+        if self.mode == "year" and self.weather_id is None:
+            raise ValueError("Choose the weather to use.")
+        if self.occupied_to <= self.occupied_from:
+            raise ValueError("The working day must end after it starts.")
+        return self
+
+
 class SimulationIn(BaseModel):
     design_id: uuid.UUID
-    settings: SolarSettings
+    settings: Annotated[SolarSettings | DaylightSettings, Field(discriminator="engine")]
 
 
 class OutputOut(BaseModel):

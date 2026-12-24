@@ -28,9 +28,12 @@ from app.models import (
     Role,
     SimulationJob,
     User,
+    WeatherDataset,
 )
+from app.routes import weather as weather_routes
 from tests.test_design import SCENE, new_design, put
 from tests.test_site import save
+from tests.test_weather import power_answer
 from worker import __main__ as main
 from worker import run as worker
 
@@ -318,9 +321,9 @@ def test_jobs_lost_in_a_crash_are_ended_or_queued_again(studio, db, monkeypatch)
 
 def test_people_can_see_whether_an_engine_is_running(studio, monkeypatch):
     asha, campus, _ = studio
-    assert asha.http.get(url(campus)).json()["engines"] == {"solar": False}
+    assert asha.http.get(url(campus)).json()["engines"] == {"solar": False, "daylight": False}
     monkeypatch.setattr("app.jobs.Worker.count", lambda **k: 1)
-    assert asha.http.get(url(campus)).json()["engines"] == {"solar": True}
+    assert asha.http.get(url(campus)).json()["engines"] == {"solar": True, "daylight": True}
 
 
 def test_when_a_worker_dies_its_engine_is_stopped_and_the_job_fails(studio, db, monkeypatch):
@@ -403,3 +406,72 @@ def test_two_requests_at_once_cannot_both_take_the_last_place(database, monkeypa
             ):
                 db.execute(delete(table.class_).where(table == id))
             db.commit()
+
+
+DAYLIGHT = {
+    "engine": "daylight", "mode": "moment", "room_ids": ["living-1"], "date": "2026-06-21", "time": "10:00",
+    "sky": "overcast", "quality": "quick", "cell_m": 1,
+}  # fmt: skip
+
+
+def ask(person, project, design, **changes):
+    return person.http.post(
+        url(project), json={"design_id": design["id"], "settings": {**DAYLIGHT, **changes}}
+    )
+
+
+@pytest.fixture
+def year(studio, monkeypatch):
+    """A year of made-up weather, stored the way NASA's is."""
+    asha, campus, _ = studio
+    monkeypatch.setattr(weather_routes, "power_year", lambda *_: power_answer(hours=8808))
+    made = asha.http.post(
+        f"/api/v1/projects/{campus['id']}/weather", json={"source": "nasa_power", "year": 2025}
+    )
+    return made.json()
+
+
+def test_daylight_in_a_room_runs_from_request_to_results(studio, work):
+    asha, campus, design = studio
+    job = ask(asha, campus, design)
+    assert job.status_code == 201, job.text
+    done = work(job.json())
+    assert done.status == JobStatus.COMPLETED, done.error
+    (room,) = done.summary["frames"][0]["rooms"]
+    assert room["name"] == "Living room" and room["mean_lux"] > 50
+    assert done.engine_name == "Radiance"
+    names = {o["name"] for o in asha.http.get(url(campus, job.json())).json()["outputs"]}
+    assert names == {"input.json", "surfaces.json", "daylight.csv"}
+
+
+def test_a_year_of_daylight_uses_the_stored_weather(studio, work, year, db):
+    asha, campus, design = studio
+    job = ask(asha, campus, design, mode="year", weather_id=year["id"])
+    assert job.status_code == 201, job.text
+    given = asha.http.get(url(campus, job.json(), "/outputs/input.json")).json()
+    assert given["weather"]["id"] == year["id"] and len(given["weather"]["sha256"]) == 64
+    done = work(job.json())
+    assert done.status == JobStatus.COMPLETED, done.error
+    assert done.summary["occupied_hours"] == 3650
+
+    again = ask(asha, campus, design, mode="year", weather_id=year["id"]).json()
+    row = db.get(WeatherDataset, year["id"])
+    storage.put(row.storage_key, io.BytesIO(b"changed"), 7, "text/plain")
+    failed = work(again)
+    assert failed.status == JobStatus.FAILED and "checksum" in failed.error
+
+
+def test_daylight_questions_must_be_complete(studio, person, project, year):
+    asha, campus, design = studio
+    assert ask(asha, campus, design, date=None).status_code == 422
+    assert ask(asha, campus, design, time="25:00").status_code == 422
+    assert ask(asha, campus, design, mode="year").status_code == 422
+    assert ask(asha, campus, design, room_ids=[]).status_code == 422
+    assert ask(asha, campus, design, reflectance={"wall": 1.5}).status_code == 422
+    assert ask(asha, campus, design, mode="year", weather_id=str(uuid.uuid4())).status_code == 404
+    # Weather kept in one project can't be used, or found, from another.
+    zoya = person("Zoya")
+    theirs = project(zoya)
+    save(zoya, theirs)
+    other = new_design(zoya, theirs)
+    assert ask(zoya, theirs, other, mode="year", weather_id=year["id"]).status_code == 404

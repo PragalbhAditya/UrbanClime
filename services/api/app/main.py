@@ -21,6 +21,7 @@ from app.routes import (
     projects,
     simulations,
     sites,
+    weather,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -84,6 +85,18 @@ def unavailable(request: Request, error: RedisError) -> JSONResponse:
 
 
 api = APIRouter(prefix="/api/v1")
-for module in (health, auth, organizations, projects, files, sites, designs, simulations, dashboard, admin):
+for module in (
+    health,
+    auth,
+    organizations,
+    projects,
+    files,
+    sites,
+    designs,
+    weather,
+    simulations,
+    dashboard,
+    admin,
+):
     api.include_router(module.router)
 app.include_router(api)

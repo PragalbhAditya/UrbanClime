@@ -28,6 +28,7 @@ from app.models import (
 from app.rate_limit import limit
 from app.routes.designs import find_design, latest_revision
 from app.routes.projects import require_active
+from app.routes.weather import find_weather
 from app.schemas import OutputOut, SimulationIn, SimulationOut, SimulationsOut
 
 router = APIRouter(prefix="/projects/{project_id}/simulations", tags=["simulations"])
@@ -117,7 +118,9 @@ def create(project_id: uuid.UUID, body: SimulationIn, db: Db, user: CurrentUser)
     _check_room(db, project, user.id)
     settings = body.settings.model_dump(mode="json", exclude={"engine"})
     revision = latest_revision(db, design.id)
-    job = jobs.create(db, project, revision, Engine(body.settings.engine), settings, user.id)
+    wanted = settings.get("weather_id")
+    weather = find_weather(db, project_id, wanted) if wanted else None
+    job = jobs.create(db, project, revision, Engine(body.settings.engine), settings, user.id, weather)
     record(db, user, "simulation.started", project.organization_id, project.id, name=design.name)
     return _queue(db, job)
 

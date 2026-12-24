@@ -32,7 +32,7 @@ def describe(file: ProjectFile) -> FileOut:
     )
 
 
-def _file(db: Session, project_id: uuid.UUID, file_id: uuid.UUID) -> ProjectFile:
+def find_file(db: Session, project_id: uuid.UUID, file_id: uuid.UUID) -> ProjectFile:
     file = db.scalar(
         select(ProjectFile).where(ProjectFile.id == file_id, ProjectFile.project_id == project_id)
     )
@@ -88,7 +88,7 @@ def upload(project_id: uuid.UUID, file: UploadFile, db: Db, user: CurrentUser) -
 @router.get("/{file_id}/download", status_code=307, response_class=RedirectResponse)
 def download(project_id: uuid.UUID, file_id: uuid.UUID, db: Db, user: CurrentUser) -> RedirectResponse:
     require_project(db, user, project_id, Action.VIEW)
-    file = _file(db, project_id, file_id)
+    file = find_file(db, project_id, file_id)
     return RedirectResponse(
         storage.download_link(file.storage_key, file.name), 307, {"Cache-Control": "no-store"}
     )
@@ -100,7 +100,7 @@ def remove(
 ) -> None:
     project, _ = require_project(db, user, project_id, Action.EDIT)
     require_active(project)
-    file = _file(db, project_id, file_id)
+    file = find_file(db, project_id, file_id)
     record(db, user, "file.deleted", project.organization_id, file.id, name=file.name, project=project.name)
     db.delete(file)
     background.add_task(storage.delete, file.storage_key)  # after the commit, so a rollback loses nothing

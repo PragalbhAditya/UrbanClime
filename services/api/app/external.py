@@ -15,6 +15,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 
 from app.config import settings
+from app.weather import POWER
 
 # A separate Redis: this one may drop old entries when it fills up, the one with the sign-in limits may not.
 cache = Redis.from_url(settings.cache_url, socket_timeout=2, socket_connect_timeout=2)
@@ -244,3 +245,19 @@ def elevations(points: list[list[float]]) -> list[float]:
         red, green, blue = pixel  # type: ignore[misc]
         heights.append(round(red * 256 + green + blue / 256 - 32768, 1))
     return heights
+
+
+def power_year(latitude: float, longitude: float, year: int) -> dict[str, Any]:
+    """Hourly weather from NASA POWER, in UTC, with a day either side so every clock has its whole year."""
+    name = "NASA POWER"
+    asked = {
+        "start": f"{year - 1}1231",
+        "end": f"{year + 1}0101",
+        "latitude": latitude,
+        "longitude": longitude,
+        "community": "RE",
+        "parameters": ",".join(POWER),
+        "format": "json",
+        "time-standard": "utc",
+    }
+    return _json(name, _fetch(name, "GET", settings.nasa_power_url, params=asked))

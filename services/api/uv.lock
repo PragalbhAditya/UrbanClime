@@ -802,6 +802,21 @@ wheels = [
 ]
 
 [[package]]
+name = "pyradiance"
+version = "1.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/15/7f/d2eadd09e1d91ce8f4ac0c37b3ad8ec3e51038f0eb2930756cb674ca185e/pyradiance-1.3.1-cp313-cp313-macosx_10_14_x86_64.whl", hash = "sha256:a620122a829ab0194406672fe3323c77a96a850e37f035750a6988bdb3d07954", size = 6388914, upload-time = "2026-10-22T14:26:56.519Z" },
+    { url = "https://files.pythonhosted.org/packages/06/6b/47e34f6792d49b1c0e376549dece19fb171eb7d2b13244171b4c0b5615f9/pyradiance-1.3.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:26104bb7efef0ade3780737655c65e5caa5b98d7294bd1b331417ff4dd4db78a", size = 6203571, upload-time = "2026-10-22T14:26:58.271Z" },
+    { url = "https://files.pythonhosted.org/packages/98/e5/2f2e8725d521502b8ed9b83cecece08f40a258a0df4a829b0b703a12f8aa/pyradiance-1.3.1-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:53303936435ba168c9da370b3c8395911b55d827de7f695652b18e055a16237d", size = 9320369, upload-time = "2026-10-22T14:27:00.097Z" },
+    { url = "https://files.pythonhosted.org/packages/79/fa/74bdd4fcaf901a0bfecbfab54216985d165cde5015c3df01da3c4f9360c4/pyradiance-1.3.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:0ff173ce281d1bfb1b9f1e421580fc8ef59fc5c4b53725a448c9326e9372c9c7", size = 11764838, upload-time = "2026-10-22T14:27:02.379Z" },
+    { url = "https://files.pythonhosted.org/packages/26/7c/a5f90928c2306d0f2dddb2ac87e0eb1160e81ab213f1655843bc62967536/pyradiance-1.3.1-cp313-cp313-win_amd64.whl", hash = "sha256:bfb76b21796ed5ad63ca90cd08c2abb09783b8164b29c78ff4edc6fd08aea3fb", size = 4942591, upload-time = "2026-10-22T14:27:04.467Z" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1120,6 +1135,10 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+daylight = [
+    { name = "pvlib" },
+    { name = "pyradiance" },
+]
 dev = [
     { name = "boto3-stubs" },
     { name = "mypy" },
@@ -1155,6 +1174,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+daylight = [
+    { name = "pvlib", specifier = ">=0.16.2" },
+    { name = "pyradiance", specifier = ">=1.3.1" },
+]
 dev = [
     { name = "boto3-stubs", specifier = ">=1.45.8" },
     { name = "mypy", specifier = ">=2.5.0" },

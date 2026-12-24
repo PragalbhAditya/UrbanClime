@@ -358,8 +358,32 @@ class AuditLog(Base):
     user: Mapped[User | None] = relationship()
 
 
+class WeatherDataset(Base):
+    """A year of hourly weather as an EPW file. Never changed or deleted, because results refer to it."""
+
+    __tablename__ = "weather_datasets"
+    __table_args__ = (UniqueConstraint("project_id", "sha256"),)
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(200))
+    origin: Mapped[str] = mapped_column(String(20))  # modelled or user_supplied
+    source: Mapped[str] = mapped_column(String(300))
+    licence: Mapped[str] = mapped_column(String(300))
+    latitude: Mapped[float]
+    longitude: Mapped[float]
+    elevation_m: Mapped[float]
+    utc_offset_h: Mapped[float]
+    notes: Mapped[list[str]] = mapped_column(server_default=text("'[]'::jsonb"))
+    summary: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    storage_key: Mapped[str] = mapped_column(String(200))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class Engine(StrEnum):
     SOLAR = "solar"
+    DAYLIGHT = "daylight"
 
 
 class JobStatus(StrEnum):

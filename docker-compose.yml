@@ -89,7 +89,7 @@ services:
       retries: 30
 
   # One worker per simulation engine, each with its own image and limits. Add more with --scale worker-solar=3
-  worker-solar:
+  worker-solar: &worker
     build:
       context: services/api
       dockerfile: ../../infrastructure/docker/worker.Dockerfile
@@ -105,6 +105,19 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 2g
     cpus: 2
+
+  worker-daylight:
+    <<: *worker
+    platform: linux/amd64  # Radiance isn't published for ARM on Linux, so there it runs in emulation
+    build:
+      context: services/api
+      dockerfile: ../../infrastructure/docker/worker.Dockerfile
+      args: {ENGINE: daylight}
+    environment:
+      <<: *settings
+      ENGINE_CPUS: 4
+    mem_limit: 4g
+    cpus: 4
 
   web:
     build:

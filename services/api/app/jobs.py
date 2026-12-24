@@ -10,16 +10,20 @@ from rq import Queue, Worker
 from sqlalchemy.orm import Session
 
 from app import storage
-from app.models import DesignRevision, Engine, Project, SimulationJob, SimulationOutput
+from app.models import DesignRevision, Engine, Project, SimulationJob, SimulationOutput, WeatherDataset
 from app.rate_limit import redis
 from app.routes.designs import in_metres, load_library
 from app.scene import Scene, used_constructions
 
-TIME_LIMIT_S = {Engine.SOLAR: 900}
+TIME_LIMIT_S = {Engine.SOLAR: 900, Engine.DAYLIGHT: 3600}
 
 
 def freeze(
-    db: Session, project: Project, revision: DesignRevision, settings: dict[str, Any]
+    db: Session,
+    project: Project,
+    revision: DesignRevision,
+    settings: dict[str, Any],
+    weather: WeatherDataset | None = None,
 ) -> dict[str, Any]:
     """Everything an engine may use, copied, so later edits to the design or library can't alter a result."""
     scene = Scene.model_validate(revision.scene)
@@ -38,6 +42,15 @@ def freeze(
         "plot": around.plot["coordinates"] if around.plot else None,
         "neighbours": [f.model_dump(mode="json") for f in nearby],
         "time_zone": around.time_zone,
+        # The file itself is never changed or deleted, so its checksum is enough.
+        "weather": weather
+        and {
+            "id": str(weather.id),
+            "name": weather.name,
+            "source": weather.source,
+            "key": weather.storage_key,
+            "sha256": weather.sha256,
+        },
         "parameters": settings,
     }
 
@@ -49,8 +62,9 @@ def create(
     engine: Engine,
     settings: dict[str, Any],
     user_id: uuid.UUID,
+    weather: WeatherDataset | None = None,
 ) -> SimulationJob:
-    content = json.dumps(freeze(db, project, revision, settings), separators=(",", ":")).encode()
+    content = json.dumps(freeze(db, project, revision, settings, weather), separators=(",", ":")).encode()
     job_id = uuid.uuid4()
     key = f"simulations/{job_id}/input.json"
     storage.put(key, io.BytesIO(content), len(content), "application/json")
