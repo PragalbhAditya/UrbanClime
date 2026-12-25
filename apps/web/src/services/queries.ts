@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, queryOptions, useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { RoomFile, SurfaceFile } from "@/features/studio/results"
+import type { Variable } from "@/features/monitoring/stations"
 import type { Polygon } from "@/lib/geojson"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 
@@ -30,6 +31,14 @@ export function useAction<Input = void>(run: (input: Input) => Promise<unknown>,
 }
 
 export const isActive = (status: Schemas["JobStatus"]) => status === "queued" || status === "validating" || status === "running"
+
+/** The last so many hours, or between two moments. */
+export type Period = { hours: number } | { from: string; to: string }
+const between = (period: Period) =>
+  "hours" in period
+    ? { start: new Date(Date.now() - period.hours * 3_600_000).toISOString() }
+    : { start: period.from, end: period.to }
+const LIVE = 15_000
 
 export const queries = {
   me: () =>
@@ -153,6 +162,43 @@ export const queries = {
       queryFn: () =>
         call(http.GET("/api/v1/projects/{project_id}/simulations", { params: { path: { project_id }, query: { design_id } } })),
       refetchInterval: ({ state }) => (state.data?.items.some((job) => isActive(job.status)) ? 1000 : false),
+    }),
+  /** Every study in a project, whatever its design. */
+  studies: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "simulations"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/simulations", { params: { path: { project_id } } })),
+    }),
+  stations: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "stations"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/devices", { params: { path: { project_id } } })),
+      refetchInterval: LIVE,
+    }),
+  readings: (project_id: string, device_id: string, variable: Variable, period: Period) =>
+    queryOptions({
+      queryKey: ["project", project_id, "stations", device_id, "readings", variable, period],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/projects/{project_id}/devices/{device_id}/readings", {
+            params: { path: { project_id, device_id }, query: { variable, ...between(period) } },
+          }),
+        ),
+      refetchInterval: LIVE,
+    }),
+  /** Beside "nasa", or beside a room, given as study/room. */
+  comparison: (project_id: string, device_id: string, variable: Variable, period: Period, against: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "stations", device_id, "comparison", variable, period, against],
+      queryFn: () => {
+        const [job_id, room_id] = against === "nasa" ? [] : against.split("/")
+        return call(
+          http.GET("/api/v1/projects/{project_id}/devices/{device_id}/comparison", {
+            params: { path: { project_id, device_id }, query: { variable, ...between(period), job_id, room_id } },
+          }),
+        )
+      },
+      staleTime: 60_000,
     }),
   /** A finished simulation never changes, so its file is fetched once. */
   output: (project_id: string, job_id: string, name = "surfaces.json") =>

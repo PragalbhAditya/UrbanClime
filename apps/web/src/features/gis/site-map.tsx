@@ -1,4 +1,3 @@
-import "maplibre-gl/dist/maplibre-gl.css"
 import {
   type GeoJSONSource,
   type LngLatBoundsLike,
@@ -6,9 +5,7 @@ import {
   type MapMouseEvent,
   NavigationControl,
   ScaleControl,
-  setWorkerUrl,
 } from "maplibre-gl"
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   TerraDraw,
@@ -20,13 +17,10 @@ import {
 } from "terra-draw"
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter"
 import { extent, type Polygon } from "@/lib/geojson"
+import { STREETS, TEAL } from "./base"
 import { ALL_KINDS, KINDS, type DrawShape, type Feature, type Kind } from "./kinds"
 
-setWorkerUrl(workerUrl)
-
-const STREETS = "https://tiles.openfreemap.org/styles/positron"
 const TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
-const TEAL = "#0f5c63"
 const NOTHING = { type: "FeatureCollection" as const, features: [] }
 
 export type Tool = { type: "none" | "draw" | "edit" } | { type: "add"; shape: DrawShape }

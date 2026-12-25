@@ -84,6 +84,7 @@ function Details({ project }: { project: Project }) {
       </div>
       <Plot project={project} canEdit={!archived && can("edit")} />
       <Designs project={project} canEdit={!archived && can("edit")} />
+      <Stations project={project} />
       <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
         <Files project={project} canEdit={!archived && can("edit")} />
         <People project={project} canAssign={!archived && can("assign")} />
@@ -191,6 +192,31 @@ function Designs({ project, canEdit }: { project: Project; canEdit: boolean }) {
             )}
           </>
         )}
+      </Loaded>
+    </section>
+  )
+}
+
+function Stations({ project }: { project: Project }) {
+  const stations = useQuery(queries.stations(project.id))
+  return (
+    <section className="grid gap-3" aria-labelledby="stations">
+      <h2 id="stations">Stations</h2>
+      <Loaded query={stations}>
+        {({ items }) => {
+          const used = items.filter((s) => s.state !== "retired")
+          const online = used.filter((s) => s.state === "online").length
+          return (
+            <div className="bg-card flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border p-5">
+              <p className="mr-auto max-w-prose">
+                {used.length > 0 ? <span className="text-xl font-semibold">{`${online} of ${used.length} online`}</span> : "Sensors on site show how a building performs once it stands."}
+              </p>
+              <Button asChild variant="outline">
+                <Link to={`/o/${project.organization_id}/projects/${project.id}/stations`}>Open stations</Link>
+              </Button>
+            </div>
+          )
+        }}
       </Loaded>
     </section>
   )

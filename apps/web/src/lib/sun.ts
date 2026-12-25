@@ -65,7 +65,7 @@ function clockIn(zone: string) {
 }
 
 /** How far a zone's clocks are ahead of UTC at a moment, in milliseconds. */
-function ahead(when: number, zone: string) {
+export function ahead(when: number, zone: string) {
   const part = Object.fromEntries(clockIn(zone).formatToParts(when).map((p) => [p.type, Number(p.value)]))
   return Date.UTC(part.year!, part.month! - 1, part.day, part.hour, part.minute, part.second) - Math.floor(when / 1000) * 1000
 }

@@ -9,6 +9,8 @@ const board = {
   members: 4,
   storage_bytes: 1_572_864,
   simulations_completed: 7,
+  stations: 4,
+  stations_online: 3,
   pending_invitations: 2,
   recent_projects: [],
   recent_activity: [],
@@ -20,6 +22,7 @@ test("shows the real figures", async () => {
   expect(screen.getByText("Files stored").closest("div")).toHaveTextContent("1.5 MB")
   expect(screen.getByText("Pending invitations").closest("div")).toHaveTextContent("2")
   expect(screen.getByText("Simulations finished").closest("div")).toHaveTextContent("7")
+  expect(screen.getByText("Stations online").closest("div")).toHaveTextContent("3 of 4")
 })
 
 test("features that don't exist yet show no numbers", async () => {

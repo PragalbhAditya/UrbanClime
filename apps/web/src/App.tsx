@@ -6,6 +6,7 @@ import { Home, NotFound, RequireSession, SignedOutOnly } from "@/features/auth/g
 import { AcceptInvitation, ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from "@/features/auth/pages"
 import { Dashboard } from "@/features/dashboard/dashboard"
 import { MapPage } from "@/features/gis/map-page"
+import { StationsPage } from "@/features/monitoring/stations-page"
 import { StudioPage } from "@/features/studio/studio-page"
 import { NewOrganization } from "@/features/organizations/new-organization"
 import { People } from "@/features/organizations/people"
@@ -39,6 +40,7 @@ export function App() {
             <Route path="projects" element={<ProjectList />} />
             <Route path="projects/new" element={<NewProject />} />
             <Route path="projects/:projectId" element={<ProjectPage />} />
+            <Route path="projects/:projectId/stations" element={<StationsPage />} />
             <Route path="people" element={<People />} />
             <Route path="profile" element={<Profile />} />
           </Route>

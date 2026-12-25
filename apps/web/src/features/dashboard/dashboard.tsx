@@ -12,7 +12,6 @@ import { queries } from "@/services/queries"
 import { useOrganization } from "@/services/session"
 
 const PLANNED = [
-  { name: "Monitoring stations", about: "Live readings from sensors on site.", phase: "Phase 9" },
   { name: "Reports", about: "Documents with the methods and assumptions behind every result.", phase: "Phase 12" },
 ]
 
@@ -92,6 +91,7 @@ function Figures({ data }: { data: Schemas["DashboardOut"] }) {
     ["Archived projects", data.projects_archived],
     ["People", data.members],
     ["Simulations finished", data.simulations_completed],
+    ["Stations online", `${data.stations_online} of ${data.stations}`],
     ["Files stored", bytes(data.storage_bytes)],
     ...(data.pending_invitations === null ? [] : [["Pending invitations", data.pending_invitations]]),
   ] as const
@@ -134,6 +134,11 @@ const SENTENCES: Record<string, (d: Detail) => string> = {
   "project.restored": (d) => `restored ${d.name}`,
   "project.member_added": (d) => `added ${d.person} to ${d.name}`,
   "project.member_removed": (d) => `removed someone from ${d.name}`,
+  "device.registered": (d) => `added the station ${d.name} to ${d.project}`,
+  "device.changed": (d) => `changed the station ${d.name}`,
+  "device.calibrated": (d) => `calibrated the station ${d.name}`,
+  "device.key_changed": (d) => `made a new key for the station ${d.name}`,
+  "device.retired": (d) => `retired the station ${d.name}`,
   "file.uploaded": (d) => `uploaded ${d.name} to ${d.project}`,
   "file.deleted": (d) => `deleted ${d.name} from ${d.project}`,
 }
