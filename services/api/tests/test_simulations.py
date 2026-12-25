@@ -507,7 +507,7 @@ def test_heat_in_rooms_runs_from_request_to_results(studio, work, year):
     assert job.status_code == 201, job.text
     done = work(job.json())
     assert done.status == JobStatus.COMPLETED, done.error
-    assert (done.engine_name, done.engine_version) == ("EnergyPlus", "26.2.0")
+    assert (done.engine_name, done.engine_version) == ("EnergyPlus", "26.2.0 (our model 1.1)")
     rooms = {r["room_id"]: r["name"] for r in done.summary["rooms"]}
     assert rooms["living-1"] == "Living room"
     hourly = asha.http.get(url(campus, job.json(), "/outputs/operative_temperature.json")).json()

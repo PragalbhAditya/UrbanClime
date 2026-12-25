@@ -27,6 +27,10 @@ model it is given, the shadows, and the measures made from its answers. Code: `s
   heat passes between them through the wall, floor or closed door.
 - **Walls, roofs and floors** use the design's own layers, with their heat storage. Glass uses its U-value and solar gain.
 - **Ground:** floors on the ground use EnergyPlus's Kiva model of the soil. Buried walls use a simple rule from ASHRAE 90.1.
+  The soil starts the year as if the room had been as warm as the outdoor air of the month before, kept within its heating and
+  cooling settings. Without this, EnergyPlus starts from the machine's settings alone. Up to version 1.0 of our model, that put a
+  ground-floor room with only cooling about 9 °C too cold on 1 January. It recovered within three weeks, and a year's cooling
+  changed by about 1%. Studies made before then keep their results and say 26.2.0 without a model number: run them again.
 - **Hours of use** for each kind of room are our own starting values, not a survey or a standard. People change them in the form.
 - **Windows** open while a room is in use, is above 24 °C and is warmer than outside, and bring in a chosen number of air
   changes. Rooms with cooling keep them shut.

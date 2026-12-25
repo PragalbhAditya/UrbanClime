@@ -43,14 +43,24 @@ from app.scene import (
 )
 from app.weather import HOURS, Weather, read_epw
 from worker.engines.exposure import OPEN, STEPS, Face, Light
-from worker.engines.shade import FRAME_M, SKIN, ceiling_height, floors, interiors, neighbours, obstacles
+from worker.engines.shade import (
+    FRAME_M,
+    PLINTH_M,
+    SKIN,
+    ceiling_height,
+    floors,
+    interiors,
+    neighbours,
+    obstacles,
+)
 
-VERSION = "26.2.0"
+# The second number is for what we tell EnergyPlus: raise it when the same design would give another result.
+# 1.1: the soil starts the year as warm as the room and the weather would have made it.
+VERSION = "26.2.0 (our model 1.1)"
 HOME = Path(os.environ.get("ENGINE_ENERGYPLUS", "/opt/energyplus"))
 
 SUNLIGHT = "sunlight.csv"
 FAR_M = 5000
-PLINTH_M = 1.5  # a lowest floor up to this high stands on filled earth, higher ones have air below
 GAP_M = 0.01  # left around an opening that would fill its whole wall
 
 # How much a frame resists heat between its faces, m²K/W
@@ -123,6 +133,7 @@ class Zone:
 class Model:
     data: dict
     thickness: dict[str, float]
+    before_c: float  # the outdoor air, on average, in the month before the year starts
     objects: dict[str, dict[str, dict]] = field(default_factory=lambda: defaultdict(dict))
     warnings: list[str] = field(default_factory=list)
     faces: list[Face] = field(default_factory=list)
@@ -299,7 +310,14 @@ def _lowest(model: Model, building, room: Room, mine: int, piece: Polygon, low: 
         return
     # Each floor needs its own patch of ground. Below a basement the open air is too far away to matter.
     rim = piece.boundary.intersection(footing.boundary.buffer(0.02)).length if low > -PLINTH_M / 3 else 0
-    ground = model.number("Foundation:Kiva", "G", wall_height_above_grade=max(low, 0))
+    # The soil starts as if the room had been this warm for months. Left to itself, EnergyPlus takes the
+    # machine's settings for that, and NEVER_C is no room's temperature.
+    heat, cool = room.hvac.heating_setpoint_c, room.hvac.cooling_setpoint_c
+    start = max(model.before_c if cool is None else min(model.before_c, cool), -99 if heat is None else heat)
+    ground = model.number(
+        "Foundation:Kiva", "G", wall_height_above_grade=max(low, 0),
+        initial_indoor_air_temperature=round(start, 2),
+    )  # fmt: skip
     name = model.surface(mine, "Floor", made, corners, "Foundation", ground)
     model.add(
         "SurfaceProperty:ExposedFoundationPerimeter", name, surface_name=name,
@@ -696,9 +714,13 @@ def _machine(model: Model, zone: str, room: Room, running: str) -> None:
 
 def _soil(weather: Weather) -> list[float]:
     """Soil beside walls by month. EnergyPlus's rule is the air's monthly average, three months late."""
-    first = np.cumsum([0, *(calendar.monthrange(2025, month)[1] * 24 for month in range(1, 13))])
-    monthly = [float(weather["dry_bulb_c"][a:b].mean()) for a, b in pairwise(first)]
+    monthly = _monthly(weather)
     return [round(monthly[month - 3], 2) for month in range(12)]
+
+
+def _monthly(weather: Weather) -> list[float]:
+    first = np.cumsum([0, *(calendar.monthrange(2025, month)[1] * 24 for month in range(1, 13))])
+    return [float(weather["dry_bulb_c"][a:b].mean()) for a, b in pairwise(first)]
 
 
 def describe(
@@ -709,7 +731,7 @@ def describe(
     progress: Callable[[float], None] = lambda share: None,
 ) -> tuple[dict[str, dict[str, dict]], np.ndarray, list[str]]:
     """The design as EnergyPlus's input, the sunlight to go with it, and what the reader should know."""
-    model = Model(data, thickness)
+    model = Model(data, thickness, _monthly(weather)[-1])
     asked = data["parameters"]
     model.add("Version", "Version 1", version_identifier="26.2")
     model.add(

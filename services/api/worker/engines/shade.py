@@ -33,6 +33,7 @@ from app.scene import (
 
 MOST_CELLS = 2_000_000  # in all grids together, empty cells included
 FRAME_M = 0.06  # width of a window's frame, all round
+PLINTH_M = 1.5  # a lowest floor up to this high stands on filled earth, higher ones have air below
 SKIN = 0.01  # sample points sit this far off their surface, in metres
 
 

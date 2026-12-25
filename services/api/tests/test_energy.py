@@ -293,7 +293,7 @@ def test_a_thermal_zone_returns_hourly_outputs(tmp_path):
         assert np.isfinite(rooms["Study"]).all(), variable
         assert rooms["Study"].std() > 0 or variable == "internal_gain", variable
     assert result["engine"] == "EnergyPlus"
-    assert result["engine_version"].startswith("26.2.0")
+    assert result["engine_version"] == "26.2.0 (our model 1.1)"
     file = json.loads((tmp_path / "out/operative_temperature.json").read_text())
     assert file["unit"] == "°C"
     assert file["period"] == "hour"
@@ -836,6 +836,26 @@ def test_a_floor_on_the_ground_agrees_with_iso_13370(tmp_path):
     thick = 0.3 + soil * (0.17 + 0.15 / 1.58 + 0.04)
     expected = 2 * soil / (math.pi * size + thick) * math.log(math.pi * size / thick + 1)
     assert found == pytest.approx(expected, rel=0.2)
+
+
+@pytest.mark.parametrize("air", [8, 16])
+@pytest.mark.parametrize("machine", [None, {"cooling_setpoint_c": 26}, {"heating_setpoint_c": 5}])
+def test_the_year_starts_with_soil_as_warm_as_it_would_be(tmp_path, machine, air):
+    """The air is always the same and nothing warms or cools the room, so the first day is like the last. A
+    machine that never has to run changes nothing. (The model of the ground dips by 1.5 °C of its own.)"""
+    slab = made("Slab", ("Reinforced concrete", 0.15))
+    here = room("Room", rectangle(0, 0, 6, 6), floor=slab, **({"hvac": machine} if machine else {}))
+    _, hourly = calculate(tmp_path, building([here], base=0), climate=weather(air=air))
+    values = hourly["operative_temperature"]["Room"]
+    assert values == pytest.approx(settled(values), abs=2)
+
+
+def test_the_year_starts_with_soil_a_heated_room_has_warmed(tmp_path):
+    slab = made("Slab", ("Reinforced concrete", 0.15))
+    warm = room("Warm", rectangle(0, 0, 6, 6), floor=slab, hvac={"heating_setpoint_c": 24})
+    _, hourly = calculate(tmp_path, building([warm], base=0), climate=weather(air=16))
+    needed = hourly["heating_load"]["Warm"]
+    assert needed[:24].mean() == pytest.approx(settled(needed), rel=0.25)
 
 
 def test_a_room_in_the_middle_loses_less_to_the_soil(tmp_path):
