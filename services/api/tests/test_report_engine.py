@@ -382,6 +382,7 @@ def test_widths_nobody_recorded_are_declared(tmp_path):
     }
     _, text, _ = make(tmp_path, HOUSE, site=site)
     assert "Drawn where no width is recorded: footpaths at 1.5 m." in text
+    assert "Surroundings: © OpenStreetMap contributors." in text
     assert "roads at" not in text  # the only road has a width of its own
     site["features"].append(feature("road", None, (-20, -60), (-20, 60)))
     _, text, _ = make(tmp_path, HOUSE, site=site)

@@ -26,6 +26,16 @@ sql() { psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 
 # What is stored under a name never changes, so a file with the same name and size is the same file.
 transfer() { rclone --size-only --fast-list "$@"; }
 
+# The size and name of every file that the database $1 lists. A run's input has no size there.
+listed() {
+  sql --dbname="$1" <<'SQL'
+SELECT size_bytes || ' ' || storage_key FROM project_files
+UNION SELECT size_bytes || ' ' || storage_key FROM weather_datasets
+UNION SELECT size_bytes || ' ' || storage_key FROM simulation_outputs
+UNION SELECT '- ' || input_key FROM simulation_jobs;
+SQL
+}
+
 now() {
   name=$(date -u +%Y-%m-%dT%H%M%SZ)
   # Files first, then the database, then files added meanwhile: so the copy has every file the database knows.
@@ -49,12 +59,7 @@ check() {
   dropdb --if-exists --force backup_check
   createdb backup_check
   pg_restore --dbname=backup_check --exit-on-error "/backups/database/$name.dump"
-  sql --dbname=backup_check > /tmp/wanted <<'SQL'
-SELECT size_bytes || ' ' || storage_key FROM project_files
-UNION SELECT size_bytes || ' ' || storage_key FROM weather_datasets
-UNION SELECT size_bytes || ' ' || storage_key FROM simulation_outputs
-UNION SELECT '- ' || input_key FROM simulation_jobs;
-SQL
+  listed backup_check > /tmp/wanted
   people=$(sql --dbname=backup_check --command 'SELECT count(*) FROM users')
   dropdb --force backup_check
   # A copy just made needs only what is stored now. An older one can also need files that moved aside since.
@@ -88,9 +93,14 @@ restore() {
   dropdb --if-exists --force restoring
   createdb restoring
   pg_restore --dbname=restoring --exit-on-error "/backups/database/$1.dump"
+  # Who had signed out since, or used a link to reset a password, would find both working again.
+  sql --dbname=restoring --command 'DELETE FROM sessions' --command 'DELETE FROM auth_tokens'
+  # Only what this database lists: other files here were deleted by customers.
+  listed restoring > /tmp/all
+  cut -d ' ' -f 2- /tmp/all > /tmp/wanted
   rclone mkdir "$STORE"
   for from in /backups/files /backups/removed/*; do
-    if [ -d "$from" ]; then transfer copy "$from" "$STORE" --ignore-existing; fi
+    if [ -d "$from" ]; then transfer copy "$from" "$STORE" --ignore-existing --files-from-raw /tmp/wanted; fi
   done
   aside="${PGDATABASE}_before_$(date -u +%Y%m%d%H%M%S)"
   sql --dbname=postgres --single-transaction \

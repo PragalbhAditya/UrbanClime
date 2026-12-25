@@ -1,13 +1,30 @@
 """Plans, their limits, and the record of what was billed and paid."""
 
+import threading
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select, update
+from fastapi import HTTPException
+from sqlalchemy import delete, select, update
 
 from app import billing
-from app.models import AuditLog, Engine, JobStatus, Project, Role, SimulationJob, User, utcnow
+from app.models import (
+    AuditLog,
+    Engine,
+    Invitation,
+    JobStatus,
+    Organization,
+    Plan,
+    Project,
+    Role,
+    SimulationJob,
+    Subscription,
+    User,
+    utcnow,
+)
 from tests.conftest import inbox, mailed_token
 
 PLAN = {
@@ -86,6 +103,7 @@ def test_only_platform_administrators_manage_plans(person, platform):
     organization = f"{ADMIN}/organizations/{asha.organization_id}"
     for method, path, body in (
         ("GET", f"{ADMIN}/plans", None),
+        ("GET", f"{ADMIN}/organizations", None),
         ("POST", f"{ADMIN}/plans", PLAN),
         ("PATCH", f"{ADMIN}/plans/{made['id']}", {"name": "Free for me"}),
         ("GET", organization, None),
@@ -123,6 +141,18 @@ def test_there_is_one_plan_for_everybody_who_has_none(person, platform):
     listed = platform.http.get(f"{ADMIN}/plans").json()["items"]
     assert {p["name"]: p["is_default"] for p in listed} == {"Free": False, "Trial": True}
     assert first["max_members"] == 3 and first["max_storage_mb"] == 1
+    again = platform.http.patch(f"{ADMIN}/plans/{first['id']}", json={"is_default": True})
+    assert again.status_code == 200 and seen(asha)["plan"]["name"] == "Free"
+
+
+def test_a_plan_name_is_used_once(platform):
+    plan(platform)
+    other = plan(platform, name="Large")
+    for again in (
+        platform.http.post(f"{ADMIN}/plans", json=PLAN),
+        platform.http.patch(f"{ADMIN}/plans/{other['id']}", json={"name": "Studio"}),
+    ):
+        assert again.status_code == 409 and again.json()["detail"] == "There is already a plan called Studio."
 
 
 def test_a_retired_plan_is_no_longer_offered_but_keeps_its_customers(person, platform):
@@ -139,7 +169,8 @@ def test_a_retired_plan_is_no_longer_offered_but_keeps_its_customers(person, pla
     subscribe(platform, asha, old, ends_on=(utcnow().date() + timedelta(days=9)).isoformat())  # still theirs
     # The plan for everybody can't be retired, or new customers would have no limits at all
     platform.http.patch(f"{ADMIN}/plans/{new['id']}", json={"is_default": True})
-    assert platform.http.patch(f"{ADMIN}/plans/{new['id']}", json={"retired": True}).status_code == 409
+    refused = platform.http.patch(f"{ADMIN}/plans/{new['id']}", json={"retired": True})
+    assert refused.status_code == 409 and "Choose another for them first" in refused.json()["detail"]
 
 
 # Limits
@@ -160,7 +191,7 @@ def test_projects_are_limited(person, platform):
     assert asha.http.post(f"/api/v1/projects/{first['id']}/restore").status_code == 402
 
 
-def test_people_are_limited_when_invited_and_when_they_accept(person, platform, join):
+def test_people_are_limited_when_invited_and_when_they_accept(person, platform, join, db):
     asha, ravi = person(), person("Ravi")
     subscribe(platform, asha, plan(platform, max_members=2))
 
@@ -171,6 +202,13 @@ def test_people_are_limited_when_invited_and_when_they_accept(person, platform, 
     assert invite(ravi.email).status_code == 201, "sending it again takes no second place"
     refused = invite("someone@example.com")
     assert refused.status_code == 402 and "includes 2 people" in refused.json()["detail"]
+    late = db.scalar(select(Invitation).where(Invitation.email == ravi.email))
+    late.expires_at, until = utcnow() - timedelta(minutes=1), late.expires_at
+    db.commit()
+    assert invite("someone@example.com").status_code == 201, "an invitation that ran out holds no place"
+    db.execute(delete(Invitation).where(Invitation.email == "someone@example.com"))
+    late.expires_at = until
+    db.commit()
     token = mailed_token(ravi.email, "accept-invitation")
     join(person("Zoya"), asha.organization_id, Role.VIEWER)  # the last place is taken meanwhile
     accepted = ravi.http.post("/api/v1/invitations/accept", json={"token": token})
@@ -225,6 +263,46 @@ def test_every_way_to_start_a_simulation_asks_for_a_place(person, platform, proj
     refused = asha.http.post(f"/api/v1/projects/{house['id']}/heat-maps", json=study)
     assert refused.status_code == 402, refused.text
     assert "includes 0 simulations a month" in refused.json()["detail"]
+
+
+def test_two_people_cannot_both_take_the_last_place(database):
+    """Needs two real connections, so its rows are really saved and then removed."""
+    from app.db import SessionLocal
+
+    with SessionLocal(expire_on_commit=False) as db:
+        organization = Organization(name="Race")
+        only = Plan(**{**PLAN, "name": f"Race {uuid.uuid4().hex}", "max_projects": 1})
+        db.add_all([organization, only])
+        db.flush()
+        db.add(Subscription(organization_id=organization.id, plan_id=only.id))
+        db.commit()
+    ready = threading.Barrier(2)
+
+    def create() -> bool:
+        with SessionLocal() as db:
+            ready.wait()
+            try:
+                billing.check(db, organization.id, "projects")
+            except HTTPException:
+                return False
+            time.sleep(0.2)  # the other one looks now, before this one is saved
+            db.add(Project(organization_id=organization.id, name="Race", type="building_design"))
+            db.commit()
+            return True
+
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            assert sorted(pool.map(lambda _: create(), range(2))) == [False, True]
+    finally:
+        with SessionLocal() as db:
+            for column, id in (
+                (Project.organization_id, organization.id),
+                (Subscription.organization_id, organization.id),
+                (Organization.id, organization.id),
+                (Plan.id, only.id),
+            ):
+                db.execute(delete(column.class_).where(column == id))
+            db.commit()
 
 
 def test_a_smaller_plan_takes_nothing_away(person, platform, project):
@@ -283,6 +361,15 @@ def test_a_request_can_be_withdrawn(person, platform):
     assert asha.http.delete(url(asha, "/subscription/request")).json()["requested"] is None
 
 
+def test_requests_have_an_end(person, platform):
+    asha, chosen = person(), plan(platform)
+    answers = [
+        asha.http.post(url(asha, "/subscription/request"), json={"plan_id": chosen["id"]}).status_code
+        for _ in range(11)
+    ]
+    assert answers == [200] * 10 + [429]
+
+
 def test_only_plans_on_offer_can_be_asked_for(person, platform):
     asha = person()
     retired = plan(platform)
@@ -302,6 +389,7 @@ def test_who_sees_the_subscription(person, platform, join, role):
     assert member.http.get(path).status_code == (200 if allowed else 403)
     asked = member.http.post(f"{path}/request", json={"plan_id": chosen["id"]})
     assert asked.status_code == (200 if allowed else 403)
+    assert member.http.delete(f"{path}/request").status_code == (200 if allowed else 403)
     assert person("Stranger").http.get(path).status_code == 404
 
 
@@ -396,3 +484,19 @@ def test_the_list_counts_each_customer_alone(person, platform, project, db):
         now = {"members": 1, "projects": 1, "runs_this_month": runs, "storage_bytes": size}
         row = rows[customer.organization_id]
         assert {k: row[k] for k in now} == now == seen(customer)["usage"]
+
+
+def test_customers_are_found_by_name_email_or_request(person, platform):
+    asha, ravi = person(), person("Ravi")
+    asha.http.patch(url(asha), json={"name": f"Studio {asha.id} 100%"})
+    ravi.http.post(url(ravi, "/subscription/request"), json={"plan_id": plan(platform)["id"]})
+
+    def found(**params) -> set[str]:
+        items = platform.http.get(f"{ADMIN}/organizations", params=params).json()["items"]
+        return {o["id"] for o in items}
+
+    assert found(q=asha.id.upper()) == {asha.organization_id}
+    assert found(q=ravi.email) == {ravi.organization_id}
+    assert found(q=f"{asha.id} 1__%") == set(), "signs with a meaning in SQL are only signs"
+    assert found(requests=True) == {ravi.organization_id}
+    assert found(q=asha.email, requests=True) == set()

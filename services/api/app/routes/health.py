@@ -21,7 +21,7 @@ def _works(name: str, check: Callable[[], object]) -> bool:
     try:
         check()
     except Exception:
-        log.exception("%s is unavailable", name)
+        log.exception(f"{name} is unavailable")
         return False
     return True
 

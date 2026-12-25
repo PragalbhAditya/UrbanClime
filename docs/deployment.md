@@ -91,10 +91,14 @@ docker compose up -d --wait
 The database that was there is kept as `urbanclime_before_…`, so a wrong restore can be undone. Remove it when you are sure:
 `docker compose exec db dropdb -U urbanclime urbanclime_before_…`. Everything entered after the copy was made is lost, so at worst a day.
 
+Everybody has to sign in again. **Changes to who may do what are undone too**, so make these again: passwords changed, people removed or given
+another role, invitations withdrawn and station keys replaced since the copy. Files that customers had deleted by then don't come back.
+Files uploaded since then stay in the storage, because the database that was kept still lists them, but nobody sees them in the app.
+
 ## Knowing when something is wrong
 
 - **Errors:** whatever the app or a worker logs as an error is mailed to `ERROR_EMAILS_TO`, once an hour for each kind. The mail says where
-  in the code it happened. It leaves out the error's own words, because they can hold what a customer typed: look in the log.
+  in the code it happened, with numbers and ids only. Any other words can hold what a customer typed, so they are only in the log.
 - **Logs:** `docker compose logs --since 1h api`. Each answer carries an `X-Request-ID`, which the log repeats. Logs are cut at 50 MB for each service.
 - **Is it up?** Nothing on the server can tell you that the server is down. Let an outside service open
   `https://urbanclime.example.com/api/v1/health/ready` every few minutes. It answers 503 when the database, the queue or the storage fails.

@@ -11,7 +11,7 @@ from pypdf import PdfReader
 from sqlalchemy import select
 
 from app import storage
-from app.models import AuditLog, JobStatus, Role, SimulationJob
+from app.models import AuditLog, JobStatus, Plan, Role, SimulationJob
 from tests.test_comparison import ENERGY, ask, finish, two  # noqa: F401 -- fixtures
 from tests.test_design import put
 from tests.test_simulations import SOLAR, studio, work, year  # noqa: F401 -- fixtures
@@ -44,6 +44,18 @@ def download(person, project, report, name):
 
 def words(content):
     return " ".join(" ".join(page.extract_text() for page in PdfReader(io.BytesIO(content)).pages).split())
+
+
+def test_reports_need_no_place_in_the_plan(two, db):  # noqa: F811
+    asha, campus, first, _ = two
+    none = Plan(name="None", price=0, currency="INR", interval="month", max_runs_a_month=0, is_default=True)
+    db.add(none)
+    db.commit()
+    asked = {"design_id": first["id"], "settings": SOLAR}
+    assert asha.http.post(simulations(campus), json=asked).status_code == 402
+    report = make(asha, campus, first)
+    assert asha.http.post(url(campus, report, "/cancel")).status_code == 200
+    assert asha.http.post(url(campus, report, "/retry")).status_code == 201
 
 
 def test_a_customer_can_export_a_professional_report(two, work, db, year):  # noqa: F811

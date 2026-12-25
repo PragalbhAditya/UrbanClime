@@ -112,6 +112,14 @@ test("viewers can download but not make reports", async () => {
   expect(screen.queryByRole("button", { name: "Make again" })).not.toBeInTheDocument()
 })
 
+test("nothing is made in an archived project", async () => {
+  const over = { ...project(), archived_at: "2026-12-25T00:00:00Z" }
+  start(`${page}?new`, { ...replies([report({ status: "failed", outputs: [] })]), [`GET /projects/${PROJECT}`]: { body: over } })
+  expect(await screen.findByRole("article", { name: "Riverside campus" })).toBeVisible()
+  for (const name of ["Make again", "Make the report"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+  expect(screen.queryByRole("link", { name: "New report" })).not.toBeInTheDocument()
+})
+
 test("a project without designs is told what to do first", async () => {
   start(`${page}?new`, { ...replies([]), [`GET /projects/${PROJECT}/designs`]: { body: { items: [], total: 0 } } })
   expect(await screen.findByText("No designs yet")).toBeVisible()

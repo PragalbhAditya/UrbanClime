@@ -1,9 +1,11 @@
 """Mails the people who run UrbanClime when the app or a worker logs an error."""
 
 import logging
+import re
 import threading
 import time
 import traceback
+import uuid
 
 from redis.exceptions import RedisError
 
@@ -26,6 +28,13 @@ def _new(kind: str) -> bool:
         return True
 
 
+def _ours(value: object) -> object:
+    """Numbers and ids are our own. Any other text could be a customer's, so it stays in the log."""
+    if isinstance(value, int | uuid.UUID) or re.fullmatch("[0-9a-f]{32}", str(value)):
+        return value
+    return "…"
+
+
 class Mailer(logging.Handler):
     def __init__(self, wait: bool) -> None:
         super().__init__(logging.ERROR)
@@ -46,10 +55,11 @@ class Mailer(logging.Handler):
         where = f"{places[-1].filename}:{places[-1].lineno}" if places else ""
         if not _new(f"{what}:{where}:{record.msg}"):
             return
-        # An error's own words can hold what a customer typed, so they stay in the log.
+        given = record.args if isinstance(record.args, tuple) else ()
+        # The error's own words stay in the log too.
         body = "\n".join(
             [
-                record.getMessage().split("\n")[0][:200],
+                record.msg % tuple(map(_ours, given)) if given else str(record.msg),
                 "",
                 *(f"{p.filename}:{p.lineno} in {p.name}" for p in places),
                 "",

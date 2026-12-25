@@ -41,6 +41,17 @@ from app.models import ProjectFile
 storage.delete(SessionLocal().scalar(select(ProjectFile.storage_key)))
 """
 
+FIND_A_FILE = """
+import sys
+from botocore.exceptions import ClientError
+from app import storage
+try:
+    storage.get(sys.argv[1])
+    print("there")
+except ClientError as error:
+    print("not there" if error.response["Error"]["Code"] == "NoSuchKey" else error)
+"""
+
 # Every name under .localhost is this computer, but not every system knows that.
 _lookup = socket.getaddrinfo
 socket.getaddrinfo = lambda host, *rest, **more: _lookup(
@@ -223,6 +234,10 @@ def main() -> None:
             second = web.post(
                 f"{his['at']}/files", files={"file": ("b.csv", b"a,b\n1,2\n", "text/csv")}
             ).json()
+            link = web.get(f"{his['at']}/files/{second['id']}/download").headers["location"]
+            later = link.split("?")[0].split("/urbanclime/")[1]  # its name in the storage
+            session = {"Cookie": "; ".join(f"{k}={v}" for k, v in web.cookies.items())}
+            check("the session works", web.get("/api/v1/auth/me", headers=session).status_code == 200)
             web.delete(his["file"]).raise_for_status()
             time.sleep(1.1)  # copies are named by the second
             away = [
@@ -278,6 +293,12 @@ def main() -> None:
             said = stack("run", "--rm", "--no-deps", "backup", "restore", first)
             check("the copy is restored", f"Restored {first}" in said)
             stack.up()
+            said = stack("exec", "-T", "api", "python", "-c", FIND_A_FILE, later)
+            check("only files that the copy lists come back", "not there" in said, said)
+            check(
+                "sessions from before the copy have ended",
+                web.get("/api/v1/auth/me", headers=session).status_code == 401,
+            )
             check(
                 "the customer can sign in again",
                 web.post("/api/v1/auth/login", json=login).status_code == 200,

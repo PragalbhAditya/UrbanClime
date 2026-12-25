@@ -1,4 +1,5 @@
 import logging
+import uuid
 
 import pytest
 from pydantic import ValidationError
@@ -7,6 +8,7 @@ from redis.exceptions import ConnectionError as RedisIsDown
 from app import alerts
 from app.config import Settings, settings
 
+REQUEST = "0f3c9a5e7b1d4c2f8e6a0b9d7c5f3e1a"
 SAFE = {
     "environment": "production",
     "web_origin": "https://urbanclime.example",
@@ -38,7 +40,7 @@ def fail(name="urbanclime.http", secret="Asha lives at 12 Station Road"):
     try:
         crash(secret)
     except ValueError:
-        logging.getLogger(name).exception("request failed id=%s", "abc123")
+        logging.getLogger(name).exception("request failed id=%s", REQUEST)
 
 
 def test_an_error_is_mailed_with_its_place_but_without_personal_details(mailed):
@@ -46,7 +48,7 @@ def test_an_error_is_mailed_with_its_place_but_without_personal_details(mailed):
     assert [to for to, _, _ in mailed] == ["ops@example.com", "second@example.com"]
     _, subject, body = mailed[0]
     assert subject == "UrbanClime error: ValueError in urbanclime.http"
-    assert "request failed id=abc123" in body and "test_alerts.py" in body and "in crash" in body
+    assert f"request failed id={REQUEST}" in body and "test_alerts.py" in body and "in crash" in body
     assert "Station Road" not in subject + body
 
 
@@ -57,6 +59,13 @@ def test_the_same_error_is_mailed_once_an_hour(mailed):
     logging.getLogger("urbanclime.worker").error("job=%s its process was killed", 7)
     logging.getLogger("urbanclime.worker").error("job=%s its process was killed", 8)
     assert len(mailed) == 4 and "job=7" in mailed[2][2]
+
+
+def test_what_an_engine_said_stays_in_the_log(mailed):
+    job, said = uuid.uuid4(), "Asha's bedroom has no window"
+    logging.getLogger("urbanclime.worker").error("job=%s engine said: %s", job, said)
+    body = mailed[0][2]
+    assert f"job={job} engine said: …" in body and "bedroom" not in body
 
 
 def test_without_redis_it_still_mails_and_only_once(mailed, monkeypatch):
@@ -109,5 +118,5 @@ def test_production_accepts_safe_settings():
 def test_production_refuses_unsafe_settings(unsafe, said):
     with pytest.raises(ValidationError, match=said) as refused:
         Settings(**{**SAFE, **unsafe})
-    assert "7f3a" not in str(refused.value), "passwords stay out of the logs"
+    assert "input_value" not in str(refused.value), "passwords stay out of the logs"
     Settings(**{**SAFE, **unsafe, "environment": "development"})
