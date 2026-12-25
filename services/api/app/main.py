@@ -3,6 +3,7 @@ import time
 import uuid
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 from sqlalchemy.exc import IntegrityError
@@ -15,6 +16,7 @@ from app.routes import (
     auth,
     dashboard,
     designs,
+    devices,
     files,
     health,
     organizations,
@@ -39,13 +41,23 @@ app = FastAPI(
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 FORM_OVERHEAD = 1024 * 1024
+READINGS = "/api/v1/readings"
+MAX_READINGS = 256 * 1024
 
 
 def _refusal(request: Request) -> JSONResponse | None:
-    if request.method not in SAFE_METHODS and request.headers.get("origin") != settings.web_origin:
+    # Stations aren't browsers. They prove who they are with a key in a header, never with a cookie, so
+    # another website can't make them send anything.
+    station = request.url.path == READINGS
+    if (
+        not station
+        and request.method not in SAFE_METHODS
+        and request.headers.get("origin") != settings.web_origin
+    ):
         return JSONResponse({"detail": "This request didn't come from UrbanClime."}, 403)
     length = request.headers.get("content-length", "0")
-    if not length.isdigit() or int(length) > settings.max_upload_bytes + FORM_OVERHEAD:
+    most = MAX_READINGS if station else settings.max_upload_bytes + FORM_OVERHEAD
+    if not length.isdigit() or int(length) > most:
         return JSONResponse({"detail": "This request is too large."}, 413)
     return None
 
@@ -72,6 +84,13 @@ async def guard(request: Request, call_next: RequestResponseEndpoint) -> Respons
     return response
 
 
+@app.exception_handler(RequestValidationError)
+def invalid(request: Request, error: RequestValidationError) -> JSONResponse:
+    """FastAPI's own answer repeats what was sent, and fails when that holds a number JSON can't write."""
+    problems = [{key: e[key] for key in ("type", "loc", "msg")} for e in error.errors()]
+    return JSONResponse({"detail": problems}, 422)
+
+
 @app.exception_handler(IntegrityError)
 def conflict(request: Request, error: IntegrityError) -> JSONResponse:
     log.warning("conflicting change path=%s", request.url.path)
@@ -95,6 +114,7 @@ for module in (
     designs,
     weather,
     simulations,
+    devices,
     dashboard,
     admin,
 ):

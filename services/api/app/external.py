@@ -7,6 +7,7 @@ import math
 import re
 import time
 from contextlib import suppress
+from datetime import date
 from typing import Any
 
 import httpx2 as httpx
@@ -245,6 +246,16 @@ def elevations(points: list[list[float]]) -> list[float]:
         red, green, blue = pixel  # type: ignore[misc]
         heights.append(round(red * 256 + green + blue / 256 - 32768, 1))
     return heights
+
+
+def power_hours(latitude: float, longitude: float, start: date, end: date) -> dict[str, Any]:
+    """Hourly weather from NASA POWER for some days, in UTC. Its newest days are missing or marked -999."""
+    asked = {
+        "start": f"{start:%Y%m%d}", "end": f"{end:%Y%m%d}", "latitude": latitude, "longitude": longitude,
+        "community": "RE", "parameters": "T2M,RH2M,ALLSKY_SFC_SW_DWN", "format": "json",
+        "time-standard": "utc",
+    }  # fmt: skip
+    return _json("NASA POWER", _fetch("NASA POWER", "GET", settings.nasa_power_url, params=asked))
 
 
 def power_year(latitude: float, longitude: float, year: int) -> dict[str, Any]:

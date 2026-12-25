@@ -1,10 +1,11 @@
 import datetime as dt
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     EmailStr,
@@ -14,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from app import library, scene
+from app import library, monitoring, scene
 from app.auth.permissions import Action
 from app.geometry import Measurements, Polygon, Shape
 from app.models import (
@@ -23,6 +24,7 @@ from app.models import (
     FeatureOrigin,
     HeightSource,
     JobStatus,
+    Placement,
     PlotOrigin,
     ProjectType,
     Role,
@@ -305,6 +307,8 @@ class DashboardOut(BaseModel):
     members: int
     storage_bytes: int
     simulations_completed: int
+    stations: int  # in use
+    stations_online: int
     pending_invitations: int | None  # None when your role can't see invitations
     recent_projects: list[ProjectOut]
     recent_activity: list[ActivityOut]
@@ -458,6 +462,149 @@ class WeatherOut(BaseModel):
     notes: list[str]
     summary: dict[str, Any]
     created_at: datetime
+
+
+# Monitoring
+
+SensorVariable = Literal[
+    "air_temperature", "relative_humidity", "surface_temperature", "wind_speed", "solar_irradiance"
+]
+Finite = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class DeviceIn(BaseModel):
+    name: Name
+    placement: Placement
+    latitude: Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+    longitude: Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+    height_m: Annotated[float, Field(ge=0, le=300, allow_inf_nan=False)]
+    hardware: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[^\x00]*$")
+    ] = ""
+    shielded: bool = False
+    interval_s: Annotated[int, Field(ge=30, le=86400)] = 300
+
+
+class CalibrationIn(BaseModel):
+    offsets: dict[SensorVariable, Finite]
+    calibrated_on: date
+    note: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00]+$")
+    ]  # what it was compared with
+
+    @model_validator(mode="after")
+    def believable(self) -> Self:
+        for name, offset in self.offsets.items():
+            if abs(offset) > monitoring.VARIABLES[name].most_correction:
+                raise ValueError(f"a correction of {offset:g} is so large that the sensor should be replaced")
+        if self.calibrated_on > datetime.now(UTC).date() + timedelta(days=1):  # it may be tomorrow there
+            raise ValueError("the calibration can't be in the future")
+        return self
+
+
+class LatestOut(BaseModel):
+    variable: SensorVariable
+    unit: str
+    value: float
+    at: datetime
+
+
+class DeviceOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    placement: Placement
+    latitude: float
+    longitude: float
+    height_m: float
+    hardware: str
+    shielded: bool
+    interval_s: int
+    zone: str  # of its clock, such as Asia/Kolkata
+    offsets: dict[SensorVariable, float]
+    calibrated_on: date | None
+    calibration_note: str
+    firmware: str
+    created_at: datetime
+    last_seen_at: datetime | None
+    state: Literal["waiting", "online", "silent", "retired"]
+    problems: list[str]
+    latest: list[LatestOut]
+
+
+class DeviceKeyOut(DeviceOut):
+    key: str  # shown this once: only its hash is kept
+
+
+class SentReading(BaseModel):
+    at: AwareDatetime
+    values: Annotated[dict[SensorVariable, Finite], Field(min_length=1)]
+
+
+class StationStatus(BaseModel):
+    firmware: Annotated[str, StringConstraints(max_length=40, pattern=r"^[\w.+-]*$")] = ""
+    battery_v: Annotated[float, Field(ge=0, le=60, allow_inf_nan=False)] | None = None
+    signal_dbm: Annotated[int, Field(ge=-130, le=0)] | None = None
+    sensor_errors: Annotated[int, Field(ge=0, le=1_000_000)] | None = None  # since it last sent
+    uptime_s: Annotated[int, Field(ge=0)] | None = None
+
+
+class ReadingsIn(BaseModel):
+    readings: Annotated[list[SentReading], Field(min_length=1, max_length=500)]
+    status: StationStatus | None = None
+
+
+class RefusedReading(BaseModel):
+    at: datetime
+    reason: str
+
+
+class StoredOut(BaseModel):
+    stored: int  # new values. Ones sent before are not counted
+    refused: list[RefusedReading]  # sending these again won't help
+
+
+class SeriesPoint(BaseModel):
+    at: datetime  # when it begins
+    mean: float
+    low: float
+    high: float
+    count: int
+
+
+class SeriesOut(BaseModel):
+    variable: SensorVariable
+    unit: str
+    zone: str
+    start: datetime
+    end: datetime
+    bucket_s: int
+    points: list[SeriesPoint]
+    left_out: int  # impossible values in this range
+
+
+class ComparedPoint(BaseModel):
+    at: datetime
+    measured: float
+    modelled: float
+
+
+class AgreementOut(BaseModel):
+    hours: int
+    bias: float  # model minus measurement
+    mean_absolute_error: float
+    rmse: float
+    r2: float | None
+
+
+class ComparisonOut(BaseModel):
+    variable: SensorVariable
+    unit: str
+    zone: str
+    source: str
+    credit: str
+    points: list[ComparedPoint]
+    agreement: AgreementOut | None
+    notes: list[str]
 
 
 class SolarSettings(BaseModel):

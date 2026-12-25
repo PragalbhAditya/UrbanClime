@@ -55,6 +55,13 @@ class Weather:
         first = datetime(year, 1, 1, tzinfo=UTC) - timedelta(hours=self.zone_h) + timedelta(minutes=30)
         return [first + timedelta(hours=n) for n in range(HOURS)]
 
+    def real_hours(self) -> list[datetime]:
+        """When each row's hour began, in UTC. Only for files of one real year; 29 February isn't in them."""
+        first = datetime(self.year, 1, 1, tzinfo=UTC)
+        days = 366 if calendar.isleap(self.year) else 365
+        hours = (first + timedelta(hours=n) for n in range(days * 24))
+        return [at - timedelta(hours=self.zone_h) for at in hours if (at.month, at.day) != (2, 29)]
+
     def summary(self) -> dict[str, Any]:
         air = self["dry_bulb_c"]
         return {

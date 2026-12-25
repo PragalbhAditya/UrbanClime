@@ -9,6 +9,7 @@ from app.auth.sessions import CurrentUser
 from app.db import Db
 from app.models import (
     AuditLog,
+    Device,
     Invitation,
     JobStatus,
     Membership,
@@ -21,7 +22,7 @@ from app.routes.organizations import describe
 from app.schemas import ActivityOut, DashboardOut, ProjectOut
 
 router = APIRouter(tags=["dashboard"])
-ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation")
+ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation", "device")
 
 
 @router.get("/organizations/{organization_id}/dashboard")
@@ -41,6 +42,12 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
             SimulationJob.project_id.in_(select(visible.c.id)), SimulationJob.status == JobStatus.COMPLETED
         )
     )
+    silent_after = func.make_interval(0, 0, 0, 0, 0, 0, 3 * Device.interval_s + 60)
+    stations, online = db.execute(
+        select(func.count(), func.count().filter(Device.last_seen_at >= func.now() - silent_after)).where(
+            Device.project_id.in_(select(visible.c.id)), Device.retired_at.is_(None)
+        )
+    ).one()
     members = db.scalar(select(func.count()).where(Membership.organization_id == organization_id))
 
     pending = None
@@ -81,6 +88,8 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
         members=members or 0,
         storage_bytes=int(storage_bytes or 0),
         simulations_completed=simulations or 0,
+        stations=stations,
+        stations_online=online,
         pending_invitations=pending,
         recent_projects=[ProjectOut.model_validate(p) for p in recent],
         recent_activity=[

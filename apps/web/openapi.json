@@ -4103,6 +4103,853 @@
         }
       }
     },
+    "/api/v1/readings": {
+      "post": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Receive",
+        "description": "Where stations send what they measured. A reading sent twice is stored once.",
+        "operationId": "receive_api_v1_readings_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Index",
+        "operationId": "index_api_v1_projects__project_id__devices_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DeviceOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Register",
+        "operationId": "register_api_v1_projects__project_id__devices_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}": {
+      "put": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Change",
+        "operationId": "change_api_v1_projects__project_id__devices__device_id__put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}/key": {
+      "post": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Renew",
+        "description": "A new key. The old one stops at once, and a retired station is back in use.",
+        "operationId": "renew_api_v1_projects__project_id__devices__device_id__key_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}/retire": {
+      "post": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Retire",
+        "operationId": "retire_api_v1_projects__project_id__devices__device_id__retire_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}/calibration": {
+      "put": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Calibrate",
+        "description": "What to add to this station's values from now on. Earlier readings keep the correction they had.",
+        "operationId": "calibrate_api_v1_projects__project_id__devices__device_id__calibration_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalibrationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}/readings": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Series",
+        "operationId": "series_api_v1_projects__project_id__devices__device_id__readings_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "variable",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "air_temperature",
+                "relative_humidity",
+                "surface_temperature",
+                "wind_speed",
+                "solar_irradiance"
+              ],
+              "type": "string",
+              "title": "Variable"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}/readings.csv": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Export",
+        "operationId": "export_api_v1_projects__project_id__devices__device_id__readings_csv_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/devices/{device_id}/comparison": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Compare",
+        "description": "Hourly averages beside a model of the same quantity for the same hours: NASA's outdoors, and a year of\nsimulated heat for a room. Nothing else is comparable with a thermometer in the shade.",
+        "operationId": "compare_api_v1_projects__project_id__devices__device_id__comparison_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "variable",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "air_temperature",
+                "relative_humidity",
+                "surface_temperature",
+                "wind_speed",
+                "solar_irradiance"
+              ],
+              "type": "string",
+              "title": "Variable"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "room_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization_id}/dashboard": {
       "get": {
         "tags": [
@@ -4294,6 +5141,46 @@
           "created_at"
         ],
         "title": "ActivityOut"
+      },
+      "AgreementOut": {
+        "properties": {
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          },
+          "bias": {
+            "type": "number",
+            "title": "Bias"
+          },
+          "mean_absolute_error": {
+            "type": "number",
+            "title": "Mean Absolute Error"
+          },
+          "rmse": {
+            "type": "number",
+            "title": "Rmse"
+          },
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R2"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours",
+          "bias",
+          "mean_absolute_error",
+          "rmse",
+          "r2"
+        ],
+        "title": "AgreementOut"
       },
       "Area": {
         "properties": {
@@ -4569,6 +5456,45 @@
         ],
         "title": "Building"
       },
+      "CalibrationIn": {
+        "properties": {
+          "offsets": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "air_temperature",
+                "relative_humidity",
+                "surface_temperature",
+                "wind_speed",
+                "solar_irradiance"
+              ]
+            },
+            "type": "object",
+            "title": "Offsets"
+          },
+          "calibrated_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Calibrated On"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offsets",
+          "calibrated_on",
+          "note"
+        ],
+        "title": "CalibrationIn"
+      },
       "ChangePasswordIn": {
         "properties": {
           "current_password": {
@@ -4589,6 +5515,97 @@
           "password"
         ],
         "title": "ChangePasswordIn"
+      },
+      "ComparedPoint": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "measured": {
+            "type": "number",
+            "title": "Measured"
+          },
+          "modelled": {
+            "type": "number",
+            "title": "Modelled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "measured",
+          "modelled"
+        ],
+        "title": "ComparedPoint"
+      },
+      "ComparisonOut": {
+        "properties": {
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "credit": {
+            "type": "string",
+            "title": "Credit"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "agreement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variable",
+          "unit",
+          "zone",
+          "source",
+          "credit",
+          "points",
+          "agreement",
+          "notes"
+        ],
+        "title": "ComparisonOut"
       },
       "Construction": {
         "properties": {
@@ -4689,6 +5706,14 @@
             "type": "integer",
             "title": "Simulations Completed"
           },
+          "stations": {
+            "type": "integer",
+            "title": "Stations"
+          },
+          "stations_online": {
+            "type": "integer",
+            "title": "Stations Online"
+          },
           "pending_invitations": {
             "anyOf": [
               {
@@ -4723,6 +5748,8 @@
           "members",
           "storage_bytes",
           "simulations_completed",
+          "stations",
+          "stations_online",
           "pending_invitations",
           "recent_projects",
           "recent_activity"
@@ -5078,6 +6105,359 @@
         },
         "type": "object",
         "title": "DesignPatch"
+      },
+      "DeviceIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/Placement"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "height_m": {
+            "type": "number",
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Height M"
+          },
+          "hardware": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00]*$",
+            "title": "Hardware",
+            "default": ""
+          },
+          "shielded": {
+            "type": "boolean",
+            "title": "Shielded",
+            "default": false
+          },
+          "interval_s": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 30.0,
+            "title": "Interval S",
+            "default": 300
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "placement",
+          "latitude",
+          "longitude",
+          "height_m"
+        ],
+        "title": "DeviceIn"
+      },
+      "DeviceKeyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/Placement"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "height_m": {
+            "type": "number",
+            "title": "Height M"
+          },
+          "hardware": {
+            "type": "string",
+            "title": "Hardware"
+          },
+          "shielded": {
+            "type": "boolean",
+            "title": "Shielded"
+          },
+          "interval_s": {
+            "type": "integer",
+            "title": "Interval S"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "offsets": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "air_temperature",
+                "relative_humidity",
+                "surface_temperature",
+                "wind_speed",
+                "solar_irradiance"
+              ]
+            },
+            "type": "object",
+            "title": "Offsets"
+          },
+          "calibrated_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibrated On"
+          },
+          "calibration_note": {
+            "type": "string",
+            "title": "Calibration Note"
+          },
+          "firmware": {
+            "type": "string",
+            "title": "Firmware"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "online",
+              "silent",
+              "retired"
+            ],
+            "title": "State"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "latest": {
+            "items": {
+              "$ref": "#/components/schemas/LatestOut"
+            },
+            "type": "array",
+            "title": "Latest"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "placement",
+          "latitude",
+          "longitude",
+          "height_m",
+          "hardware",
+          "shielded",
+          "interval_s",
+          "zone",
+          "offsets",
+          "calibrated_on",
+          "calibration_note",
+          "firmware",
+          "created_at",
+          "last_seen_at",
+          "state",
+          "problems",
+          "latest",
+          "key"
+        ],
+        "title": "DeviceKeyOut"
+      },
+      "DeviceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/Placement"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "height_m": {
+            "type": "number",
+            "title": "Height M"
+          },
+          "hardware": {
+            "type": "string",
+            "title": "Hardware"
+          },
+          "shielded": {
+            "type": "boolean",
+            "title": "Shielded"
+          },
+          "interval_s": {
+            "type": "integer",
+            "title": "Interval S"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "offsets": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "air_temperature",
+                "relative_humidity",
+                "surface_temperature",
+                "wind_speed",
+                "solar_irradiance"
+              ]
+            },
+            "type": "object",
+            "title": "Offsets"
+          },
+          "calibrated_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibrated On"
+          },
+          "calibration_note": {
+            "type": "string",
+            "title": "Calibration Note"
+          },
+          "firmware": {
+            "type": "string",
+            "title": "Firmware"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "online",
+              "silent",
+              "retired"
+            ],
+            "title": "State"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "latest": {
+            "items": {
+              "$ref": "#/components/schemas/LatestOut"
+            },
+            "type": "array",
+            "title": "Latest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "placement",
+          "latitude",
+          "longitude",
+          "height_m",
+          "hardware",
+          "shielded",
+          "interval_s",
+          "zone",
+          "offsets",
+          "calibrated_on",
+          "calibration_note",
+          "firmware",
+          "created_at",
+          "last_seen_at",
+          "state",
+          "problems",
+          "latest"
+        ],
+        "title": "DeviceOut"
       },
       "EmailIn": {
         "properties": {
@@ -5815,6 +7195,42 @@
           "cancelled"
         ],
         "title": "JobStatus"
+      },
+      "LatestOut": {
+        "properties": {
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variable",
+          "unit",
+          "value",
+          "at"
+        ],
+        "title": "LatestOut"
       },
       "Layer": {
         "properties": {
@@ -6672,6 +8088,27 @@
         ],
         "title": "Page[DesignOut]"
       },
+      "Page_DeviceOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[DeviceOut]"
+      },
       "Page_FeatureOut_": {
         "properties": {
           "items": {
@@ -6909,6 +8346,14 @@
           "latitude"
         ],
         "title": "PlaceOut"
+      },
+      "Placement": {
+        "type": "string",
+        "enum": [
+          "outdoors",
+          "indoors"
+        ],
+        "title": "Placement"
       },
       "PlotOrigin": {
         "type": "string",
@@ -7190,6 +8635,34 @@
         ],
         "title": "ProjectType"
       },
+      "ReadingsIn": {
+        "properties": {
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/SentReading"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Readings"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "readings"
+        ],
+        "title": "ReadingsIn"
+      },
       "RectangleIn": {
         "properties": {
           "longitude": {
@@ -7292,6 +8765,25 @@
         "type": "object",
         "title": "Reflectances",
         "description": "The share of light each kind of surface reflects."
+      },
+      "RefusedReading": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "reason"
+        ],
+        "title": "RefusedReading"
       },
       "RegisterIn": {
         "properties": {
@@ -7638,6 +9130,132 @@
           "base_revision"
         ],
         "title": "SceneIn"
+      },
+      "SentReading": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "enum": [
+                "air_temperature",
+                "relative_humidity",
+                "surface_temperature",
+                "wind_speed",
+                "solar_irradiance"
+              ]
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "values"
+        ],
+        "title": "SentReading"
+      },
+      "SeriesOut": {
+        "properties": {
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "bucket_s": {
+            "type": "integer",
+            "title": "Bucket S"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variable",
+          "unit",
+          "zone",
+          "start",
+          "end",
+          "bucket_s",
+          "points",
+          "left_out"
+        ],
+        "title": "SeriesOut"
+      },
+      "SeriesPoint": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "mean": {
+            "type": "number",
+            "title": "Mean"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "mean",
+          "low",
+          "high",
+          "count"
+        ],
+        "title": "SeriesPoint"
       },
       "Side": {
         "properties": {
@@ -8067,6 +9685,91 @@
         ],
         "title": "SolarSettings",
         "description": "How long each surface can see the sun on each date, by geometry alone."
+      },
+      "StationStatus": {
+        "properties": {
+          "firmware": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[\\w.+-]*$",
+            "title": "Firmware",
+            "default": ""
+          },
+          "battery_v": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 60.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery V"
+          },
+          "signal_dbm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 0.0,
+                "minimum": -130.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal Dbm"
+          },
+          "sensor_errors": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Errors"
+          },
+          "uptime_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime S"
+          }
+        },
+        "type": "object",
+        "title": "StationStatus"
+      },
+      "StoredOut": {
+        "properties": {
+          "stored": {
+            "type": "integer",
+            "title": "Stored"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/RefusedReading"
+            },
+            "type": "array",
+            "title": "Refused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stored",
+          "refused"
+        ],
+        "title": "StoredOut"
       },
       "Storey": {
         "properties": {

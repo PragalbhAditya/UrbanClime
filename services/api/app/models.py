@@ -1,17 +1,20 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Column,
     DateTime,
+    Double,
     Enum,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
     MetaData,
     String,
+    Table,
     Text,
     UniqueConstraint,
     func,
@@ -379,6 +382,54 @@ class WeatherDataset(Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class Placement(StrEnum):
+    OUTDOORS = "outdoors"
+    INDOORS = "indoors"
+
+
+class Device(Base):
+    """A monitoring station. Retiring it stops its key; what it measured stays."""
+
+    __tablename__ = "devices"
+    __table_args__ = (Index("ix_devices_location", "location", postgresql_using="gist"),)
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    placement: Mapped[Placement] = mapped_column(text_enum(Placement, "placement"))
+    location: Mapped[dict[str, Any]] = mapped_column(Geometry("Point"))
+    height_m: Mapped[float]  # of the sensor above the ground or floor
+    hardware: Mapped[str] = mapped_column(String(200), server_default="")
+    shielded: Mapped[bool] = mapped_column(server_default=text("false"))  # from the sun
+    interval_s: Mapped[int]  # between readings
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+    offsets: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))  # added to readings
+    calibrated_on: Mapped[date | None]
+    calibration_note: Mapped[str] = mapped_column(String(300), server_default="")
+
+    firmware: Mapped[str] = mapped_column(String(40), server_default="")
+    status: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    last_seen_at: Mapped[datetime | None]
+    retired_at: Mapped[datetime | None]
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+# One row for each value. The key puts a station's readings of one kind side by side in order of time, and
+# makes sending the same reading twice harmless.
+# ponytail: one plain table. Split it by month when it passes some hundred million rows.
+sensor_readings = Table(
+    "sensor_readings",
+    Base.metadata,
+    Column("device_id", ForeignKey("devices.id", ondelete="RESTRICT"), primary_key=True),
+    Column("variable", String(32), primary_key=True),
+    Column("observed_at", DateTime(timezone=True), primary_key=True),
+    Column("value", Double, nullable=False),  # as the station sent it
+    Column("correction", Double, nullable=False, server_default="0"),
+    Column("problem", String(32)),  # why it isn't used in charts and averages
+    Column("received_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
 
 
 class Engine(StrEnum):

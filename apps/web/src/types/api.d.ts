@@ -889,6 +889,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive
+         * @description Where stations send what they measured. A reading sent twice is stored once.
+         */
+        post: operations["receive_api_v1_readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Index */
+        get: operations["index_api_v1_projects__project_id__devices_get"];
+        put?: never;
+        /** Register */
+        post: operations["register_api_v1_projects__project_id__devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change */
+        put: operations["change_api_v1_projects__project_id__devices__device_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew
+         * @description A new key. The old one stops at once, and a retired station is back in use.
+         */
+        post: operations["renew_api_v1_projects__project_id__devices__device_id__key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire */
+        post: operations["retire_api_v1_projects__project_id__devices__device_id__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Calibrate
+         * @description What to add to this station's values from now on. Earlier readings keep the correction they had.
+         */
+        put: operations["calibrate_api_v1_projects__project_id__devices__device_id__calibration_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Series */
+        get: operations["series_api_v1_projects__project_id__devices__device_id__readings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}/readings.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_projects__project_id__devices__device_id__readings_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/devices/{device_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description Hourly averages beside a model of the same quantity for the same hours: NASA's outdoors, and a year of
+         *     simulated heat for a room. Nothing else is comparable with a thermometer in the shade.
+         */
+        get: operations["compare_api_v1_projects__project_id__devices__device_id__comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/dashboard": {
         parameters: {
             query?: never;
@@ -955,6 +1122,19 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** AgreementOut */
+        AgreementOut: {
+            /** Hours */
+            hours: number;
+            /** Bias */
+            bias: number;
+            /** Mean Absolute Error */
+            mean_absolute_error: number;
+            /** Rmse */
+            rmse: number;
+            /** R2 */
+            r2: number | null;
         };
         /**
          * Area
@@ -1073,12 +1253,59 @@ export interface components {
             /** Storeys */
             storeys: components["schemas"]["Storey"][];
         };
+        /** CalibrationIn */
+        CalibrationIn: {
+            /** Offsets */
+            offsets: {
+                [key: string]: number;
+            };
+            /**
+             * Calibrated On
+             * Format: date
+             */
+            calibrated_on: string;
+            /** Note */
+            note: string;
+        };
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
             current_password: string;
             /** Password */
             password: string;
+        };
+        /** ComparedPoint */
+        ComparedPoint: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Measured */
+            measured: number;
+            /** Modelled */
+            modelled: number;
+        };
+        /** ComparisonOut */
+        ComparisonOut: {
+            /**
+             * Variable
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /** Unit */
+            unit: string;
+            /** Zone */
+            zone: string;
+            /** Source */
+            source: string;
+            /** Credit */
+            credit: string;
+            /** Points */
+            points: components["schemas"]["ComparedPoint"][];
+            agreement: components["schemas"]["AgreementOut"] | null;
+            /** Notes */
+            notes: string[];
         };
         /** Construction */
         Construction: {
@@ -1128,6 +1355,10 @@ export interface components {
             storage_bytes: number;
             /** Simulations Completed */
             simulations_completed: number;
+            /** Stations */
+            stations: number;
+            /** Stations Online */
+            stations_online: number;
             /** Pending Invitations */
             pending_invitations: number | null;
             /** Recent Projects */
@@ -1296,6 +1527,137 @@ export interface components {
             name?: string | null;
             /** Archived */
             archived?: boolean | null;
+        };
+        /** DeviceIn */
+        DeviceIn: {
+            /** Name */
+            name: string;
+            placement: components["schemas"]["Placement"];
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Height M */
+            height_m: number;
+            /**
+             * Hardware
+             * @default
+             */
+            hardware: string;
+            /**
+             * Shielded
+             * @default false
+             */
+            shielded: boolean;
+            /**
+             * Interval S
+             * @default 300
+             */
+            interval_s: number;
+        };
+        /** DeviceKeyOut */
+        DeviceKeyOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            placement: components["schemas"]["Placement"];
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Height M */
+            height_m: number;
+            /** Hardware */
+            hardware: string;
+            /** Shielded */
+            shielded: boolean;
+            /** Interval S */
+            interval_s: number;
+            /** Zone */
+            zone: string;
+            /** Offsets */
+            offsets: {
+                [key: string]: number;
+            };
+            /** Calibrated On */
+            calibrated_on: string | null;
+            /** Calibration Note */
+            calibration_note: string;
+            /** Firmware */
+            firmware: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "online" | "silent" | "retired";
+            /** Problems */
+            problems: string[];
+            /** Latest */
+            latest: components["schemas"]["LatestOut"][];
+            /** Key */
+            key: string;
+        };
+        /** DeviceOut */
+        DeviceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            placement: components["schemas"]["Placement"];
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Height M */
+            height_m: number;
+            /** Hardware */
+            hardware: string;
+            /** Shielded */
+            shielded: boolean;
+            /** Interval S */
+            interval_s: number;
+            /** Zone */
+            zone: string;
+            /** Offsets */
+            offsets: {
+                [key: string]: number;
+            };
+            /** Calibrated On */
+            calibrated_on: string | null;
+            /** Calibration Note */
+            calibration_note: string;
+            /** Firmware */
+            firmware: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "online" | "silent" | "retired";
+            /** Problems */
+            problems: string[];
+            /** Latest */
+            latest: components["schemas"]["LatestOut"][];
         };
         /** EmailIn */
         EmailIn: {
@@ -1593,6 +1955,23 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "queued" | "validating" | "running" | "completed" | "failed" | "cancelled";
+        /** LatestOut */
+        LatestOut: {
+            /**
+             * Variable
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** Layer */
         Layer: {
             /**
@@ -1942,6 +2321,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[DeviceOut] */
+        Page_DeviceOut_: {
+            /** Items */
+            items: components["schemas"]["DeviceOut"][];
+            /** Total */
+            total: number;
+        };
         /** Page[FeatureOut] */
         Page_FeatureOut_: {
             /** Items */
@@ -2023,6 +2409,11 @@ export interface components {
             /** Latitude */
             latitude: number;
         };
+        /**
+         * Placement
+         * @enum {string}
+         */
+        Placement: "outdoors" | "indoors";
         /**
          * PlotOrigin
          * @enum {string}
@@ -2138,6 +2529,12 @@ export interface components {
          * @enum {string}
          */
         ProjectType: "site_analysis" | "building_design" | "existing_building" | "urban_heat_study" | "iot_monitoring";
+        /** ReadingsIn */
+        ReadingsIn: {
+            /** Readings */
+            readings: components["schemas"]["SentReading"][];
+            status?: components["schemas"]["StationStatus"] | null;
+        };
         /** RectangleIn */
         RectangleIn: {
             /** Longitude */
@@ -2192,6 +2589,16 @@ export interface components {
              * @default 0.3
              */
             outside: number;
+        };
+        /** RefusedReading */
+        RefusedReading: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Reason */
+            reason: string;
         };
         /** RegisterIn */
         RegisterIn: {
@@ -2334,6 +2741,62 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /** SentReading */
+        SentReading: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Values */
+            values: {
+                [key: string]: number;
+            };
+        };
+        /** SeriesOut */
+        SeriesOut: {
+            /**
+             * Variable
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /** Unit */
+            unit: string;
+            /** Zone */
+            zone: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Bucket S */
+            bucket_s: number;
+            /** Points */
+            points: components["schemas"]["SeriesPoint"][];
+            /** Left Out */
+            left_out: number;
+        };
+        /** SeriesPoint */
+        SeriesPoint: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Mean */
+            mean: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Count */
+            count: number;
         };
         /** Side */
         Side: {
@@ -2503,6 +2966,29 @@ export interface components {
              * @default true
              */
             include_surroundings: boolean;
+        };
+        /** StationStatus */
+        StationStatus: {
+            /**
+             * Firmware
+             * @default
+             */
+            firmware: string;
+            /** Battery V */
+            battery_v?: number | null;
+            /** Signal Dbm */
+            signal_dbm?: number | null;
+            /** Sensor Errors */
+            sensor_errors?: number | null;
+            /** Uptime S */
+            uptime_s?: number | null;
+        };
+        /** StoredOut */
+        StoredOut: {
+            /** Stored */
+            stored: number;
+            /** Refused */
+            refused: components["schemas"]["RefusedReading"][];
         };
         /** Storey */
         Storey: {
@@ -4931,6 +5417,368 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_api_v1_readings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_api_v1_projects__project_id__devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DeviceOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_v1_projects__project_id__devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_projects__project_id__devices__device_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renew_api_v1_projects__project_id__devices__device_id__key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceKeyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_api_v1_projects__project_id__devices__device_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calibrate_api_v1_projects__project_id__devices__device_id__calibration_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalibrationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    series_api_v1_projects__project_id__devices__device_id__readings_get: {
+        parameters: {
+            query: {
+                variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_projects__project_id__devices__device_id__readings_csv_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_v1_projects__project_id__devices__device_id__comparison_get: {
+        parameters: {
+            query: {
+                variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+                job_id?: string | null;
+                room_id?: string | null;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                device_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonOut"];
+                };
             };
             /** @description Validation Error */
             422: {
