@@ -47,7 +47,7 @@ export function say(result: Result): { title: string; text: string } {
       text: `Each period needs ${FEWEST_DAYS} days on which every station measured for at least 22 hours. There are ${before.days} before the works and ${after.days} after.`,
     }
   }
-  if (verdict === "no_control" || low === null || high === null) {
+  if (verdict === "no_control") {
     return {
       title: "No control to compare with",
       text: `The ${name} is ${amount(change)} ${lower(change)} after the works. Without a station where nothing changed, the intervention and the weather can't be told apart.`,
@@ -61,6 +61,9 @@ export function say(result: Result): { title: string; text: string } {
   }
   const moved = Number(neat(change)) === 0 ? "the same" : `${amount(change)} ${lower(change)}`
   const against = `Set against the control, the ${name} is ${moved} after the works.`
+  if (low === null || high === null) {
+    return { title: "No clear change", text: `${against} The readings never vary from day to day, so there is no telling how sure this is. Check the stations.` }
+  }
   if (verdict === "small") {
     return {
       title: "Too small to tell",

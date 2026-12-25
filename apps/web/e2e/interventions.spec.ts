@@ -44,7 +44,7 @@ test("trees are recorded and checked against a place where nothing changed", asy
   await page.getByLabel("Measuring began").fill(date(63))
   await page.getByLabel("Works began").fill(date(33))
   await page.getByLabel("Works ended").fill(date(31))
-  await page.getByLabel("Yard", { exact: true }).selectOption("At the intervention")
+  await page.getByRole("combobox", { name: "Yard", exact: true }).selectOption("At the intervention")
   await page.getByText("Prediction and money").click()
   await page.getByLabel("Predicted change (°C)").fill("-3")
   await page.getByLabel("Where the prediction is from").fill("The nursery")
@@ -54,7 +54,7 @@ test("trees are recorded and checked against a place where nothing changed", asy
   // The weather is the same after as before, so a careless comparison would look convincing. It still isn't one.
   await expect(page.getByRole("heading", { name: "No control to compare with" })).toBeVisible()
   await page.getByRole("button", { name: "Edit" }).click()
-  await page.getByLabel("Street", { exact: true }).selectOption("Control, nothing changed there")
+  await page.getByRole("combobox", { name: "Street", exact: true }).selectOption("Control, nothing changed there")
   await page.getByRole("button", { name: "Save changes" }).click()
 
   await expect(page.getByRole("heading", { name: "Measured: 1.6 °C cooler" })).toBeVisible()

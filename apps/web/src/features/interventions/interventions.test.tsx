@@ -60,6 +60,7 @@ test("what was measured comes first, with its interval, and the prediction stays
   expect(await screen.findByRole("heading", { name: "Measured: 1.5 °C cooler" })).toBeVisible()
   expect(screen.getByText(/95% interval runs from 1.2 to 1.8 °C lower/)).toBeVisible()
   expect(screen.getByRole("img", { name: /Daily average of air temperature/ })).toBeVisible()
+  expect(within(screen.getByRole("img", { name: /Daily average/ })).getByText("Works")).toBeVisible()
   expect(screen.getByText(/Works, 1 to 3 April 2026/)).toBeVisible()
 
   const prediction = screen.getByRole("region", { name: "Predicted beforehand" })
@@ -91,6 +92,12 @@ test.each([
   expect(found.title).toBe(title)
   expect(found.text).toMatch(text)
   expect(`${found.title} ${found.text}`).not.toMatch(/cooler|warmer|Measured:/)
+})
+
+test("readings that never vary aren't blamed on a missing control", () => {
+  const found = say({ ...measured, verdict: "unclear", measures: [{ ...measured.measures[0]!, low: null, high: null }] })
+  expect(found.title).toBe("No clear change")
+  expect(found.text).toMatch(/never vary/)
 })
 
 test("a change of nothing isn't called lower or higher", () => {
@@ -147,6 +154,17 @@ test("an intervention is recorded with its stations and dates", async () => {
     prediction: { source: "entered", change: -1.2, basis: "A published study" }, cost: 60000, yearly_saving: null, yearly_upkeep: null,
   })) // prettier-ignore
   expect(await screen.findByRole("heading", { name: "Neem trees in the yard" })).toBeVisible()
+})
+
+test("without a station at the intervention nothing is sent", async () => {
+  const { calls, user } = start(page, replies([]))
+  await user.click(await screen.findByRole("button", { name: "Add intervention" }))
+  await user.type(screen.getByLabelText("Name"), "Neem trees")
+  await user.click(await screen.findByRole("button", { name: "click on the map" }))
+  for (const [label, date] of [["Measuring began", "2026-03-01"], ["Works began", "2026-04-01"], ["Works ended", "2026-04-03"]] as const) await user.type(screen.getByLabelText(label), date)
+  await user.click(screen.getByRole("button", { name: "Save intervention" }))
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose at least one station")
+  expect(calls.some((c) => c.key.startsWith("POST"))).toBe(false)
 })
 
 test("two simulations of one room can be the prediction for a room", async () => {

@@ -12,6 +12,8 @@ from sqlalchemy import insert, select, update
 
 from app import statistics, storage, verification
 from app.models import AuditLog, Device, JobStatus, Role, SimulationJob, SimulationOutput, sensor_readings
+from app.rate_limit import limit
+from app.routes import interventions
 from app.routes import weather as weather_routes
 from tests.test_design import SCENE, new_design, put
 from tests.test_monitoring import register
@@ -64,6 +66,27 @@ def test_missing_days_are_left_out_and_not_joined():
     assert found.error > verification.shift(kept, kept + 1).error * 0.5  # an estimate, not a crash
 
 
+def test_days_beside_a_gap_are_not_taken_for_neighbours():
+    """How much a day takes after the one before is learned only where both were measured."""
+    days = follow(np.random.default_rng(11), 3000, 0.8)
+    days[::3] = np.nan
+    _, _, worth = verification._mean(days)
+    assert worth == pytest.approx(2000 * 0.2 / 1.8, rel=0.25)
+
+
+def test_a_few_days_give_a_wider_interval_than_many():
+    days = np.random.default_rng(2).standard_normal(12)
+    few = verification.shift(days[:6], days[6:])
+    assert (few.high - few.change) / few.error >= statistics.quantile(10)  # 2.23, where many days give 1.96
+
+
+def test_the_average_the_hottest_and_the_coolest_hour_of_a_day():
+    midnight = datetime(2026, 5, 1, tzinfo=ZONE)
+    hours = {midnight + timedelta(hours=n): float(n) for n in range(24)}
+    found = verification.by_day([hours], "Asia/Kolkata", date(2026, 5, 1), 1)
+    assert {name: days[0, 0] for name, days in found.items()} == {"mean": 11.5, "hottest": 23, "coolest": 0}
+
+
 def test_days_that_never_differ_give_no_certainty():
     assert verification.shift(np.zeros(20), np.ones(20)) is None  # a stuck or made-up sensor
 
@@ -80,8 +103,10 @@ def study(person, project, db):
         http, project_id, owner_ = owner.http, home["id"], owner
         base = f"/api/v1/projects/{home['id']}/interventions"
 
-        def station(self, name, change=0.0, *, until=LAST, skip=(), noise=0.3, drift=0.0, seed=0, **more):
-            """Hourly readings: weather that warms by 6 °C over the study, and a change after the works."""
+        def station(self, name, change=0.0, *, until=LAST, skip=(), noise=0.3, drift=0.0, peak=0.0, seed=0,
+                    **more):  # fmt: skip
+            """Hourly readings: weather that warms by 6 °C over the study, and a change after the works, of
+            all hours or of the hottest five."""
             device = register(owner, home, name=name, interval_s=3600, **more)
             rng = np.random.default_rng(seed or len(name))
             rows, days = [], (until - BEFORE).days + 1
@@ -93,6 +118,7 @@ def study(person, project, db):
                         continue
                     at = datetime(day.year, day.month, day.day, hour, 30, tzinfo=ZONE)
                     value = 25 + 6 * n / 63 + 5 * np.sin((hour - 9) / 24 * 2 * np.pi) + own
+                    value += peak if day > DONE and 13 <= hour <= 17 else 0
                     value += change if day > DONE else -20 if WORKS <= day <= DONE else 0
                     rows.append(
                         {
@@ -163,6 +189,21 @@ def test_a_change_no_larger_than_places_drift_by_themselves_is_not_called_clear(
     assert found["measures"][0]["high"] < 0  # it does stand out from day to day
     assert found["verdict"] == "small"
     assert found["measures"][0]["drift"] == 0.7
+
+
+def test_the_verdict_is_about_what_was_chosen_beforehand(study):
+    """Shade takes 3 °C off the afternoons and does nothing else."""
+    pair = [study.station("Yard", peak=-3, noise=0.1, seed=1)], [study.station("Street", noise=0.1, seed=2)]
+    afternoons = study.result(*pair, measure="hottest")
+    assert afternoons["verdict"] == "clear" and afternoons["measures"][0]["measure"] == "hottest"
+    assert afternoons["measures"][0]["change"] == pytest.approx(-1.5, abs=0.2)  # 12:30 is the hottest now
+    assert study.result(*pair, measure="mean", cost=500)["verdict"] == "small"
+
+
+def test_today_does_not_count_before_it_is_over(study, monkeypatch):
+    pair = [study.station("Yard")], [study.station("Street")]
+    monkeypatch.setattr(interventions, "utcnow", lambda: datetime(2026, 5, 3, 23, 50, tzinfo=ZONE))
+    assert study.result(*pair, after_to=None)["after"]["last"] == "2026-05-02"
 
 
 def test_a_drift_that_was_never_looked_up_is_admitted(study, db):
@@ -252,6 +293,21 @@ def test_what_could_look_like_a_change_is_pointed_out(study, db):
     assert "9.2 km" in warnings
 
 
+def test_a_sensor_in_the_sun_is_pointed_out(study):
+    found = study.result([study.station("Yard", shielded=False)], [study.station("Street")])
+    assert [w for w in found["warnings"] if "no shield" in w] == [
+        "Yard has no shield, so sun or shade on the sensor looks like warmer or cooler air."
+    ]
+
+
+def test_only_degrees_have_a_price_for_each_degree(study, db):
+    pair = [study.station("Yard", -3)], [study.station("Street")]
+    db.execute(update(sensor_readings).values(variable="relative_humidity"))
+    db.commit()
+    found = study.result(*pair, variable="relative_humidity", cost=100)
+    assert found["verdict"] == "clear" and found["finance"]["cost_per_degree"] is None
+
+
 def test_a_prediction_is_shown_beside_the_measurement_and_never_instead_of_it(study):
     prediction = {"source": "entered", "change": -4, "basis": "A study of similar trees"}
     found = study.result(
@@ -263,6 +319,9 @@ def test_a_prediction_is_shown_beside_the_measurement_and_never_instead_of_it(st
 
 def test_money_comes_from_the_users_own_numbers(study):
     pair = [study.station("Yard", -2)], [study.station("Street")]
+    drier = [study.station("Porch", -0.5, noise=0.05, seed=1)], [study.station("Road", noise=0.05, seed=2)]
+    small = study.result(*drier, cost=100)
+    assert small["verdict"] == "small" and small["finance"]["cost_per_degree"] is None
     found = study.result(*pair, cost=100_000, yearly_saving=30_000, yearly_upkeep=5_000)["finance"]
     assert found["currency"] == "INR" and found["payback_years"] == 4
     assert found["cost_per_degree"] == pytest.approx(50_000, rel=0.2)
@@ -395,6 +454,24 @@ def test_stations_must_be_the_projects_own_and_comparable(study, person, project
     assert status == 422 and "both sides" in str(why)
     status, why = refused([yard], [hall])
     assert status == 422 and "indoors" in why
+
+
+def test_an_intervention_is_only_found_in_its_own_project(study, project):
+    made = study.save([study.station("Yard", until=BEFORE)])
+    other = f"/api/v1/projects/{project(study.owner_)['id']}/interventions/{made}"
+    assert study.http.get(f"{other}/result").status_code == 404
+    assert study.http.delete(other).status_code == 404
+
+
+def test_results_and_interventions_have_a_limit(study, monkeypatch):
+    yard = study.station("Yard", until=BEFORE)
+    made = study.save([yard])
+    who = study.http.get("/api/v1/auth/me").json()["id"]
+    for _ in range(120):
+        limit(f"verify:{who}", 120, 3600)
+    assert study.http.get(f"{study.base}/{made}/result").status_code == 429
+    monkeypatch.setattr(interventions, "MOST", 1)
+    assert study.http.post(study.base, json=study.body([yard])).status_code == 409
 
 
 def test_only_people_who_may_edit_can_add_and_others_see_nothing(study, person, join, assign):

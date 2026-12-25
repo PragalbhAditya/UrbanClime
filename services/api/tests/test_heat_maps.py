@@ -125,6 +125,14 @@ def test_requests_that_make_no_sense_are_refused(person, project, changes, reaso
     assert reason is None or reason in str(said["detail"])
 
 
+def test_degrees_are_narrower_far_from_the_equator(person, project):
+    """0.55 degrees are 61 km across in Quito and 35 km in Glasgow."""
+    asha = person()
+    home = project(asha)
+    ask(asha, home, box=[-4.6, 55.7, -4.05, 55.9])
+    assert "40 km" in str(ask(asha, home, 422, box=[-78.8, -0.3, -78.25, -0.1]))
+
+
 @pytest.mark.parametrize(
     ("role", "assigned", "see", "run"),
     [

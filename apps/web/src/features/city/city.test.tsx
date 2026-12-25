@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, expect, test, vi } from "vitest"
 import type { Schemas } from "@/services/api"
 import { me, NOTHING, ORG, project, PROJECT, start } from "@/test/app"
-import { boxAround, cellAt, cellColor, monthsAndYears, pixelAt, scaleOf, sizeOf, usualYears, type CellFile, type Dataset, type Summary } from "./city"
+import { boxAround, cellAt, cellColor, colorOf, monthsAndYears, pixelAt, scaleOf, sizeOf, usualYears, type CellFile, type Dataset, type Summary } from "./city"
 
 // jsdom has no WebGL and doesn't decode pictures. The real map is tested in e2e/city.spec.ts.
 vi.mock("./city-map", () => ({
@@ -118,6 +118,9 @@ test("a change that isn't clear has no colour of its own", () => {
   expect(cellColor("change_c", { ...CELLS.features[0]!.properties, change_c: 3.9 }, SUMMARY)).toBe(unclear)
   expect(water).toBeNull() // nothing is known
   expect(cellColor("priority", CELLS.features[2]!.properties, SUMMARY)).toBeNull()
+  const heat = scaleOf("surface_temperature_c", SUMMARY)
+  expect(colorOf("surface_temperature_c", NaN, heat)).toBeNull()
+  expect(colorOf("surface_temperature_c", 41, heat)).not.toBeNull()
 })
 
 test("the colours cover what most of the land is, in round steps", () => {
@@ -174,6 +177,10 @@ test("data that isn't from the study's own mornings says when it is from", async
   const legend = await screen.findByRole("figure", { name: "People" })
   expect(legend).toHaveTextContent("Published in 2022")
   expect(legend).not.toHaveTextContent("mornings")
+  await user.selectOptions(screen.getByLabelText("Show"), "Land cover")
+  const cover = await screen.findByRole("figure", { name: "Land cover" })
+  expect(cover).toHaveTextContent("2021")
+  expect(cover).not.toHaveTextContent("mornings")
 })
 
 test("the first places to look at can be opened, and people are counted by heat", async () => {

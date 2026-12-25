@@ -4,7 +4,9 @@ and whether everything it used can be traced."""
 import csv
 import json
 import re
+from types import SimpleNamespace
 
+import httpx2 as httpx
 import numpy as np
 import pytest
 import rasterio
@@ -12,7 +14,7 @@ from PIL import Image
 from rasterio.warp import transform as project
 
 from app import statistics
-from tests.sky import BOX, KINDS, SECRET, UTM, Sky, at
+from tests.sky import BOX, KINDS, NORTH, SECRET, UTM, WEST, Sky, at, save
 from worker.engines import city, landsat
 
 TOWN, OLD, PARK, FIELD, RIVER = (0.42, 0.6), (0.08, 0.63), (0.8, 0.6), (0.75, 0.15), (0.5, 0.95)
@@ -173,6 +175,25 @@ def test_priority_counts_conditions_among_places_where_people_live(cells):
     assert cells(PARK)["priority"] == 0
 
 
+def test_a_handful_of_places_has_no_hottest_quarter():
+    def marked(places):
+        heat = np.arange(places, dtype=float)
+        ones = np.full(places, 1000.0)
+        cells = {RELATIVE: heat, "people": ones, "people_per_km2": ones, "ndvi": -heat}
+        return city._priorities(cells)
+
+    assert not marked(7)["hottest"].any() and np.isnan(marked(7)["priority"]).all()
+    assert marked(8)["hottest"].sum() == 2
+
+
+def test_a_cell_that_is_mostly_blank_has_no_mean():
+    values = np.array([[1.0, 3, 5, np.nan], [np.nan, np.nan, 7, np.nan]])
+    found = city.mean_where(values, np.ones((2, 4), bool), 2, 0.5)
+    assert found.tolist() == [[2, 6]]
+    values[0, 1] = np.nan
+    assert np.isnan(city.mean_where(values, np.ones((2, 4), bool), 2, 0.5)[0, 0])
+
+
 def test_water_has_no_land_temperature(cells):
     river = cells(RIVER)
     assert river["water"] == 100
@@ -183,6 +204,16 @@ def test_temperature_by_land_cover(done):
     found = {row["cover"]: row for row in done[0]["summary"]["by_cover"]}
     assert found["trees"][RELATIVE] < found["crops"][RELATIVE] < found["built"][RELATIVE]
     assert "water" not in found
+
+
+def test_only_pixels_of_one_kind_count_in_the_table_by_cover():
+    """Trees at -5 °C, pixels that are part trees at 0 °C, and a river that has fallen dry."""
+    trees, mixed, water = np.full((3, 3), 10), np.full((3, 3), 50), np.full((3, 3), 80)
+    mixed[0] = 10
+    cover = np.vstack([np.tile(kind, (1, 60)) for kind in (trees, mixed, water)])
+    pattern = np.repeat([[-5.0], [0.0], [6.0]], 60, axis=1)
+    found = city._by_cover(pattern, cover)
+    assert [(row["cover"], row[RELATIVE]) for row in found] == [("trees", -5)]
 
 
 def test_people_by_how_hot_their_surroundings_are(done):
@@ -244,11 +275,74 @@ def test_two_images_of_one_pass_are_joined(sky, tmp_path, cells):
 
 def test_only_the_track_that_sees_the_whole_area_is_used(sky, tmp_path):
     for day in ("2024-04-13", "2024-04-29", "2026-04-19", "2014-04-18", "2014-05-04", "2016-04-23"):
-        sky.take(day, 20, path=140, rows=slice(0, 100), listed=0.1)
+        sky.take(day, 20, path=140, rows=slice(0, 150), listed=0.1)
     _, out = study(sky, tmp_path)
     dataset = json.loads((out / "dataset.json").read_text())
     assert dataset["satellite_path"] == 141
     assert {p["path"] for period in dataset["periods"] for p in period["passes"]} == {141}
+
+
+def test_a_part_no_track_shows_is_said_and_left_blank(sky, tmp_path, cells):
+    sky.scenes[:] = []
+    for day in ("2024-04-13", "2024-04-29", "2026-04-19"):
+        sky.take(day, rows=slice(0, 150))
+    result, out = study(sky, tmp_path, earlier_years=None)
+    assert any("left blank" in w for w in result["warnings"])
+    assert by_id(out)[cells(FIELD)["id"]][SURFACE] is None
+    assert by_id(out)[cells(OLD)["id"]][SURFACE] == pytest.approx(45, abs=0.2)
+
+
+def test_numbers_that_mean_nothing_are_not_temperatures(sky, tmp_path, cells):
+    """Where the emissivity map has gaps, a clear pixel has a 0 in place of a temperature."""
+    scene = sky.take("2024-04-14", 1, platform=8)
+    band = sky.folder / "landsat" / scene["assets"]["lwir11"]["href"].split("/landsat/")[1]
+    with rasterio.open(band, "r+") as file:
+        pixels = file.read(1)
+        pixels[:, :120] = 0
+        file.write(pixels, 1)
+    _, out = study(sky, tmp_path)
+    assert by_id(out)[cells(OLD)["id"]]["looks"] == 5
+    assert by_id(out)[cells(PARK)["id"]]["looks"] == 6
+
+
+def test_a_place_seen_only_once_is_left_blank(sky, tmp_path, cells):
+    sky.scenes[:] = []
+    over_the_town = [(-1, 0.40, 0.5, 0.82)]
+    for day, clouds in (("2024-04-06", []), ("2024-04-22", over_the_town), ("2026-04-12", over_the_town)):
+        sky.take(day, clouds=clouds)
+    _, out = study(sky, tmp_path, earlier_years=None)
+    again = by_id(out)
+    assert again[cells(OLD)["id"]][SURFACE] is None
+    assert again[cells(PARK)["id"]][SURFACE] is not None
+
+
+def test_images_on_an_other_grid_are_refused_not_shifted(sky, tmp_path):
+    scene = sky.take("2024-04-14", platform=8)
+    band = sky.folder / "landsat" / scene["assets"]["lwir11"]["href"].split("/landsat/")[1]
+    with rasterio.open(band) as file:
+        pixels = file.read(1)
+    save(band, pixels, rasterio.transform.from_origin(WEST + 10, NORTH, 30, 30), UTM)
+    assert "same grid" in refused(sky, tmp_path)
+
+
+def test_one_clear_year_does_not_stand_for_the_others():
+    seen = [("2024", 1), ("2024", 2), ("2024", 3), ("2025", 9), ("2026", 5), ("2026", 6)]
+    order = landsat.in_turn(seen, lambda s: int(s[0]), lambda s: s[1])
+    assert order == [("2024", 1), ("2025", 9), ("2026", 5), ("2024", 2), ("2026", 6), ("2024", 3)]
+
+
+def test_a_service_that_stumbles_is_asked_again(monkeypatch):
+    waited, tries = [], []
+    monkeypatch.setattr(landsat.time, "sleep", waited.append)
+
+    def attempt():
+        tries.append(1)
+        if len(tries) < 3:
+            raise httpx.ConnectError("busy")
+        return "found"
+
+    assert landsat.patiently("A map", attempt) == "found"
+    assert waited == sorted(waited) and waited[-1] > 0
 
 
 def test_the_catalogue_is_asked_for_the_best_data_of_the_right_months(sky, tmp_path):
@@ -283,6 +377,19 @@ def test_history_marks_only_the_place_that_changed(cells, done):
         assert not cell["change_clear"]
     history = done[0]["summary"]["history"]
     assert (history["warmer"], history["cooler"]) == (len(marked), 0)
+
+
+def test_a_change_must_be_steady_and_large_enough():
+    """Three places: 2 °C hotter on every pass, 2 °C on average but wildly up and down, and 0.5 °C."""
+    before = np.array([[0.0, -5, 0], [0.1, 0, 0.1], [-0.1, 5, -0.1]]).reshape(3, 1, 3)
+    grid = landsat.Grid(UTM, 0, 0, 1, 3, 1)
+    flat = np.zeros((1, 3))
+    old = SimpleNamespace(cells=before, pattern=flat, ndvi=flat, ndbi=flat, land=np.ones((1, 3), bool))
+    new = SimpleNamespace(cells=before[::-1] + np.array([2, 2, 0.5]))
+    cells = {"relative_temperature_c": flat, "ndvi": flat, "ndbi": flat}
+    found = city._changes(grid, new, old, cells)
+    assert found["change_c"][0] == pytest.approx([2, 2, 0.5])
+    assert found["change_clear"][0].tolist() == [True, False, False]
 
 
 def test_without_an_earlier_period_there_is_no_history(sky, tmp_path):

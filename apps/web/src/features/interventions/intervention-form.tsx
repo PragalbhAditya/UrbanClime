@@ -86,7 +86,7 @@ function Fields({ project, intervention: old, stations, plot, middle, onSaved, o
   })
   const [change, setChange] = useState(entered ? String(entered.change) : "")
   return (
-    <form className="[&_label]:text-foreground grid gap-5 [&_label]:text-sm [&_label]:font-medium" onSubmit={(e) => (e.preventDefault(), save.mutate(new FormData(e.currentTarget)))}>
+    <form className="[&_label]:text-foreground grid gap-5 [&_label]:text-sm [&_label]:leading-none [&_label]:font-medium" onSubmit={(e) => (e.preventDefault(), save.mutate(new FormData(e.currentTarget)))}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" name="name" defaultValue={old?.name} maxLength={120} required />
         <SelectField label="What was done" value={kind} options={pairs(KINDS)} onChange={setKind} />
