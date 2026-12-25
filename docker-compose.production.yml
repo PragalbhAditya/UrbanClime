@@ -98,6 +98,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]  # to write in the backup folder, whoever on the server owns it
     security_opt: ["no-new-privileges:true"]
     depends_on:
       db: {condition: service_healthy}

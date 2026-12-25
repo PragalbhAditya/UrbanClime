@@ -19,6 +19,7 @@ mkdir "$work/all"
 tar -xzf "$work/all.tar.gz" -C "$work/all" --strip-components 1
 rm "$work/all.tar.gz"
 mkdir -p "$to"
+to=$(cd "$to" && pwd)  # it may be relative, and we change folder below
 cd "$work/all"
 for file in energyplus energyplus-26.2.0 Energy+.schema.epJSON LICENSE.txt lib*.so* lib*.dylib; do
   if [ -e "$file" ]; then cp -P "$file" "$to/"; fi
