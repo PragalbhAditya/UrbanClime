@@ -8,6 +8,7 @@ import { CityPage } from "@/features/city/city-page"
 import { ComparePage } from "@/features/comparison/compare-page"
 import { Dashboard } from "@/features/dashboard/dashboard"
 import { MapPage } from "@/features/gis/map-page"
+import { InterventionsPage } from "@/features/interventions/interventions-page"
 import { StationsPage } from "@/features/monitoring/stations-page"
 import { StudioPage } from "@/features/studio/studio-page"
 import { NewOrganization } from "@/features/organizations/new-organization"
@@ -43,6 +44,7 @@ export function App() {
             <Route path="projects/new" element={<NewProject />} />
             <Route path="projects/:projectId" element={<ProjectPage />} />
             <Route path="projects/:projectId/stations" element={<StationsPage />} />
+            <Route path="projects/:projectId/interventions" element={<InterventionsPage />} />
             <Route path="projects/:projectId/compare" element={<ComparePage />} />
             <Route path="projects/:projectId/city" element={<CityPage />} />
             <Route path="people" element={<People />} />

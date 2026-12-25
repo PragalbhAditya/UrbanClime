@@ -51,11 +51,20 @@ schema never contains tables nothing writes to.
 
 `sensor_readings` is one plain table: three years of one station's readings every five minutes take about 100 MB. Split it by month when it passes some hundred million rows.
 
+## Phase 11 (built)
+
+| Table | Purpose |
+|---|---|
+| `interventions` | Something really built or planted: kind, place, dates of the works and of measuring, what is compared, the prediction as it was entered, cost and saving as entered |
+| `intervention_devices` | Which stations stand at it and which are its control |
+
+What the stations show isn't stored. It is worked out from the readings each time, so it is never older than they are. A city heat study is a row in `simulation_jobs` without a design, and its
+rasters are `simulation_outputs` in storage, so the planned `raster_datasets` wasn't needed.
+
 ## Planned
 
 | Phase | Tables |
 |---|---|
-| 11 | `raster_datasets`, `interventions` |
 | 12 | `reports`, `subscriptions`, `billing_records` |
 
 The spec lists buildings, floors, rooms, walls, openings, trees, roads, parking, gardens and pools as

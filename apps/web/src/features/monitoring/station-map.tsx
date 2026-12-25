@@ -20,7 +20,7 @@ export default function StationMap({ plot, pins, selected, onSelect, onPlace }: 
   const select = useEffectEvent((id: string) => onSelect?.(id))
   const frame = useEffectEvent(() => {
     const places = [...pins.map((p) => p.at), ...(plot?.coordinates[0] ?? [])] as [number, number][]
-    return places.length > 0 ? { bounds: extent(places), fitBoundsOptions: { padding: 40, maxZoom: 18 } } : { center: [82, 23] as [number, number], zoom: 3 }
+    return places.length > 0 ? { bounds: extent(places), fitBoundsOptions: { padding: { top: 30, bottom: 60, left: 40, right: 40 }, maxZoom: 18 } } : { center: [82, 23] as [number, number], zoom: 3 }
   })
   const placing = onPlace !== undefined
 

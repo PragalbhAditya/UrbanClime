@@ -85,6 +85,15 @@ function Details({ project }: { project: Project }) {
       <Plot project={project} canEdit={!archived && can("edit")} />
       <Designs project={project} canEdit={!archived && can("edit")} />
       <Stations project={project} />
+      <section className="grid gap-3" aria-labelledby="interventions">
+        <h2 id="interventions">Interventions</h2>
+        <div className="bg-card flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border p-5">
+          <p className="mr-auto max-w-prose">Whether trees, a cool roof or a shade really cooled the place, checked against a station where nothing changed.</p>
+          <Button asChild variant="outline">
+            <Link to={`/o/${project.organization_id}/projects/${project.id}/interventions`}>Open interventions</Link>
+          </Button>
+        </div>
+      </section>
       <section className="grid gap-3" aria-labelledby="city">
         <h2 id="city">City heat</h2>
         <div className="bg-card flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border p-5">

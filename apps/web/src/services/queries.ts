@@ -231,6 +231,19 @@ export const queries = {
         ) as unknown as Promise<SurfaceFile | RoomFile>,
       staleTime: Infinity,
     }),
+  interventions: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "interventions"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/interventions", { params: { path: { project_id } } })),
+    }),
+  /** Worked out from the readings when it is asked for. Days change once a day, so it isn't asked for again and again. */
+  interventionResult: (project_id: string, intervention_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "interventions", intervention_id, "result"],
+      queryFn: () =>
+        call(http.GET("/api/v1/projects/{project_id}/interventions/{intervention_id}/result", { params: { path: { project_id, intervention_id } } })),
+      staleTime: 60_000,
+    }),
   heatMaps: (project_id: string) =>
     queryOptions({
       queryKey: ["project", project_id, "heat-maps"],

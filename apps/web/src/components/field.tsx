@@ -7,7 +7,7 @@ type Props = ComponentProps<typeof Input> & { label: string; hint?: ReactNode }
 export function Field({ label, hint, ...input }: Props) {
   const id = useId()
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
       {hint && (

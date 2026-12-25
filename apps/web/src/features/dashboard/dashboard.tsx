@@ -141,6 +141,9 @@ const SENTENCES: Record<string, (d: Detail) => string> = {
   "device.calibrated": (d) => `calibrated the station ${d.name}`,
   "device.key_changed": (d) => `made a new key for the station ${d.name}`,
   "device.retired": (d) => `retired the station ${d.name}`,
+  "intervention.added": (d) => `recorded the intervention ${d.name} in ${d.project}`,
+  "intervention.changed": (d) => `changed the intervention ${d.name}`,
+  "intervention.deleted": (d) => `deleted the intervention ${d.name} from ${d.project}`,
   "file.uploaded": (d) => `uploaded ${d.name} to ${d.project}`,
   "file.deleted": (d) => `deleted ${d.name} from ${d.project}`,
 }

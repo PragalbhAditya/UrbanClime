@@ -390,7 +390,7 @@ def _warnings(
             )
         if not device.shielded and row.variable == "air_temperature":
             found.append(
-                f"{device.name} has no shield from the sun, so shade on the sensor looks like cooler air."
+                f"{device.name} has no shield, so sun or shade on the sensor looks like warmer or cooler air."
             )
     for weather in environment:
         warmer = weather.after - weather.before

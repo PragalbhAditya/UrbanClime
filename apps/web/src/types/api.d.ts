@@ -1771,6 +1771,8 @@ export interface components {
             low: number | null;
             /** High */
             high: number | null;
+            /** Drift */
+            drift: number | null;
         };
         /**
          * DaylightSettings
@@ -3991,7 +3993,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "too_few_days" | "no_control" | "already_moving" | "unclear" | "clear";
+            verdict: "too_few_days" | "no_control" | "already_moving" | "unclear" | "small" | "clear";
             /**
              * Variable
              * @enum {string}

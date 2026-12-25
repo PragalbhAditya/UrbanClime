@@ -129,6 +129,23 @@ test("playing the day goes on after sunset", async () => {
   await user.click(screen.getByRole("button", { name: "Pause" }))
 })
 
+test("playing never steps back, though a frame begins before the click is handled", async () => {
+  const { user, panel } = await open([job()])
+  await user.click(await panel.findByRole("button", { name: /^Show/ }))
+  await panel.findByText(/^Average on open ground/)
+  fireEvent.change(screen.getByLabelText("Time of day"), { target: { value: "1200" } })
+  let now = performance.now() - 500
+  vi.stubGlobal("requestAnimationFrame", (step: (at: number) => void) => setTimeout(() => step((now += 16)), 1))
+  vi.stubGlobal("cancelAnimationFrame", clearTimeout)
+  const seen: number[] = []
+  const stop = useSun.subscribe(({ minute }) => seen.push(minute))
+  await user.click(screen.getByRole("button", { name: "Play the day" }))
+  await waitFor(() => expect(seen.length).toBeGreaterThan(5))
+  await user.click(screen.getByRole("button", { name: "Pause" }))
+  stop()
+  expect(Math.min(...seen)).toBeGreaterThanOrEqual(1200)
+})
+
 test("the map of hours covers the whole day", async () => {
   const { user, panel } = await open([job()])
   await user.click(await panel.findByRole("button", { name: /^Show/ }))

@@ -133,6 +133,9 @@ ASSUMPTIONS = [
     "Land cover is of 2021 and right for about 77% of places worldwide. Population is modelled, not counted.",
 ]
 LIMITS = [
+    "Which places are hotter is surer than how hot they are. Over Patna the pattern agreed with NASA's MODIS "
+    "satellite (r = 0.86), but on seven shared mornings MODIS, passing 10 to 80 minutes earlier, read 1 to "
+    "6 °C less.",
     "Metal roofs give off little heat radiation and can look cooler than they are.",
     "The emissivity behind the temperatures comes from satellite images of 2000 to 2008, adjusted for "
     "plants. Places built up since then can be off, also in the history.",

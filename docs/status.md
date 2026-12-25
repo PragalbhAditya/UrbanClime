@@ -26,8 +26,14 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Comparing designs, costs and limits | Tested | Tested | Amounts tested against hand counts. Results are those of the studies above |
 | 10 | Suggestions | Tested | Tested | Rules with our own thresholds. What a change brings is only known after simulating it |
 | 10 | Automatic optimisation (NSGA-II) | Not started | Not started | Not started |
-| 11 | City intelligence | Not started | Not started | Not started |
+| 11 | Heat across a city | Tested | Tested with real images of Patna | Pattern agrees with NASA's MODIS (MOD21, r = 0.86). The level is less certain. No thermometers on the ground |
+| 11 | Checking interventions | Tested | Tested with made-up readings | False alarms measured with simulated days and between airports. No real intervention checked yet |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 11 gaps: a city study shows surfaces, not air, on clear mornings at one time of day. Its residents are modelled and its land cover is of 2021. It isn't
+an assessment of risk to health. The area is chosen by searching or clicking and by its size, not by drawing. The terms of the service that Landsat is read from couldn't be read and
+must be before customers use it. No real intervention has been checked yet, and the usual drift between untouched places is known only for outdoor air temperature. Outdoor
+simulations can't serve as a prediction for a thermometer. See [heat across a city](scientific-methodology/city-heat.md) and [interventions](scientific-methodology/interventions.md).
 
 Phase 10 gaps: nothing searches for better designs by itself, so the choice is between designs people made or took from a
 suggestion. Prices and limits have to be entered by hand, and no building rules are built in. Runs from before Phase 10 have no record of

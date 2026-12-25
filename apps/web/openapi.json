@@ -7460,6 +7460,17 @@
               }
             ],
             "title": "High"
+          },
+          "drift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift"
           }
         },
         "type": "object",
@@ -7471,7 +7482,8 @@
           "control_after",
           "change",
           "low",
-          "high"
+          "high",
+          "drift"
         ],
         "title": "DayShift",
         "description": "How the places with the intervention changed against those without. No control: how they changed."
@@ -13185,6 +13197,7 @@
               "no_control",
               "already_moving",
               "unclear",
+              "small",
               "clear"
             ],
             "title": "Verdict"

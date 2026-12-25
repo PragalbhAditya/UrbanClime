@@ -5,7 +5,8 @@
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
 bringing in their surroundings, a 3D studio for designing buildings and the site around them, sun and shadow studies, and
 daylight in rooms for one moment or a whole year, heat in rooms through a year, heat outdoors through a day, stations that
-measure on site, and a page that compares designs simulated under the same conditions and suggests what to try next.
+measure on site, a page that compares designs simulated under the same conditions and suggests what to try next, maps of
+how hot the ground of a city gets, and checks of whether trees, roofs or shades that were really built cooled the place.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -44,6 +45,8 @@ ENGINE_ENERGYPLUS=$PWD/.energyplus uv run python -m worker energy   # in a fourt
 
 uv sync --project ../solweig                  # once: installs SOLWEIG, which is kept apart (GPL-3.0)
 ENGINE_SOLWEIG=$PWD/../solweig uv run python -m worker outdoor      # in a fifth: runs outdoor simulations
+
+uv run python -m worker city                  # in a sixth: runs city heat studies, with open data from the internet
 
 cd apps/web                                   # in another terminal
 pnpm install

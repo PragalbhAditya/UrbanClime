@@ -36,12 +36,16 @@ Simulation workers, one per engine ──files in, files out──> storage + jo
 | [Overpass](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html) | Buildings, roads, trees, water | About 10,000 requests and 1 GB a day |
 | [Terrain tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Ground height, hillshade | Attribution required |
 | [NASA POWER](https://power.larc.nasa.gov/docs/referencing/) | A year of weather, and recent hours to compare stations with | Free, credit requested. We found no statement by NASA about commercial use |
+| [Landsat Collection 2](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature), by USGS and NASA | Heat of the ground, plants, buildings and water in a city study | No restrictions. Credit "USGS/NASA Landsat Program" |
+| [Planetary Computer](https://planetarycomputer.microsoft.com/api/stac/v1/collections/landsat-c2-l2), by Microsoft | Where Landsat's files are read from | **We couldn't read its terms or limits.** Read them before serving customers |
+| [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access) | Land cover | CC BY 4.0 |
+| [High Resolution Settlement Layer](https://registry.opendata.aws/dataforgood-fb-hrsl/), by Meta and CIESIN | Modelled residents | CC BY 4.0 |
 
 OpenStreetMap data is under ODbL 1.0: credit it, and share improvements to the data itself. These are free shared
 servers, so **run your own or pay a provider before serving customers**; every server-side address is a setting. The public
 Nominatim server isn't used because its policy forbids building it in through AI coding tools.
 
-What leaves our servers: the search text, a box rounded outwards to about 100 m, and for weather a position rounded to about 10 km. Never the outline, the
+What leaves our servers: the search text, a box rounded outwards to about 100 m, for weather a position rounded to about 10 km, and for a city study which parts of the images cover its area. Never the outline, the
 project's name or who asked. The browser loads map tiles directly, so that provider sees the visitor's IP
 address and which area they look at.
 
@@ -78,4 +82,6 @@ That is why daylight drives Radiance from our own exporter instead of through Ho
 | Results are compared only under equal conditions, by checksum | Side by side, different weather looks like a better design | Never |
 | No overall score for a design | How goals weigh against each other is the user's decision | |
 | Stations send over HTTPS, not MQTT | No broker to run and secure, and it passes any firewall | Thousands of stations, or messages to stations |
+| An effect needs a control station and must exceed the usual drift | Weather and seasons alone look like effects, see [interventions](../scientific-methodology/interventions.md) | Drift is measured between the customers' own stations |
+| A city study keeps files, not rasters in the database | They are read whole and never queried by place | Customers search across cities |
 | Projects are archived, never hard-deleted | Results must stay traceable | A data-erasure policy is written |

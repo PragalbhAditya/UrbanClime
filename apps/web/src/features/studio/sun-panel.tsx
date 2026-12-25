@@ -172,10 +172,10 @@ export function Timeline({ zone, night }: { zone: string; night: boolean }) {
   useEffect(() => {
     if (!playing) return
     let frame = 0
-    let last = performance.now()
+    let last: number | null = null // a frame's time is when it began, which can be before this
     let at = useSun.getState().minute
     const step = (now: number) => {
-      at += ((now - last) / 1000) * 90 // an hour and a half each second
+      at += ((now - (last ?? now)) / 1000) * 90 // an hour and a half each second
       last = now
       const [first, end] = night ? [0, 1439] : [rise ?? 0, set ?? 1439]
       if (at < first || at > end) at = first

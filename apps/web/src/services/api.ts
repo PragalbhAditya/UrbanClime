@@ -21,7 +21,8 @@ function explain(status: number, error: unknown): string {
   if (typeof detail === "string") return detail
   if (Array.isArray(detail) && detail[0]) {
     const { loc, msg } = detail[0] as { loc: (string | number)[]; msg: string }
-    return `${String(loc.at(-1)).replaceAll("_", " ")}: ${msg}`
+    const why = msg.replace(/^Value error, /, "")
+    return loc.at(-1) === "body" ? why : `${String(loc.at(-1)).replaceAll("_", " ")}: ${why}`
   }
   if (status === 413) return "This file is too large. Files can be up to 50 MB."
   return "Something went wrong on our side. Try again."

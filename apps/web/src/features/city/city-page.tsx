@@ -3,6 +3,7 @@ import { Plus } from "lucide-react"
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
 import { Empty, ErrorMessage, Loaded } from "@/components/feedback"
+import { Fold, Points } from "@/components/fold"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -422,5 +423,3 @@ function Record({ project, job, dataset }: { project: string; job: Job; dataset:
     </section>
   )
 }
-const Fold = ({ title, children }: { title: string; children: ReactNode }) => <details className="max-w-prose"><summary className="cursor-pointer font-medium">{title}</summary><div className="pt-2">{children}</div></details>
-const Points = ({ items }: { items: ReactNode[] }) => <ul className="text-muted-foreground grid list-disc gap-1.5 pl-5">{items.map((item, i) => <li key={i} className="break-words">{item}</li>)}</ul>

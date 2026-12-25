@@ -15,6 +15,8 @@ const format = (zone: string, options: Intl.DateTimeFormatOptions) => new Intl.D
 export const moment = (at: number | string, zone: string) =>
   format(zone, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at))
 
+const date = (at: number, zone: string) => format(zone, { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(at))
+
 /** Splits a line where readings are missing, so that nothing is drawn that wasn't measured. */
 export function runs<P extends { at: number }>(points: P[], step_s: number): P[][] {
   const found: P[][] = []
@@ -40,9 +42,9 @@ export function ticksFor(start: number, end: number, zone: string): [number, str
   }
 }
 
-/** Lines over real time with gaps left open. The band shows the lowest and highest reading in each step. */
-export function TimeChart({ label, unit, zone, start, end, step_s, lines }: {
-  label: string; unit: string; zone: string; start: number; end: number; step_s: number; lines: TimeLine[]
+/** Lines over real time with gaps left open. The band shows the lowest and highest reading in each step. A mark is a time to set apart. */
+export function TimeChart({ label, unit, zone, start, end, step_s, lines, mark }: {
+  label: string; unit: string; zone: string; start: number; end: number; step_s: number; lines: TimeLine[]; mark?: { name: string; from: number; to: number }
 }) { // prettier-ignore
   const [box, width] = useWidth<HTMLDivElement>(640)
   const [at, setAt] = useState<number | null>(null)
@@ -83,10 +85,16 @@ export function TimeChart({ label, unit, zone, start, end, step_s, lines }: {
             </span>
           )
         })}
-        {shown !== null && <span className="text-muted-foreground ml-auto tabular-nums">{moment(shown, zone)}</span>}
+        {shown !== null && <span className="text-muted-foreground ml-auto tabular-nums">{step_s < 86_400 ? moment(shown, zone) : date(shown, zone)}</span>}
       </div>
       <div ref={box} className="relative" style={{ height: HEIGHT }}>
         <svg width={width} height={HEIGHT} role="img" aria-label={label} tabIndex={0} className="absolute inset-0 cursor-crosshair touch-pan-y" onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)} onKeyDown={step} onBlur={() => setAt(null)}>
+          {mark && (
+            <g>
+              <rect x={x(mark.from)} y={TOP} width={Math.max(2, x(mark.to) - x(mark.from))} height={HEIGHT - TOP - BOTTOM} className="fill-muted" />
+              <text x={x(mark.from) - 6} y={TOP + 6} fontSize="12" textAnchor="end" dominantBaseline="central" className="fill-muted-foreground">{mark.name}</text>
+            </g>
+          )}
           {stops.map((s) => (
             <g key={s}>
               <path d={`M${LEFT} ${y(s)}H${width - RIGHT}`} stroke="var(--border)" />

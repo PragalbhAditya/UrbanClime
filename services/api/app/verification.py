@@ -25,7 +25,8 @@ METHOD = (
 FEWEST_DAYS = 14  # on each side
 WHOLE_DAY = 22  # hours
 # How far the difference between two places moves when nothing was built, in 19 of 20 comparisons of 30 to 90
-# days: nine pairs of airports, 2024 and 2025. Seasons do this, and no interval from the days alone shows it.
+# days: eight pairs of airports, January 2024 to August 2025. Seasons do this, and an interval worked out from
+# the days alone doesn't show it.
 DRIFT = {"air_temperature": {"mean": 0.7, "hottest": 0.9, "coolest": 0.9}}
 MOST_CARRIED = 0.95
 MEASURES: dict[str, Callable[[np.ndarray], Any]] = {"mean": np.mean, "hottest": np.max, "coolest": np.min}
