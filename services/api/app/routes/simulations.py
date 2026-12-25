@@ -8,7 +8,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app import jobs, storage
+from app import billing, jobs, storage
 from app.audit import record
 from app.auth.permissions import Action, require_project
 from app.auth.sessions import CurrentUser
@@ -88,7 +88,7 @@ def find_job(
     return job
 
 
-def check_room(db: Session, project: Project, user_id: uuid.UUID) -> None:
+def check_room(db: Session, project: Project, user_id: uuid.UUID, *, report: bool = False) -> None:
     limit(f"simulate:{user_id}", 60, 3600)
     # Others in this organization wait here until our job is saved, so two can't both take the last place.
     mine = select(Organization.id).where(Organization.id == project.organization_id)
@@ -101,6 +101,8 @@ def check_room(db: Session, project: Project, user_id: uuid.UUID) -> None:
     )
     if (active or 0) >= MAX_ACTIVE:
         raise HTTPException(429, f"{MAX_ACTIVE} simulations are already waiting or running. Let one finish.")
+    if not report:  # reports only write down what was calculated
+        billing.check(db, project.organization_id, "runs")
 
 
 def queue(db: Session, job: SimulationJob) -> SimulationJob:
@@ -133,7 +135,7 @@ def repeat(db: Session, project: Project, old: SimulationJob, user: User) -> Sim
     """A new job with exactly the same input. The old one stays as it was."""
     if old.status in ACTIVE:
         raise HTTPException(409, "This hasn't finished yet.")
-    check_room(db, project, user.id)
+    check_room(db, project, user.id, report=old.engine == Engine.REPORT)
     job = SimulationJob(
         project_id=old.project_id,
         design_revision_id=old.design_revision_id,

@@ -46,7 +46,7 @@ def create(project_id: uuid.UUID, body: ReportIn, db: Db, user: CurrentUser) -> 
     if "comparison" in body.parts and len(body.design_ids) < 2:
         raise HTTPException(422, "Choose at least two designs to compare.")
     designs = [find_design(db, project_id, id) for id in body.design_ids]
-    check_room(db, project, user.id)
+    check_room(db, project, user.id, report=True)
     organization = db.get_one(Organization, project.organization_id).name
     given = gather(db, project, organization, user, body, designs)
     settings = {

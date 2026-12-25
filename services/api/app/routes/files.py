@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app import storage
+from app import billing, storage
 from app.audit import record
 from app.auth.permissions import Action, require_project
 from app.auth.sessions import CurrentUser
@@ -66,6 +66,7 @@ def upload(project_id: uuid.UUID, file: UploadFile, db: Db, user: CurrentUser) -
     except FileRejected as error:
         raise HTTPException(415, str(error)) from error
 
+    billing.check(db, project.organization_id, "storage", size)
     digest = hashlib.file_digest(file.file, "sha256").hexdigest()  # type: ignore[call-overload]
     file.file.seek(0)
     saved = ProjectFile(

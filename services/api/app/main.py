@@ -12,8 +12,8 @@ from starlette.responses import Response
 
 from app.config import settings
 from app.routes import (
-    admin,
     auth,
+    billing,
     comparison,
     dashboard,
     designs,
@@ -113,6 +113,7 @@ for module in (
     health,
     auth,
     organizations,
+    billing,
     projects,
     reports,
     files,
@@ -126,7 +127,6 @@ for module in (
     devices,
     interventions,
     dashboard,
-    admin,
 ):
     api.include_router(module.router)
 app.include_router(api)

@@ -12,6 +12,7 @@ FULL = {
     Action.ASSIGN,
     Action.ARCHIVE,
     Action.MANAGE_MEMBERS,
+    Action.MANAGE_BILLING,
 }
 MANAGER = {Action.VIEW, Action.EDIT, Action.SIMULATE, Action.CREATE, Action.ASSIGN}
 

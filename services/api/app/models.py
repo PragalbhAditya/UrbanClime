@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -14,6 +15,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     MetaData,
+    Numeric,
     String,
     Table,
     Text,
@@ -83,6 +85,16 @@ class TokenPurpose(StrEnum):
     RESET_PASSWORD = "reset_password"  # noqa: S105 - a purpose, not a password
 
 
+class PlanInterval(StrEnum):
+    MONTH = "month"
+    YEAR = "year"
+
+
+class BillingKind(StrEnum):
+    INVOICE = "invoice"
+    PAYMENT = "payment"
+
+
 def text_enum(enum: type[StrEnum], name: str) -> Enum:
     """Stored as text with a CHECK constraint, which is easier to migrate than a PostgreSQL enum."""
     return Enum(
@@ -144,6 +156,70 @@ class Organization(Base):
     __tablename__ = "organizations"
 
     name: Mapped[str] = mapped_column(String(120))
+
+
+class Plan(Base):
+    """What a customer may use, and for how much. An empty limit means there is none."""
+
+    __tablename__ = "plans"
+    __table_args__ = (
+        Index("uq_plans_default", "is_default", unique=True, postgresql_where=text("is_default")),
+        CheckConstraint("NOT (is_default AND retired_at IS NOT NULL)", name="default_is_offered"),
+    )
+
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    description: Mapped[str] = mapped_column(String(500), server_default="")
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    interval: Mapped[PlanInterval] = mapped_column(text_enum(PlanInterval, "interval"))
+    max_members: Mapped[int | None]
+    max_projects: Mapped[int | None]
+    max_runs_a_month: Mapped[int | None]
+    max_storage_mb: Mapped[int | None]
+    is_default: Mapped[bool] = mapped_column(server_default=text("false"))  # for everybody without one
+    retired_at: Mapped[datetime | None]
+
+
+class Subscription(Base):
+    """The plan an organization is on, and the one it asks for. The audit log has its history."""
+
+    __tablename__ = "subscriptions"
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), unique=True
+    )
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("plans.id", ondelete="RESTRICT"))
+    ends_on: Mapped[date | None]  # the last day
+    requested_plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("plans.id", ondelete="SET NULL"))
+    requested_at: Mapped[datetime | None]
+
+    plan: Mapped[Plan | None] = relationship(foreign_keys=plan_id)
+    requested: Mapped[Plan | None] = relationship(foreign_keys=requested_plan_id)
+
+
+class BillingRecord(Base):
+    """An invoice sent or a payment received outside UrbanClime. Never erased, only marked as void."""
+
+    __tablename__ = "billing_records"
+    __table_args__ = (
+        Index("uq_billing_records_invoice", "number", unique=True, postgresql_where=text("kind = 'invoice'")),
+        CheckConstraint("amount > 0", name="amount"),
+        CheckConstraint("(voided_at IS NULL) = (void_reason IS NULL)", name="void"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), index=True
+    )
+    kind: Mapped[BillingKind] = mapped_column(text_enum(BillingKind, "kind"))
+    number: Mapped[str] = mapped_column(String(80))  # of the invoice, or the bank's for a payment
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    issued_on: Mapped[date]
+    due_on: Mapped[date | None]
+    note: Mapped[str] = mapped_column(String(500), server_default="")
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    voided_at: Mapped[datetime | None]
+    void_reason: Mapped[str | None] = mapped_column(String(500))
 
 
 class Membership(Base):

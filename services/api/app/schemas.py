@@ -2,6 +2,7 @@ import datetime as dt
 import math
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -11,6 +12,7 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    PlainSerializer,
     StringConstraints,
     field_validator,
     model_validator,
@@ -20,6 +22,7 @@ from app import comparison, library, monitoring, scene
 from app.auth.permissions import Action
 from app.geometry import Measurements, Polygon, Shape
 from app.models import (
+    BillingKind,
     Engine,
     FeatureKind,
     FeatureOrigin,
@@ -27,6 +30,7 @@ from app.models import (
     InterventionKind,
     JobStatus,
     Placement,
+    PlanInterval,
     PlotOrigin,
     ProjectType,
     Role,
@@ -318,13 +322,154 @@ class DashboardOut(BaseModel):
     recent_activity: list[ActivityOut]
 
 
-class OrganizationUsageOut(BaseModel):
+# Plans, and what was billed and paid
+
+Written = Annotated[Decimal, PlainSerializer(lambda v: f"{v:.2f}", return_type=str)]
+Sum = Annotated[Decimal, Field(max_digits=12, decimal_places=2, allow_inf_nan=False)]
+Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[^\x00]*$")]
+PlanName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")
+]
+Most = Annotated[int, Field(ge=0, le=1_000_000)] | None  # None: no limit
+
+
+class PlanIn(BaseModel):
+    name: PlanName
+    description: Note = ""
+    price: Annotated[Sum, Field(ge=0)]
+    currency: Currency
+    interval: PlanInterval
+    max_members: Annotated[int, Field(ge=1, le=1_000_000)] | None
+    max_projects: Most
+    max_runs_a_month: Most
+    max_storage_mb: Most
+    is_default: bool = False
+
+
+class PlanChangeIn(BaseModel):
+    """Only what is sent is changed."""
+
+    name: PlanName = ""
+    description: Note = ""
+    price: Annotated[Sum, Field(ge=0)] = Decimal(0)
+    currency: Currency = ""
+    interval: PlanInterval = PlanInterval.MONTH
+    max_members: Annotated[int, Field(ge=1, le=1_000_000)] | None = None
+    max_projects: Most = None
+    max_runs_a_month: Most = None
+    max_storage_mb: Most = None
+    is_default: bool = False
+    retired: bool = False
+
+
+class PlanOut(Out):
+    id: uuid.UUID
+    name: str
+    description: str
+    price: Written
+    currency: str
+    interval: PlanInterval
+    max_members: int | None
+    max_projects: int | None
+    max_runs_a_month: int | None
+    max_storage_mb: int | None
+
+
+class ManagedPlanOut(PlanOut):
+    is_default: bool
+    retired: bool
+    customers: int
+
+
+class UsageOut(BaseModel):
+    members: int
+    projects: int  # not archived
+    runs_this_month: int
+    storage_bytes: int
+
+
+class BillingRecordIn(BaseModel):
+    kind: BillingKind
+    number: PlanName
+    amount: Annotated[Sum, Field(gt=0)]
+    currency: Currency
+    issued_on: date
+    due_on: date | None = None
+    note: Note = ""
+
+    @model_validator(mode="after")
+    def in_order(self) -> Self:
+        if self.due_on and (self.kind == BillingKind.PAYMENT or self.due_on < self.issued_on):
+            raise ValueError("Only an invoice has a day it is due, and not before it was sent.")
+        return self
+
+
+class VoidIn(BaseModel):
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]+$")
+    ]
+
+
+class BillingRecordOut(Out):
+    id: uuid.UUID
+    kind: BillingKind
+    number: str
+    amount: Written
+    currency: str
+    issued_on: date
+    due_on: date | None
+    note: str
+    void_reason: str | None
+
+
+class BalanceOut(BaseModel):
+    currency: str
+    due: Written  # below zero when more was paid than billed
+
+
+class SubscriptionOut(BaseModel):
+    plan: PlanOut | None  # None: no plan was set up, so nothing is limited
+    ends_on: date | None
+    ended: bool
+    ended_plan: str | None
+    requested: PlanOut | None
+    usage: UsageOut
+    offered: list[PlanOut]
+    records: list[BillingRecordOut]  # the newest hundred
+    balance: list[BalanceOut]
+
+
+class SubscriptionRequestIn(BaseModel):
+    plan_id: uuid.UUID
+
+
+class SubscriptionIn(BaseModel):
+    plan_id: uuid.UUID
+    ends_on: date | None = None  # the last day
+
+
+class OrganizationUsageOut(UsageOut):
     id: uuid.UUID
     name: str
     created_at: datetime
-    members: int
-    projects: int
-    storage_bytes: int
+    plan: str | None
+    ends_on: date | None
+    ended: bool
+    requested: str | None
+
+
+class PersonOut(BaseModel):
+    name: str
+    email: str
+
+
+class CustomerOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    created_at: datetime
+    owners: list[PersonOut]
+    subscription: SubscriptionOut
 
 
 # Designs

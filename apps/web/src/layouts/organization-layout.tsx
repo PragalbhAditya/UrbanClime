@@ -1,4 +1,4 @@
-import { Building2, ChevronsUpDown, FolderKanban, LayoutDashboard, LogOut, Plus, UserRound, Users } from "lucide-react"
+import { Building2, ChevronsUpDown, FolderKanban, LayoutDashboard, ReceiptText, ServerCog, LogOut, Plus, UserRound, Users } from "lucide-react"
 import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router"
 import { Logo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { NotFound } from "@/features/auth/guards"
+import { managesPeople } from "@/lib/labels"
 import { call, http } from "@/services/api"
 import { useAction } from "@/services/queries"
 import { useSession } from "@/services/session"
@@ -32,6 +33,7 @@ export function OrganizationLayout() {
     { to: base, label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: `${base}/projects`, label: "Projects", icon: FolderKanban },
     { to: `${base}/people`, label: "Organization", icon: Users },
+    ...(managesPeople(organization.role) ? [{ to: `${base}/subscription`, label: "Subscription", icon: ReceiptText }] : []),
   ]
 
   return (
@@ -70,13 +72,13 @@ export function OrganizationLayout() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <nav aria-label="Main" className="order-last flex w-full gap-1 md:order-none md:mt-2 md:w-auto md:flex-col">
+        <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-1 md:order-none md:mt-2 md:w-auto md:flex-col">
           {links.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
-              className="text-muted-foreground hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground flex items-center gap-2 rounded-md px-3 py-2 font-medium"
+              className="text-muted-foreground hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground flex items-center gap-2 rounded-md px-2 py-2 font-medium sm:px-3"
             >
               <Icon aria-hidden className="hidden size-4 sm:block" />
               {label}
@@ -97,6 +99,12 @@ export function OrganizationLayout() {
               <UserRound aria-hidden />
               Your profile
             </DropdownMenuItem>
+            {me.is_platform_admin && (
+              <DropdownMenuItem onSelect={() => void navigate("/platform")}>
+                <ServerCog aria-hidden />
+                Run the platform
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => signOut.mutate()}>
               <LogOut aria-hidden />
               Sign out

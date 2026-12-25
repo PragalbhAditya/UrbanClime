@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload
 
+from app import billing
 from app.audit import record
 from app.auth.permissions import Action, require_membership, require_project, visible_projects
 from app.auth.sessions import CurrentUser
@@ -29,6 +30,7 @@ def require_active(project: Project) -> None:
 @router.post("/organizations/{organization_id}/projects", status_code=201)
 def create(organization_id: uuid.UUID, body: ProjectIn, db: Db, user: CurrentUser) -> ProjectDetailOut:
     require_membership(db, user, organization_id, Action.CREATE)
+    billing.check(db, organization_id, "projects")
     project = Project(organization_id=organization_id, created_by=user.id, **body.model_dump())
     db.add(project)
     db.flush()
@@ -91,6 +93,7 @@ def archive(project_id: uuid.UUID, db: Db, user: CurrentUser) -> ProjectDetailOu
 def restore(project_id: uuid.UUID, db: Db, user: CurrentUser) -> ProjectDetailOut:
     project, rights = require_project(db, user, project_id, Action.ARCHIVE)
     if project.archived_at is not None:
+        billing.check(db, project.organization_id, "projects")
         project.archived_at = None
         record(db, user, "project.restored", project.organization_id, project.id, name=project.name)
         db.flush()

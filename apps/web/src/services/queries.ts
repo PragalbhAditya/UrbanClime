@@ -72,6 +72,22 @@ export const queries = {
       queryFn: () =>
         call(http.GET("/api/v1/organizations/{organization_id}/invitations", { params: { path: { organization_id } } })),
     }),
+  subscription: (organization_id: string) =>
+    queryOptions({
+      queryKey: ["organization", organization_id, "subscription"],
+      queryFn: () => call(http.GET("/api/v1/organizations/{organization_id}/subscription", { params: { path: { organization_id } } })),
+    }),
+  plans: () => queryOptions({ queryKey: ["platform", "plans"], queryFn: () => call(http.GET("/api/v1/admin/plans")) }),
+  customers: (query: { q: string; requests: boolean; limit: number; offset: number }) =>
+    queryOptions({
+      queryKey: ["platform", "organizations", query],
+      queryFn: () => call(http.GET("/api/v1/admin/organizations", { params: { query } })),
+    }),
+  customer: (organization_id: string) =>
+    queryOptions({
+      queryKey: ["platform", "organization", organization_id],
+      queryFn: () => call(http.GET("/api/v1/admin/organizations/{organization_id}", { params: { path: { organization_id } } })),
+    }),
   projects: (
     organization_id: string,
     query: { q?: string; type?: Schemas["ProjectType"]; archived?: boolean; limit?: number; offset?: number },

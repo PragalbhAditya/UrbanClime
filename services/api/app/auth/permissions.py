@@ -18,6 +18,7 @@ class Action(StrEnum):
     ASSIGN = "assign"
     ARCHIVE = "archive"
     MANAGE_MEMBERS = "manage_members"
+    MANAGE_BILLING = "manage_billing"
 
 
 _ALL = frozenset(Action)

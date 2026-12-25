@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app import billing
 from app.audit import record
 from app.auth.permissions import Action, allowed, may_change_member, may_grant, require_membership
 from app.auth.sessions import CurrentUser
@@ -160,6 +161,7 @@ def invite(
     )  # fmt: skip
     if db.scalar(member):
         raise HTTPException(409, "This person is already in the organization.")
+    billing.check(db, organization_id, "members", inviting=body.email)
 
     db.execute(
         delete(Invitation).where(
@@ -230,6 +232,11 @@ def accept(body: TokenIn, db: Db, user: CurrentUser) -> OrganizationOut:
     )
     if sender is None or not allowed(sender, Action.MANAGE_MEMBERS) or not may_grant(sender, invitation.role):
         raise HTTPException(400, "This invitation is no longer valid. Ask for a new one.")
+    try:
+        billing.check(db, invitation.organization_id, "members")
+    except HTTPException as full:
+        detail = "There is no free place in this organization. Ask the person who invited you to make room."
+        raise HTTPException(full.status_code, detail) from full
     invitation.accepted_at = utcnow()
     user.email_verified_at = user.email_verified_at or utcnow()  # the link proved they own the address
     db.add(Membership(organization_id=invitation.organization_id, user_id=user.id, role=invitation.role))

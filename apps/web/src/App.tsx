@@ -4,6 +4,8 @@ import { Route, Routes } from "react-router"
 import { Toaster } from "@/components/ui/sonner"
 import { Home, NotFound, RequireSession, SignedOutOnly } from "@/features/auth/guards"
 import { AcceptInvitation, ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from "@/features/auth/pages"
+import { CustomerPage, PlatformLayout, PlatformPage } from "@/features/billing/platform"
+import { SubscriptionPage } from "@/features/billing/subscription-page"
 import { CityPage } from "@/features/city/city-page"
 import { ComparePage } from "@/features/comparison/compare-page"
 import { Dashboard } from "@/features/dashboard/dashboard"
@@ -39,6 +41,10 @@ export function App() {
           <Route path="new-organization" element={<NewOrganization />} />
           <Route path="o/:organizationId/projects/:projectId/map" element={<MapPage />} />
           <Route path="o/:organizationId/projects/:projectId/designs/:designId" element={<StudioPage />} />
+          <Route path="platform" element={<PlatformLayout />}>
+            <Route index element={<PlatformPage />} />
+            <Route path="organizations/:organizationId" element={<CustomerPage />} />
+          </Route>
           <Route path="o/:organizationId" element={<OrganizationLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="projects" element={<ProjectList />} />
@@ -50,6 +56,7 @@ export function App() {
             <Route path="projects/:projectId/city" element={<CityPage />} />
             <Route path="projects/:projectId/reports" element={<ReportsPage />} />
             <Route path="people" element={<People />} />
+            <Route path="subscription" element={<SubscriptionPage />} />
             <Route path="profile" element={<Profile />} />
           </Route>
         </Route>

@@ -13,7 +13,7 @@ export const PROJECT_TYPES: Record<ProjectType, { label: string; short: string; 
 
 export const ROLES: Record<Role, { label: string; about: string }> = {
   owner: { label: "Owner", about: "Everything, including other owners" },
-  admin: { label: "Admin", about: "Every project, plus people and roles" },
+  admin: { label: "Admin", about: "Every project, plus people, roles and the subscription" },
   project_manager: { label: "Project manager", about: "Every project, but not people's roles" },
   designer: { label: "Architect or designer", about: "Edits the projects they're added to" },
   analyst: { label: "Analyst", about: "Views the projects they're added to" },
