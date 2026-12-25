@@ -9,7 +9,7 @@ jobs:
   api:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: cp .env.example .env
       - run: docker compose up -d --wait db redis cache storage mail
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: {run: {working-directory: apps/web}}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: npm install -g pnpm@10.34.5
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -42,14 +42,14 @@ jobs:
   production:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: uv run --frozen --project services/api python infrastructure/check_production.py
 
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cp .env.example .env
       - run: docker compose up -d --build --wait
       - working-directory: apps/web
