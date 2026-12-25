@@ -10,7 +10,7 @@ try:
 except ImportError:
     ssl = None
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 KEPT = (0, 401, 403, 404, 409, 429)  # answers after which the same readings are worth sending again
 
 
@@ -85,12 +85,28 @@ class Queue:
                         pass  # cut off when the power went
             if readings:
                 code = post(json.dumps({"readings": readings, "status": status}))
+                if code == 422:  # perhaps only the status is wrong
+                    code = post(json.dumps({"readings": readings}))
                 if code in KEPT or code >= 500:
                     return False
                 if code != 200:
                     print("the server refused", len(readings), "readings:", code)
             os.remove(self.folder + "/" + name)
         return True
+
+
+def date(head):
+    """The time in an HTTP answer, as (year, month, day, hour, minute, second), or None."""
+    for line in head.split(b"\r\n"):
+        if line.lower().startswith(b"date:"):
+            try:
+                _, day, month, year, clock, _ = line[5:].decode().split()
+                month = "JanFebMarAprMayJunJulAugSepOctNovDec".index(month) // 3 + 1
+                hour, minute, second = clock.split(":")
+                return int(year), month, int(day), int(hour), int(minute), int(second)
+            except ValueError:
+                return None
+    return None
 
 
 def address(url, allow_http):
@@ -103,7 +119,7 @@ def address(url, allow_http):
 
 
 def post(url, key, body, authority=None, allow_http=False):
-    """Sends readings and returns the HTTP status, or 0 when the server couldn't be reached.
+    """Sends readings. Returns the HTTP status, or 0 when the server couldn't be reached, and the server's time.
 
     `authority` is the certificate, in DER form, that must have signed the server's.
     """
@@ -132,15 +148,15 @@ def post(url, key, body, authority=None, allow_http=False):
         while left:
             left = left[write(left) or 0 :]
         answer = b""
-        while b"\r\n" not in answer and len(answer) < 200:
+        while b"\r\n\r\n" not in answer and len(answer) < 4000:
             part = read(64)
             if not part:
                 break
             answer += part
-        return int(answer.split(b" ", 2)[1])
+        return int(answer.split(b" ", 2)[1]), date(answer)
     except (OSError, ValueError, IndexError) as error:
         print("couldn't send:", error)
-        return 0
+        return 0, None
     finally:
         if connection:
             connection.close()

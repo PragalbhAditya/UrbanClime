@@ -63,7 +63,8 @@ The correction is one number for each quantity. It can't put right a sensor that
 ## How it behaves
 
 - Readings are taken at round times (every five minutes from midnight UTC), so stations can be compared.
-- It takes none until it has the true time from the internet. A reading with a wrong time is worse than none.
+- It takes none until your server has told it the time. A reading with a wrong time is worse than none. Network time is only used to open the first
+  secure connection, because anyone on the same Wi-Fi can fake it.
 - Without a connection it keeps up to 5,000 readings, which is 17 days at one every five minutes. Then the oldest go first.
 - A damaged answer from the sensor is thrown away and asked for again. How often that happened is reported.
 - If anything hangs for three minutes, the board starts itself again.

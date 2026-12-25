@@ -84,6 +84,25 @@ for code, stays in ((422, 0), (413, 0), (401, 1), (409, 1), (429, 1), (0, 1)):
     for name in os.listdir("test-queue"):
         os.remove("test-queue/" + name)
 
+# Something wrong with the status never costs a reading.
+queue.add({"at": 1, "values": {}})
+bodies = []
+
+
+def fussy(body):
+    bodies.append(json.loads(body))
+    return 422 if "status" in bodies[-1] else 200
+
+
+assert queue.send(fussy, {"uptime_s": -5}) is True and os.listdir("test-queue") == []
+assert [sorted(b) for b in bodies] == [["readings", "status"], ["readings"]]
+
+# The server's answer tells the time. Whatever isn't a date is ignored.
+head = b"HTTP/1.1 200 OK\r\nX: Date: no\r\ndate: Fri, 25 Dec 2026 04:05:06 GMT\r\nServer: x\r\n"
+assert station.date(head) == (2026, 12, 25, 4, 5, 6)
+for wrong in (b"", b"HTTP/1.1 200 OK", b"Date: soon", b"Date: Fri, 25 Foo 2026 04:05:06 GMT", b"Date: Fri, 25 Dec 2026 0405 GMT"):
+    assert station.date(wrong) is None, wrong
+
 # A full queue loses its oldest readings, never its newest.
 for n in range(20):
     queue.add({"at": n, "values": {}})

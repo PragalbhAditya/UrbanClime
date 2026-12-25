@@ -22,7 +22,7 @@ bus = machine.I2C(0, scl=machine.Pin(config.get("scl_pin", 22)), sda=machine.Pin
 wifi = network.WLAN(network.STA_IF)
 queue = station.Queue("queue")
 dog = machine.WDT(timeout=180_000)  # starts the board again if anything hangs for three minutes
-started, errors, clock_set = time.ticks_ms(), 0, None
+ticks, up_ms, errors, clock_set = time.ticks_ms(), 0, 0, False
 
 
 def connect():
@@ -40,16 +40,32 @@ def connect():
     return False
 
 
-def set_clock():
-    """Readings without a true time are worth nothing, so none are taken until the clock is set."""
+def post(body):
+    """The clock follows the server, whose certificate was checked. Anyone nearby can fake network time."""
     global clock_set
-    if clock_set is not None and time.time() - clock_set < 6 * 3600:
-        return
+    dog.feed()
+    code, now = station.post(config["url"], config["key"], body, authority, config.get("allow_http", False))
+    if now:
+        if abs(time.mktime(now + (0, 0)) - time.time()) > 2:
+            machine.RTC().datetime(now[:3] + (0,) + now[3:] + (0,))
+        clock_set = True
+    return code
+
+
+def set_clock():
+    """Readings without a true time are worth nothing, so none are taken until the server has told it."""
     try:
-        ntptime.settime()
-        clock_set = time.time()
+        ntptime.settime()  # only so that the certificate's dates can be checked
     except OSError as error:
         print("couldn't set the clock:", error)
+    post(json.dumps({"readings": [], "status": status()}))
+
+
+def count_up():
+    """The board's counter begins again after 12 days, so it is added up piece by piece."""
+    global ticks, up_ms
+    now = time.ticks_ms()
+    up_ms, ticks = up_ms + time.ticks_diff(now, ticks), now
 
 
 def measure():
@@ -65,10 +81,11 @@ def measure():
 
 
 def status():
+    count_up()
     found = {
         "firmware": station.VERSION,
         "sensor_errors": errors,
-        "uptime_s": time.ticks_diff(time.ticks_ms(), started) // 1000,
+        "uptime_s": up_ms // 1000,
         "signal_dbm": wifi.status("rssi"),
     }
     if "battery_pin" in config:
@@ -79,7 +96,8 @@ def status():
 
 while True:
     dog.feed()
-    if clock_set is not None:
+    count_up()
+    if clock_set:
         left = station.wait_s(time.time(), INTERVAL)
         while left > 0:
             time.sleep(min(left, 30))
@@ -90,13 +108,9 @@ while True:
             queue.add({"at": at, "values": values})
     if connect():
         dog.feed()
-        set_clock()
-
-        def post(body):
-            dog.feed()
-            return station.post(config["url"], config["key"], body, authority, config.get("allow_http", False))
-
-        if queue.send(post, status()):
+        if not clock_set:
+            set_clock()
+        if clock_set and queue.send(post, status()):
             errors = 0
-    elif clock_set is None:
+    if not clock_set:
         time.sleep(10)
