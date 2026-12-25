@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { expect, test, vi } from "vitest"
 import type { Schemas } from "@/services/api"
 import { me, NOTHING, ORG, project, PROJECT, start } from "@/test/app"
+import { neat } from "./stations"
 import { runs, ticksFor } from "./time-chart"
 
 vi.mock("./station-map", () => ({
@@ -50,6 +51,7 @@ test("a station's readings show with their unit, source and what was left out", 
   const now = screen.getByLabelText("Latest readings")
   expect(within(now).getByText("31.2 °C")).toBeVisible()
   expect(within(now).getByText("58 %")).toBeVisible()
+  expect(screen.getByText(/^Measured /)).toBeVisible() // a last reading may be old
   expect(screen.getByText("The battery is low (3.31 V).")).toBeVisible()
   expect(await screen.findByRole("img", { name: /Air temperature/ })).toBeVisible()
   const stats = screen.getByLabelText("In this period")
@@ -153,7 +155,7 @@ test("viewers see readings and no controls they can't use", async () => {
 
 test("a project shows how its stations are", async () => {
   start(`/o/${ORG}/projects/${PROJECT}`, {
-    ...replies([device(), device({ id: "2", name: "Yard", state: "silent" })]),
+    ...replies([device(), device({ id: "2", name: "Yard", state: "silent" }), device({ id: "3", state: "retired" })]),
     [`GET /projects/${PROJECT}/files`]: { body: NOTHING },
     [`GET /projects/${PROJECT}/designs`]: { body: NOTHING },
     [`GET /projects/${PROJECT}/members`]: { body: NOTHING },
@@ -170,10 +172,18 @@ test("a line stops where readings are missing", () => {
   expect(runs([], 300)).toEqual([])
 })
 
+test("numbers are no finer than the sensor, and zero has no sign", () => {
+  expect([31.25, 58, -0.04, 93.55].map(neat)).toEqual(["31.3", "58", "0", "93.6"])
+})
+
 test("time is marked on the station's own clock", () => {
   const zone = "Asia/Kolkata"
   const day = ticksFor(Date.parse("2026-12-24T18:30:00Z"), Date.parse("2026-12-25T18:30:00Z"), zone)
   expect(day.map(([, text]) => text)).toEqual(["25 Dec", "06:00", "12:00", "18:00", "26 Dec"])
+  const start = Date.parse("2026-12-24T19:30:00Z") // 01:00 in India
+  expect(ticksFor(start, start + 86_400_000, zone).every(([at]) => at >= start)).toBe(true)
+  const fortnight = ticksFor(Date.parse("2026-12-11T18:30:00Z"), Date.parse("2026-12-24T18:30:00Z"), zone)
+  expect(fortnight.length).toBeGreaterThan(3)
   const month = ticksFor(Date.parse("2026-11-30T18:30:00Z"), Date.parse("2026-12-30T18:30:00Z"), zone)
   expect(month.length).toBeGreaterThan(3)
   expect(month.length).toBeLessThan(9)

@@ -4,7 +4,8 @@
 
 Working now: accounts, organizations with roles, projects, file storage, a site map for drawing plots and
 bringing in their surroundings, a 3D studio for designing buildings and the site around them, sun and shadow studies, and
-daylight in rooms for one moment or a whole year, heat in rooms through a year, and heat outdoors through a day.
+daylight in rooms for one moment or a whole year, heat in rooms through a year, heat outdoors through a day, and stations that
+measure on site.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -92,4 +93,5 @@ Replace the free [map services](docs/architecture/overview.md#open-data) with yo
 [climate variables](docs/scientific-methodology/variables.md),
 [hours of direct sun](docs/scientific-methodology/direct-sun.md),
 [daylight](docs/scientific-methodology/daylight.md), [heat in rooms](docs/scientific-methodology/indoor-heat.md),
-[heat outdoors](docs/scientific-methodology/outdoor-heat.md), [weather](docs/scientific-methodology/weather.md)
+[heat outdoors](docs/scientific-methodology/outdoor-heat.md), [weather](docs/scientific-methodology/weather.md),
+[measurements](docs/scientific-methodology/measurements.md), [the station's software](firmware/station/README.md)

@@ -8643,7 +8643,6 @@
             },
             "type": "array",
             "maxItems": 500,
-            "minItems": 1,
             "title": "Readings"
           },
           "status": {

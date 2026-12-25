@@ -25,7 +25,8 @@ export function StationForm({ project, station, plot, middle, onAdded, children 
 }) { // prettier-ignore
   const [open, setOpen] = useState(false)
   const first = station ? place([station.longitude, station.latitude]) : middle ? place(middle) : ""
-  const [position, setPosition] = useState(first)
+  const [typed, setPosition] = useState<string | null>(null)
+  const position = typed ?? first // the plot may arrive after the form has opened
   const [placement, setPlacement] = useState<Schemas["Placement"]>(station?.placement ?? "outdoors")
   const save = useMutation({
     mutationFn: async (form: FormData) => {
@@ -44,7 +45,7 @@ export function StationForm({ project, station, plot, middle, onAdded, children 
   const at = parseCoordinates(position)
   const change = (next: boolean) => {
     setOpen(next)
-    setPosition(first)
+    setPosition(null)
     setPlacement(station?.placement ?? "outdoors")
     save.reset()
   }
@@ -55,7 +56,9 @@ export function StationForm({ project, station, plot, middle, onAdded, children 
         <form className="grid gap-4" onSubmit={(e) => (e.preventDefault(), save.mutate(new FormData(e.currentTarget)))}>
           <DialogHeader>
             <DialogTitle>{station ? "Edit station" : "Add station"}</DialogTitle>
-            <DialogDescription>Where it stands decides what its readings mean, so be exact.</DialogDescription>
+            <DialogDescription>
+              {station ? "If it has moved, retire it and add a new one. Its readings belong to the place where they were taken." : "Where it stands decides what its readings mean, so be exact."}
+            </DialogDescription>
           </DialogHeader>
           <ErrorMessage error={save.error} />
           <div className="grid gap-4 sm:grid-cols-2">

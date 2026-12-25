@@ -38,6 +38,7 @@ assumptions, spatial and temporal resolution, and validation status.
 ## Limits we state openly
 
 - A single EnergyPlus zone gives one air temperature for the zone. It says nothing about corners of a room.
-- Low-cost sensors such as the SHT31 are not reference instruments. Store calibration offsets and dates.
+- Low-cost sensors such as the SHT31 are not reference instruments. Their raw values, corrections and calibration dates are
+  [stored side by side](measurements.md).
 - A simulated improvement is never described as verified. Verification needs before and after measurements
   and a control location.

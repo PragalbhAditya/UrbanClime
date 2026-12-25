@@ -16,7 +16,7 @@ import { coordinates } from "@/lib/units"
 import { call, http, type Schemas } from "@/services/api"
 import { queries, useAction, type Period } from "@/services/queries"
 import { CalibrationForm, KeyDialog, StationForm } from "./station-forms"
-import { every, STATES, VARIABLES, type Station, type Variable } from "./stations"
+import { every, neat, STATES, VARIABLES, type Station, type Variable } from "./stations"
 import { moment, TimeChart, type TimeLine } from "./time-chart"
 
 const StationMap = lazy(() => import("./station-map"))
@@ -81,7 +81,7 @@ function Stations({ project, site, stations }: { project: Schemas["ProjectDetail
                       <span className="truncate font-medium">{s.name}</span>
                       <span className="text-muted-foreground text-sm">{s.problems.length > 0 ? "Needs attention" : STATES[s.state].label}</span>
                     </span>
-                    {s.latest[0] && s.state === "online" && <span className="tabular-nums">{s.latest[0].value.toFixed(1)} {s.latest[0].unit}</span>}
+                    {s.latest[0] && s.state === "online" && <span className="tabular-nums">{neat(s.latest[0].value)} {s.latest[0].unit}</span>}
                   </button>
                 </li>
               ))}
@@ -136,14 +136,17 @@ function Detail({ project, station, canEdit, plot, middle, onKey }: {
         <Empty title={`${station.name} hasn't sent anything yet`}>It appears here within a minute of its first reading. Readings are never filled in or estimated.</Empty>
       ) : (
         <>
+          <div className="grid gap-2">
           <dl aria-label="Latest readings" className="flex flex-wrap gap-x-10 gap-y-3">
             {station.latest.map((l) => (
-              <div key={l.variable} className="flex flex-col-reverse" title={moment(l.at, station.zone)}>
+              <div key={l.variable} className="flex flex-col-reverse">
                 <dt className="text-muted-foreground">{VARIABLES[l.variable].title}</dt>
-                <dd className="text-2xl leading-tight font-semibold">{l.value} {l.unit}</dd>
+                <dd className="text-2xl leading-tight font-semibold">{neat(l.value)} {l.unit}</dd>
               </div>
             ))}
           </dl>
+          {station.latest[0] && <p className="text-muted-foreground text-sm">Measured {moment(station.latest[0].at, station.zone)}</p>}
+          </div>
           <History project={project} station={station} />
         </>
       )}
@@ -230,7 +233,7 @@ function Series({ project, station, variable, period }: View) {
                   start={Date.parse(found.start)} end={Date.parse(found.end)} lines={[{ name: `${title}, measured`, color: MEASURED, points }]} />
                 <dl aria-label="In this period" className="flex flex-wrap gap-x-10 gap-y-2">
                   {([["Lowest", Math.min(...points.map((p) => p.low))], ["Average", average], ["Highest", Math.max(...points.map((p) => p.high))]] as const).map(([name, value]) => (
-                    <div key={name}><dt className="text-muted-foreground text-sm">{name}</dt><dd className="font-medium">{value.toFixed(1)} {unit}</dd></div>
+                    <div key={name}><dt className="text-muted-foreground text-sm">{name}</dt><dd className="font-medium">{neat(value)} {unit}</dd></div>
                   ))}
                 </dl>
               </>

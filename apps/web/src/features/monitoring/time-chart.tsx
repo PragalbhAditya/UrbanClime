@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 import { evenStops } from "@/features/studio/results"
 import { ahead } from "@/lib/sun"
+import { neat } from "./stations"
 
 export type Point = { at: number; value: number; low?: number; high?: number }
 export type TimeLine = { name: string; color: string; dashed?: boolean; points: Point[] }
 
 const HOUR = 3_600_000
-const STEPS = [1, 2, 3, 6, 12, 24, 48, 168, 336, 720, 2160].map((h) => h * HOUR)
+const STEPS = [1, 2, 3, 6, 12, 24, 48, 72, 168, 336, 720, 2160].map((h) => h * HOUR)
 const [HEIGHT, LEFT, RIGHT, TOP, BOTTOM] = [260, 44, 12, 10, 24]
 
 const format = (zone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, ...options })
@@ -72,7 +73,7 @@ export function TimeChart({ label, unit, zone, start, end, step_s, lines }: {
     setAt(times[Math.min(times.length - 1, Math.max(0, now + by))]!)
   }
   const shown = at === null ? null : near(at)
-  const read = (v: number) => `${v.toFixed(1)} ${unit}`
+  const read = (v: number) => `${neat(v)} ${unit}`
 
   return (
     <div className="grid gap-2">
@@ -83,14 +84,14 @@ export function TimeChart({ label, unit, zone, start, end, step_s, lines }: {
             <span key={l.name} className="flex items-center gap-1.5">
               <svg width="18" height="4" aria-hidden><path d="M0 2H18" stroke={l.color} strokeWidth="2" strokeDasharray={l.dashed ? "5 3" : undefined} /></svg>
               {l.name}
-              {p && <span className="font-medium tabular-nums">{read(p.value)}{p.low !== undefined && p.high !== p.low && ` (${p.low.toFixed(1)} to ${p.high!.toFixed(1)})`}</span>}
+              {p && <span className="font-medium tabular-nums">{read(p.value)}{p.low !== undefined && p.high !== p.low && ` (${neat(p.low)} to ${neat(p.high!)})`}</span>}
             </span>
           )
         })}
         {shown !== null && <span className="text-muted-foreground ml-auto tabular-nums">{moment(shown, zone)}</span>}
       </div>
-      <div ref={box}>
-        <svg width={width} height={HEIGHT} role="img" aria-label={label} tabIndex={0} className="cursor-crosshair touch-pan-y" onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)} onKeyDown={step} onBlur={() => setAt(null)}>
+      <div ref={box} className="relative" style={{ height: HEIGHT }}>
+        <svg width={width} height={HEIGHT} role="img" aria-label={label} tabIndex={0} className="absolute inset-0 cursor-crosshair touch-pan-y" onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)} onKeyDown={step} onBlur={() => setAt(null)}>
           {stops.map((s) => (
             <g key={s}>
               <path d={`M${LEFT} ${y(s)}H${width - RIGHT}`} stroke="var(--border)" />

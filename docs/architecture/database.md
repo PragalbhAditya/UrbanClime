@@ -42,11 +42,19 @@ schema never contains tables nothing writes to.
 | `simulation_jobs` | One run of one engine on one design version: settings, input checksum, status, progress, engine version, assumptions, warnings, summary |
 | `simulation_outputs` | Files a job read or wrote, each with its size and SHA-256. The files are in storage |
 
+## Phase 9 (built)
+
+| Table | Purpose |
+|---|---|
+| `devices` | A monitoring station: place, height, hardware, shield, SHA-256 of its key, corrections with their date and reference, health, when it was last heard |
+| `sensor_readings` | One value of one variable at one moment, as it was sent, with the correction in force then and any problem. Its key is station, variable, time |
+
+`sensor_readings` is one plain table: three years of one station's readings every five minutes take about 100 MB. Split it by month when it passes some hundred million rows.
+
 ## Planned
 
 | Phase | Tables |
 |---|---|
-| 9 | `devices`, `sensor_readings` (partitioned by time) |
 | 11 | `raster_datasets`, `interventions` |
 | 12 | `reports`, `subscriptions`, `billing_records` |
 

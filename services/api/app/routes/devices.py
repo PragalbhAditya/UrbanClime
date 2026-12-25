@@ -2,7 +2,7 @@ import json
 import tempfile
 import uuid
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -285,7 +285,7 @@ def _range(start: AwareDatetime | None = None, end: AwareDatetime | None = None)
     start = start or end - timedelta(days=1)
     if not timedelta(0) < end - start <= monitoring.LONGEST:
         raise HTTPException(422, "Choose a start before the end, and at most three years.")
-    return start, end
+    return start.astimezone(UTC), end.astimezone(UTC)
 
 
 Range = Annotated[tuple[datetime, datetime], Depends(_range)]
@@ -341,7 +341,7 @@ EXPORT = """COPY (
     SELECT to_char(observed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS time_utc,
            to_char(observed_at AT TIME ZONE %(zone)s, 'YYYY-MM-DD HH24:MI:SS') AS time_local,
            variable, %(units)s::jsonb ->> variable AS unit, value AS measured, correction,
-           value + correction AS value, coalesce(problem, '') AS problem
+           value + correction AS value, problem
     FROM sensor_readings
     WHERE device_id = %(device)s AND observed_at >= %(start)s AND observed_at < %(end)s
     ORDER BY observed_at, variable

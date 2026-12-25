@@ -2,7 +2,7 @@ import csv
 import io
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import numpy as np
 import pytest
@@ -155,6 +155,24 @@ def test_a_new_key_replaces_the_old_one_and_a_retired_station_is_shut_out(statio
     assert station.send(reading).status_code == 200
 
 
+def test_only_the_station_address_works_without_an_origin(station, browser):
+    station.http.headers.pop("Origin")
+    assert station.http.post(f"{station.base}/key").status_code == 403
+
+
+def test_a_station_can_only_send_so_much(station, monkeypatch):
+    limits = []
+    monkeypatch.setattr(routes, "limit", lambda key, times, seconds: limits.append((key, times, seconds)))
+    station.send((NOW, {"air_temperature": 30.0}))
+    assert limits == [(f"readings:{station.id}", 600, 3600)]
+
+
+def test_a_project_has_room_for_so_many_stations(station, monkeypatch):
+    monkeypatch.setattr(routes, "MAX_DEVICES", 1)
+    body = {"name": "x", "placement": "indoors", **PLACE, "height_m": 1}
+    assert station.http.post(station.base.rsplit("/", 1)[0], json=body).status_code == 409
+
+
 def test_readings_with_a_wrong_clock_are_refused_one_by_one(station):
     good = NOW - timedelta(minutes=1)
     answer = station.send(
@@ -193,6 +211,19 @@ def test_a_station_cannot_send_a_huge_request(station, browser):
     http = browser()
     http.headers.pop("Origin")
     assert http.post("/api/v1/readings", content=b" " * 300_000).status_code == 413
+
+
+def test_a_station_need_not_repeat_its_version(station):
+    station.send((NOW, {"air_temperature": 30.0}), status={"firmware": "1.0.0"})
+    station.send((NOW, {"air_temperature": 30.0}), status={"signal_dbm": -60})
+    assert station.now()["firmware"] == "1.0.0"
+
+
+def test_a_station_whose_sensor_is_dead_can_still_say_so(station):
+    station.send((NOW - timedelta(minutes=20), {"air_temperature": 30.0}))
+    answer = station.send(status={"sensor_errors": 3})
+    assert (answer.status_code, answer.json()["stored"]) == (200, 0)
+    assert station.now()["state"] == "online" and "3 times" in station.now()["problems"][0]
 
 
 def test_impossible_values_are_kept_but_not_used(station):
@@ -319,6 +350,19 @@ def test_a_range_must_make_sense(station):
         assert station.http.get(f"{station.base}/readings", params=params).status_code == 422
 
 
+def test_a_range_ends_before_its_end(station):
+    first = NOW - timedelta(hours=2)
+    station.send((first, {"air_temperature": 20.0}), (NOW, {"air_temperature": 40.0}))
+    assert [p["mean"] for p in station.series(start=first, end=NOW)["points"]] == [20.0]
+
+
+def test_the_export_holds_one_station(station):
+    other = register(station.person, {"id": station.project_id}, name="Yard")
+    station.send((NOW, {"air_temperature": 20.0}))
+    rows = station.http.get(f"{station.base.rsplit('/', 1)[0]}/{other['id']}/readings.csv").text
+    assert rows.strip().count("\n") == 0
+
+
 def test_the_export_says_when_in_both_clocks(station):
     at = datetime(NOW.year, NOW.month, NOW.day, 10, tzinfo=UTC) - timedelta(days=1)
     station.send((at, {"air_temperature": 30.0}))
@@ -388,6 +432,36 @@ def test_an_outdoor_station_is_compared_with_nasa_for_the_same_hours(station, mo
     )
 
 
+def test_a_comparison_says_what_spoils_it_and_leaves_out_what_is_impossible(
+    person, project, browser, monkeypatch
+):
+    owner = person()
+    device = register(owner, home := project(owner), shielded=False)
+    first = (NOW - timedelta(days=3)).replace(hour=21, minute=0, second=0)
+    values = [20.0, 85.0] * 6  # half of them impossible
+    send(
+        browser,
+        device["key"],
+        *[(first + timedelta(minutes=5 * n), {"air_temperature": v}) for n, v in enumerate(values)],
+    )
+    days = []
+
+    def answer(latitude, longitude, start, end):
+        days.append((start, end))
+        return nasa(first.replace(hour=0), 48, lambda n: 20.0)
+
+    monkeypatch.setattr(routes, "power_hours", answer)
+    url = f"/api/v1/projects/{home['id']}/devices/{device['id']}/comparison"
+    india = timezone(timedelta(hours=5.5))  # already the next day there
+    asked = {"start": first.astimezone(india).isoformat(), "end": (first + timedelta(hours=1)).isoformat()}
+    body = owner.http.get(url, params={"variable": "air_temperature", **asked}).json()
+    assert [p["measured"] for p in body["points"]] == [20.0]
+    assert any("no shield" in n for n in body["notes"])
+    assert days == [(first.date(), first.date())]  # NASA counts days in UTC
+    long = {"start": (NOW - timedelta(days=400)).isoformat(), "end": NOW.isoformat()}
+    assert owner.http.get(url, params={"variable": "air_temperature", **long}).status_code == 422
+
+
 def test_an_indoor_station_is_not_compared_with_outdoor_weather(person, project):
     owner = person()
     device = register(owner, home := project(owner), placement="indoors")
@@ -428,7 +502,7 @@ def simulated(station, db, monkeypatch):
     return make
 
 
-def test_a_room_is_compared_with_its_simulation_hour_for_hour(station, simulated, db):
+def test_a_room_is_compared_with_its_simulation_hour_for_hour(station, simulated, project, db):
     """The file's rows are hours of real time on a clock at UTC+5, whatever the clock on the wall says."""
     inside, url, params = simulated()
     first = datetime(2025, 6, 10, 9, tzinfo=UTC)
@@ -454,6 +528,14 @@ def test_a_room_is_compared_with_its_simulation_hour_for_hour(station, simulated
     assert station.http.get(url, params={**asked, "room_id": "no-such-room"}).status_code == 404
     assert station.http.get(url, params={**asked, "job_id": str(uuid.uuid4())}).status_code == 404
     assert station.http.get(url, params={**asked, "variable": "wind_speed"}).status_code == 409
+    outdoors = station.http.get(f"{station.base}/comparison", params=asked)
+    assert outdoors.status_code == 409 and "outdoors" in outdoors.json()["detail"]
+    other = project(station.person, "Other")
+    guest = register(station.person, other, placement="indoors")
+    theirs = f"/api/v1/projects/{other['id']}/devices/{guest['id']}/comparison"
+    assert (
+        station.http.get(theirs, params=asked).status_code == 404
+    )  # a study is only found in its own project
     db.execute(update(SimulationJob).values(status=JobStatus.FAILED))
     db.commit()
     assert station.http.get(url, params=asked).status_code == 409
@@ -478,7 +560,7 @@ def test_hours_after_29_february_keep_their_real_time():
 # On the dashboard
 
 
-def test_the_dashboard_counts_stations(station):
+def test_the_dashboard_counts_stations(station, db):
     url = f"/api/v1/organizations/{station.person.organization_id}/dashboard"
     assert (station.http.get(url).json()["stations"], station.http.get(url).json()["stations_online"]) == (
         1,
@@ -488,5 +570,8 @@ def test_the_dashboard_counts_stations(station):
     body = station.http.get(url).json()
     assert body["stations_online"] == 1
     assert body["recent_activity"][0]["action"] == "device.registered"
+    db.execute(update(Device).values(last_seen_at=NOW - timedelta(hours=2)))
+    db.commit()
+    assert station.http.get(url).json()["stations_online"] == 0
     station.http.post(f"{station.base}/retire")
     assert station.http.get(url).json()["stations"] == 0

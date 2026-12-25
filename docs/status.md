@@ -21,10 +21,14 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 7 | Heat in rooms (EnergyPlus) | Tested | Tested | Inside the published ranges of six ASHRAE Standard 140 cases. No site measurements |
 | 8 | Heat outdoors (SOLWEIG) | Tested | Tested | Compared with measurements at one square in Gothenburg: typical error 3.7 °C. None in a hot climate |
 | 8 | ENVI-met | Tested | Site file only, never opened in ENVI-met | Not started |
-| 9 | IoT monitoring | Not started | Not started | Not started |
+| 9 | Monitoring stations | Tested | Tested with real readings from a public sensor | Comparison with NASA POWER and room studies tested. No station of our own has been calibrated |
+| 9 | Software for the ESP32 | n/a | Tested under MicroPython on a computer, never on a board | Not started |
 | 10 | Comparison and optimization | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 9 gaps: no ESP32 was available, so the station's software hasn't run on a real board. Nobody is told when a station falls silent; the
+page only shows it. Rainfall isn't supported, and stations use HTTPS, not MQTT. See [how measurements are treated](scientific-methodology/measurements.md).
 
 Phase 8 gaps: air temperature, humidity and wind are the same everywhere on the site, so wind around buildings and cooling by plants
 aren't shown. Surface temperature isn't given by SOLWEIG and isn't shown. Ground curves come from Sweden, and the site is flat. SOLWEIG is a

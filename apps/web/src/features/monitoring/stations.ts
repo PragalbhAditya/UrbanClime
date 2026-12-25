@@ -18,6 +18,9 @@ export const STATES: Record<Station["state"], { label: string; look: string }> =
   retired: { label: "Retired", look: "bg-input" },
 }
 
+/** One decimal at most: these sensors are good to a few tenths. */
+export const neat = (value: number) => String(Math.round(value * 10) / 10)
+
 export const every = (seconds: number) => {
   const [n, unit] = seconds % 3600 === 0 ? [seconds / 3600, "hour"] : seconds % 60 === 0 ? [seconds / 60, "minute"] : [seconds, "second"]
   return n === 1 ? `every ${unit}` : `every ${n} ${unit}s`

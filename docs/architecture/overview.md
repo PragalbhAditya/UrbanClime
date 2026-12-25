@@ -11,6 +11,7 @@ Browser (React) ──HTTPS──> nginx ──/api──> FastAPI ──> Postg
                              └─ static app    │  ├───> S3-compatible storage
                                               │  └───> SMTP
 Browser ──signed link, minutes only──> S3-compatible storage
+Stations ──HTTPS, key in a header──> nginx ──/api/v1/readings──> FastAPI
 Simulation workers, one per engine ──files in, files out──> storage + job records
 ```
 
@@ -34,7 +35,7 @@ Simulation workers, one per engine ──files in, files out──> storage + jo
 | [Photon](https://photon.komoot.io/) | Place search | Fair use of a shared demo server |
 | [Overpass](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html) | Buildings, roads, trees, water | About 10,000 requests and 1 GB a day |
 | [Terrain tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Ground height, hillshade | Attribution required |
-| [NASA POWER](https://power.larc.nasa.gov/docs/referencing/) | A year of weather | Free, credit requested. We found no statement by NASA about commercial use |
+| [NASA POWER](https://power.larc.nasa.gov/docs/referencing/) | A year of weather, and recent hours to compare stations with | Free, credit requested. We found no statement by NASA about commercial use |
 
 OpenStreetMap data is under ODbL 1.0: credit it, and share improvements to the data itself. These are free shared
 servers, so **run your own or pay a provider before serving customers**; every server-side address is a setting. The public
@@ -74,4 +75,5 @@ That is why daylight drives Radiance from our own exporter instead of through Ho
 | Every saved plot is a new revision | Simulations must be traceable to the exact outline | Never |
 | MapLibre with Terra Draw | Open source, no map account needed | |
 | A design is one JSON document, never a mesh | Every engine needs rooms and walls, not triangles | Files pass 5 MB |
+| Stations send over HTTPS, not MQTT | No broker to run and secure, and it passes any firewall | Thousands of stations, or messages to stations |
 | Projects are archived, never hard-deleted | Results must stay traceable | A data-erasure policy is written |

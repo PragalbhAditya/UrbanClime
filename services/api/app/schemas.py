@@ -549,8 +549,14 @@ class StationStatus(BaseModel):
 
 
 class ReadingsIn(BaseModel):
-    readings: Annotated[list[SentReading], Field(min_length=1, max_length=500)]
+    readings: Annotated[list[SentReading], Field(max_length=500)]
     status: StationStatus | None = None
+
+    @model_validator(mode="after")
+    def says_something(self) -> Self:
+        if not self.readings and self.status is None:
+            raise ValueError("send readings, or the station's status")
+        return self
 
 
 class RefusedReading(BaseModel):
