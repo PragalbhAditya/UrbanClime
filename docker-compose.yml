@@ -74,6 +74,11 @@ services:
       EXTERNAL_USER_AGENT: ${EXTERNAL_USER_AGENT:-climate-design-app/0.1}
       GEOCODER_URL: ${GEOCODER_URL:-https://photon.komoot.io/api/}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      LANDSAT_CATALOGUE_URL: ${LANDSAT_CATALOGUE_URL:-https://planetarycomputer.microsoft.com/api/stac/v1/search}
+      LANDSAT_TOKEN_URL: ${LANDSAT_TOKEN_URL:-https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2}
+      LANDSAT_FILES_URL: ${LANDSAT_FILES_URL:-https://landsateuwest.blob.core.windows.net/landsat-c2/}
+      LAND_COVER_URL: ${LAND_COVER_URL:-https://esa-worldcover.s3.dualstack.eu-central-1.amazonaws.com/v200/2021/map}
+      POPULATION_URL: ${POPULATION_URL:-https://dataforgood-fb-data.s3.dualstack.us-east-1.amazonaws.com/hrsl-cogs/hrsl_general/hrsl_general-latest.vrt}
       IMAGERY_TILES_URL: ${IMAGERY_TILES_URL:-}
       IMAGERY_ATTRIBUTION: ${IMAGERY_ATTRIBUTION:-}
     depends_on:
@@ -135,6 +140,14 @@ services:
       dockerfile: ../../infrastructure/docker/worker.Dockerfile
       additional_contexts: {infrastructure: infrastructure, solweig-runner: services/solweig}
       args: {ENGINE: outdoor, BASE: solweig}
+    mem_limit: 3g
+
+  worker-city:  # the only worker that reads from the internet: open data services named in the settings
+    <<: *worker
+    build:
+      context: services/api
+      dockerfile: ../../infrastructure/docker/worker.Dockerfile
+      args: {ENGINE: city, BASE: maps}
     mem_limit: 3g
 
   web:

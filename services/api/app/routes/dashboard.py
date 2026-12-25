@@ -10,6 +10,7 @@ from app.db import Db
 from app.models import (
     AuditLog,
     Device,
+    Engine,
     Invitation,
     JobStatus,
     Membership,
@@ -22,7 +23,7 @@ from app.routes.organizations import describe
 from app.schemas import ActivityOut, DashboardOut, ProjectOut
 
 router = APIRouter(tags=["dashboard"])
-ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation", "device")
+ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation", "heat_map", "device")
 
 
 @router.get("/organizations/{organization_id}/dashboard")
@@ -39,7 +40,9 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
     )
     simulations = db.scalar(
         select(func.count()).where(
-            SimulationJob.project_id.in_(select(visible.c.id)), SimulationJob.status == JobStatus.COMPLETED
+            SimulationJob.project_id.in_(select(visible.c.id)),
+            SimulationJob.status == JobStatus.COMPLETED,
+            SimulationJob.engine != Engine.CITY,  # satellite images aren't a simulation
         )
     )
     silent_after = func.make_interval(0, 0, 0, 0, 0, 0, 3 * Device.interval_s + 60)

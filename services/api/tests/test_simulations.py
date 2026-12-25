@@ -339,6 +339,7 @@ def test_people_can_see_whether_an_engine_is_running(studio, monkeypatch):
         "daylight": False,
         "energy": False,
         "outdoor": False,
+        "city": False,
     }
     monkeypatch.setattr("app.jobs.Worker.count", lambda **k: 1)
     assert set(asha.http.get(url(campus)).json()["engines"].values()) == {True}
@@ -392,7 +393,7 @@ def test_two_requests_at_once_cannot_both_take_the_last_place(database, monkeypa
         with SessionLocal() as db:
             ready.wait()
             try:
-                simulations._check_room(db, project, user.id)
+                simulations.check_room(db, project, user.id)
             except HTTPException:
                 return False
             time.sleep(0.2)  # the other request looks now, before this one is saved

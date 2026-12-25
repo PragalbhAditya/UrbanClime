@@ -1,4 +1,5 @@
 import datetime as dt
+import math
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal, Self
@@ -282,6 +283,7 @@ class PlaceOut(BaseModel):
     detail: str
     longitude: float
     latitude: float
+    box: list[float] | None  # west, south, east, north. A single address has none
 
 
 class MapConfigOut(BaseModel):
@@ -722,12 +724,9 @@ class OutputOut(BaseModel):
     sha256: str
 
 
-class SimulationOut(BaseModel):
+class JobOut(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
-    design_id: uuid.UUID
-    design_name: str
-    design_revision: int
     engine: Engine
     status: JobStatus
     progress: float
@@ -747,8 +746,73 @@ class SimulationOut(BaseModel):
     outputs: list[OutputOut]
 
 
+class SimulationOut(JobOut):
+    design_id: uuid.UUID
+    design_name: str
+    design_revision: int
+
+
 class SimulationsOut(Page[SimulationOut]):
     engines: dict[Engine, bool]  # whether a worker for it is running
+
+
+# City heat
+
+FIRST_YEAR = 2013  # of Landsat 8
+Years = tuple[int, int]
+Month = Annotated[int, Field(ge=1, le=12)]
+Degrees = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+
+
+class HeatMapIn(BaseModel):
+    """A study of the surface heat of an area, from satellite images of the same months in some years."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    box: tuple[Degrees, Degrees, Degrees, Degrees]  # west, south, east, north
+    months: tuple[Month, Month]  # from and to. The second may be in the next year
+    years: Years
+    earlier_years: Years | None = None  # to compare with
+    cell_m: Literal[480, 960] = 480
+
+    @field_validator("box")
+    @classmethod
+    def fits(cls, box: tuple[float, ...]) -> tuple[float, ...]:
+        west, south, east, north = box
+        if west >= east or south >= north:
+            raise ValueError("The area must run from west to east and from south to north.")
+        if max(abs(south), abs(north)) > 60:
+            raise ValueError("Studies are possible between 60° south and 60° north.")
+        km = 111.32
+        width = (east - west) * km * math.cos(math.radians((south + north) / 2))
+        height = (north - south) * km
+        if min(width, height) < 2 or max(width, height) > 40:
+            raise ValueError("Each side of the area must be between 2 km and 40 km.")
+        return box
+
+    @model_validator(mode="after")
+    def in_order(self) -> Self:
+        for first, last in filter(None, (self.years, self.earlier_years)):
+            if first > last:
+                raise ValueError("The first year must not be after the last.")
+            if first < FIRST_YEAR:
+                raise ValueError(f"The satellites used have only flown since {FIRST_YEAR}.")
+            if last > dt.date.today().year:
+                raise ValueError("The years can't be in the future.")
+            if last - first >= 5:
+                raise ValueError("A period can have at most 5 years.")
+        if self.earlier_years and self.earlier_years[1] >= self.years[0]:
+            raise ValueError("The earlier period must end before the other one starts.")
+        return self
+
+
+class HeatMapOut(JobOut):
+    name: str
+
+
+class HeatMapsOut(Page[HeatMapOut]):
+    working: bool  # whether a worker for them is running
 
 
 # Comparing designs

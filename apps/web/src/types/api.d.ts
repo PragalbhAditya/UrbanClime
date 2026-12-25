@@ -800,6 +800,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/heat-maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Index */
+        get: operations["index_api_v1_projects__project_id__heat_maps_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_projects__project_id__heat_maps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/heat-maps/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_projects__project_id__heat_maps__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/heat-maps/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_projects__project_id__heat_maps__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/heat-maps/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_api_v1_projects__project_id__heat_maps__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/heat-maps/{job_id}/outputs/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Output */
+        get: operations["output_api_v1_projects__project_id__heat_maps__job_id__outputs__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/simulations": {
         parameters: {
             query?: never;
@@ -861,10 +947,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Retry
-         * @description A new job with exactly the same input. The old one stays as it was.
-         */
+        /** Retry */
         post: operations["retry_api_v1_projects__project_id__simulations__job_id__retry_post"];
         delete?: never;
         options?: never;
@@ -1981,7 +2064,7 @@ export interface components {
          * Engine
          * @enum {string}
          */
-        Engine: "solar" | "daylight" | "energy" | "outdoor";
+        Engine: "solar" | "daylight" | "energy" | "outdoor" | "city";
         /** FeatureIn */
         FeatureIn: {
             kind: components["schemas"]["FeatureKind"];
@@ -2124,6 +2207,104 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HeatMapIn
+         * @description A study of the surface heat of an area, from satellite images of the same months in some years.
+         */
+        HeatMapIn: {
+            /** Name */
+            name: string;
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Months */
+            months: [
+                number,
+                number
+            ];
+            /** Years */
+            years: [
+                number,
+                number
+            ];
+            /** Earlier Years */
+            earlier_years?: [
+                number,
+                number
+            ] | null;
+            /**
+             * Cell M
+             * @default 480
+             * @enum {integer}
+             */
+            cell_m: 480 | 960;
+        };
+        /** HeatMapOut */
+        HeatMapOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            engine: components["schemas"]["Engine"];
+            status: components["schemas"]["JobStatus"];
+            /** Progress */
+            progress: number;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Engine Name */
+            engine_name: string;
+            /** Engine Version */
+            engine_version: string;
+            validation: components["schemas"]["Validation"];
+            /** Assumptions */
+            assumptions: string[];
+            /** Warnings */
+            warnings: string[];
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error: string | null;
+            /** Retry Of */
+            retry_of: string | null;
+            /** Asked By */
+            asked_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Outputs */
+            outputs: components["schemas"]["OutputOut"][];
+            /** Name */
+            name: string;
+        };
+        /** HeatMapsOut */
+        HeatMapsOut: {
+            /** Items */
+            items: components["schemas"]["HeatMapOut"][];
+            /** Total */
+            total: number;
+            /** Working */
+            working: boolean;
         };
         /**
          * HeightSource
@@ -2703,6 +2884,8 @@ export interface components {
             longitude: number;
             /** Latitude */
             latitude: number;
+            /** Box */
+            box: number[] | null;
         };
         /**
          * Placement
@@ -3139,15 +3322,6 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
-            /**
-             * Design Id
-             * Format: uuid
-             */
-            design_id: string;
-            /** Design Name */
-            design_name: string;
-            /** Design Revision */
-            design_revision: number;
             engine: components["schemas"]["Engine"];
             status: components["schemas"]["JobStatus"];
             /** Progress */
@@ -3186,6 +3360,15 @@ export interface components {
             finished_at: string | null;
             /** Outputs */
             outputs: components["schemas"]["OutputOut"][];
+            /**
+             * Design Id
+             * Format: uuid
+             */
+            design_id: string;
+            /** Design Name */
+            design_name: string;
+            /** Design Revision */
+            design_revision: number;
         };
         /** SimulationsOut */
         SimulationsOut: {
@@ -5558,6 +5741,211 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WeatherOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_api_v1_projects__project_id__heat_maps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatMapsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_projects__project_id__heat_maps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeatMapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatMapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_projects__project_id__heat_maps__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatMapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_projects__project_id__heat_maps__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatMapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_v1_projects__project_id__heat_maps__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatMapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    output_api_v1_projects__project_id__heat_maps__job_id__outputs__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                job_id: string;
+                name: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

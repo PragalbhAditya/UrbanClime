@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
-from sqlalchemy.orm import Session, defer, joinedload
+from sqlalchemy.orm import Session, defer
 
 from app import jobs
 from app.audit import record
@@ -167,18 +167,20 @@ def _study(
     """The runs of one study that can be compared: finished, for the design as it is now, and all under the
     same conditions. When there are several sets of conditions, the one that covers most designs counts."""
     engine, title = STUDIES[study]
-    rows = db.scalars(
-        select(SimulationJob)
-        .join(DesignRevision)
+    found = db.execute(
+        select(SimulationJob, DesignRevision)
+        .join(DesignRevision, SimulationJob.design_revision)
         .where(
             SimulationJob.project_id == project_id,
             SimulationJob.engine == engine,
             SimulationJob.status.in_([JobStatus.COMPLETED, *ACTIVE]),
             DesignRevision.design_id.in_([d.id for d in designs]),
         )
-        .options(joinedload(SimulationJob.design_revision), defer(SimulationJob.summary))
+        .options(defer(SimulationJob.summary))
         .order_by(SimulationJob.created_at.desc(), SimulationJob.id)
     ).all()
+    rows = [job for job, _ in found]
+    made_from = {job.id: revision for job, revision in found}
     if engine == Engine.DAYLIGHT:
         rows = [j for j in rows if j.settings.get("mode") == "year"]
     current = {r.id: n for n, r in enumerate(revisions)}
@@ -194,7 +196,7 @@ def _study(
 
     runs = []
     for n, (design, revision) in enumerate(zip(designs, revisions, strict=True)):
-        mine = [j for j in rows if position[j.design_revision.design_id] == n]
+        mine = [j for j in rows if position[made_from[j.id].design_id] == n]
         done = [j for j in mine if j.status == JobStatus.COMPLETED]
         now = [j for j in done if j.design_revision_id == revision.id]
         job: SimulationJob | None = None
@@ -214,7 +216,7 @@ def _study(
                 design_id=design.id,
                 state=state,
                 job_id=job.id if job else None,
-                revision=job.design_revision.revision if job else None,
+                revision=made_from[job.id].revision if job else None,
                 finished_at=job.finished_at if job else None,
                 differs=differs,
             )

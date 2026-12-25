@@ -35,6 +35,14 @@ class Settings(BaseSettings):
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     terrain_url: str = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
     nasa_power_url: str = "https://power.larc.nasa.gov/api/temporal/hourly/point"
+    landsat_catalogue_url: str = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
+    landsat_token_url: str = "https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2"  # noqa: S105
+    landsat_files_url: str = "https://landsateuwest.blob.core.windows.net/landsat-c2/"
+    land_cover_url: str = "https://esa-worldcover.s3.dualstack.eu-central-1.amazonaws.com/v200/2021/map"
+    population_url: str = (
+        "https://dataforgood-fb-data.s3.dualstack.us-east-1.amazonaws.com/hrsl-cogs/hrsl_general/"
+        "hrsl_general-latest.vrt"
+    )
     # Off until you have a provider whose terms allow your use. Example: https://tiles.example/{z}/{x}/{y}.jpg
     imagery_tiles_url: str = ""
     imagery_attribution: str = ""

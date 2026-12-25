@@ -12,9 +12,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends libx11-6 && rm 
 COPY --from=download /opt/energyplus /opt/energyplus
 RUN /opt/energyplus/energyplus --version
 
-# The base for the outdoor engine. SOLWEIG has its own licence and environment, and is only started as a program.
-FROM python:3.13-slim AS solweig
+# The base for engines that read maps with GDAL, such as the city engine.
+FROM python:3.13-slim AS maps
 RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 && rm -rf /var/lib/apt/lists/*
+
+# The base for the outdoor engine. SOLWEIG has its own licence and environment, and is only started as a program.
+FROM maps AS solweig
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 COPY --from=solweig-runner pyproject.toml uv.lock run.py LICENSE README.md /opt/solweig/
 RUN cd /opt/solweig && UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy uv sync --frozen --no-cache
@@ -29,6 +32,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --group $ENGINE --no-cache
 COPY app app
 COPY worker worker
+RUN python -c "import worker.engines.$ENGINE"  # a missing library stops the build, not a customer
 RUN useradd --system --no-create-home worker
 USER worker
 CMD ["sh", "-c", "exec python -m worker $ENGINE"]

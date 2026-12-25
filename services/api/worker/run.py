@@ -32,7 +32,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 ROOT = Path(__file__).resolve().parents[1]
 POLL_S = 0.5
 TIME_LIMIT_S = {engine.value: seconds for engine, seconds in LIMITS.items()}
-TYPES = {".json": "application/json", ".csv": "text/csv"}
+TYPES = {".json": "application/json", ".csv": "text/csv", ".png": "image/png", ".jpg": "image/jpeg"}
 
 
 class Failed(Exception):

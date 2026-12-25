@@ -87,8 +87,25 @@ def search_places(query: str) -> list[dict[str, Any]]:
         title = about.get("name") or about.get("street") or about.get("city") or "Unnamed place"
         parts = [about.get(k) for k in ("street", "district", "city", "state", "country")]
         detail = ", ".join(dict.fromkeys(p for p in parts if p and p != title))
-        places.append({"name": title, "detail": detail, "longitude": longitude, "latitude": latitude})
+        places.append(
+            {
+                "name": title,
+                "detail": detail,
+                "longitude": longitude,
+                "latitude": latitude,
+                "box": _box(about.get("extent")),
+            }
+        )
     return places
+
+
+def _box(extent: Any) -> list[float] | None:
+    """Photon gives west, north, east, south. We use west, south, east, north."""
+    try:
+        west, north, east, south = map(float, extent)
+    except (TypeError, ValueError):
+        return None
+    return [west, south, east, north] if west < east and south < north else None
 
 
 def _metres(value: str | None) -> float | None:

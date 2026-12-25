@@ -11,13 +11,20 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import storage
+from app.config import settings as services
 from app.models import DesignRevision, Engine, Project, SimulationJob, SimulationOutput, WeatherDataset
 from app.rate_limit import redis
 from app.routes.designs import in_metres, load_library
 from app.routes.sites import current_site
 from app.scene import Scene, used_constructions
 
-TIME_LIMIT_S = {Engine.SOLAR: 900, Engine.DAYLIGHT: 3600, Engine.ENERGY: 1800, Engine.OUTDOOR: 900}
+TIME_LIMIT_S = {
+    Engine.SOLAR: 900,
+    Engine.DAYLIGHT: 3600,
+    Engine.ENERGY: 1800,
+    Engine.OUTDOOR: 900,
+    Engine.CITY: 1200,
+}
 
 
 def freeze(
@@ -97,7 +104,42 @@ def create(
     user_id: uuid.UUID,
     weather: WeatherDataset | None = None,
 ) -> SimulationJob:
-    content = json.dumps(freeze(db, project, revision, settings, weather), separators=(",", ":")).encode()
+    given = freeze(db, project, revision, settings, weather)
+    alike = conditions(db, project.id, engine, settings, weather)
+    return _save(db, project, engine, settings, user_id, given, revision.id, alike)
+
+
+def create_study(
+    db: Session, project: Project, settings: dict[str, Any], user_id: uuid.UUID, time_zone: str
+) -> SimulationJob:
+    """A study of a city needs no design. Where its data comes from is frozen with it."""
+    given = {
+        "format": 1,
+        "parameters": settings,
+        "time_zone": time_zone,
+        "sources": {
+            "catalogue": services.landsat_catalogue_url,
+            "token": services.landsat_token_url,
+            "files": services.landsat_files_url,
+            "land_cover": services.land_cover_url,
+            "population": services.population_url,
+            "user_agent": services.external_user_agent,
+        },
+    }
+    return _save(db, project, Engine.CITY, settings, user_id, given)
+
+
+def _save(
+    db: Session,
+    project: Project,
+    engine: Engine,
+    settings: dict[str, Any],
+    user_id: uuid.UUID,
+    given: dict[str, Any],
+    revision_id: uuid.UUID | None = None,
+    conditions_sha256: str | None = None,
+) -> SimulationJob:
+    content = json.dumps(given, separators=(",", ":")).encode()
     job_id = uuid.uuid4()
     key = f"simulations/{job_id}/input.json"
     storage.put(key, io.BytesIO(content), len(content), "application/json")
@@ -105,12 +147,12 @@ def create(
     job = SimulationJob(
         id=job_id,
         project_id=project.id,
-        design_revision_id=revision.id,
+        design_revision_id=revision_id,
         engine=engine,
         settings=settings,
         input_key=key,
         input_sha256=digest,
-        conditions_sha256=conditions(db, project.id, engine, settings, weather),
+        conditions_sha256=conditions_sha256,
         created_by=user_id,
     )
     job.outputs = [

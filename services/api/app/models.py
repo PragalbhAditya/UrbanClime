@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     Column,
     DateTime,
     Double,
@@ -440,6 +441,7 @@ class Engine(StrEnum):
     DAYLIGHT = "daylight"
     ENERGY = "energy"
     OUTDOOR = "outdoor"
+    CITY = "city"  # the only one that needs no design
 
 
 class JobStatus(StrEnum):
@@ -477,10 +479,13 @@ class SimulationJob(Base):
     """One run of one engine. The exact input is a stored file, so the run can be repeated and checked."""
 
     __tablename__ = "simulation_jobs"
-    __table_args__ = (Index("ix_simulation_jobs_project_id_created_at", "project_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_simulation_jobs_project_id_created_at", "project_id", "created_at"),
+        CheckConstraint("(engine = 'CITY') = (design_revision_id IS NULL)", name="design"),
+    )
 
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
-    design_revision_id: Mapped[uuid.UUID] = mapped_column(
+    design_revision_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("design_revisions.id", ondelete="RESTRICT")
     )
     engine: Mapped[Engine]
@@ -503,6 +508,6 @@ class SimulationJob(Base):
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
 
-    design_revision: Mapped[DesignRevision] = relationship()
+    design_revision: Mapped[DesignRevision | None] = relationship()
     author: Mapped[User | None] = relationship()
     outputs: Mapped[list[SimulationOutput]] = relationship(order_by="SimulationOutput.name")
