@@ -61,10 +61,10 @@ export function start(path: string, replies: Record<string, Handler>) {
       headers: { "Content-Type": "application/json" },
     })
   })
-  render(
+  const { unmount } = render(
     <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
   )
-  return { calls, user: userEvent.setup() }
+  return { calls, user: userEvent.setup(), unmount }
 }

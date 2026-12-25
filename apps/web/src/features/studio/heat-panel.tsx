@@ -21,7 +21,7 @@ const BETWEEN = [["people", 0, "People from"], ["people", 1, "People to"], ["lig
 
 export function HeatForm({ usual, ...props }: RunProps & { usual: Hours }) {
   const scene = useStudio((s) => s.scene)
-  const [weather, setWeather] = useState("")
+  const weather = useSun((s) => s.weather)
   const [changed, setChanged] = useState<Hours>({})
   const [settings, setSettings] = useState({
     windows_ach: 5 as number | null, too_hot_c: 30, closed: "weekend" as const, hvac_hours: "in_use" as const,
@@ -40,7 +40,7 @@ export function HeatForm({ usual, ...props }: RunProps & { usual: Hours }) {
         <h2>Heat in rooms</h2>
         <p className="text-muted-foreground text-sm">Follows every room through a year, hour by hour: sun, weather, walls, people, lights and machines.</p>
       </div>
-      <WeatherPicker project={props.project} value={weather} onChange={setWeather} />
+      <WeatherPicker project={props.project} value={weather} onChange={(weather) => useSun.setState({ weather })} />
       <SelectField label="Windows" value={String(settings.windows_ach ?? "")} onChange={(v) => change({ windows_ach: v ? Number(v) : null })}
         options={[["2", "Open a little when it's cooler outside"], ["5", "Open when it's cooler outside"], ["15", "Open wide when it's cooler outside"], ["", "Stay closed"]]}
         hint={settings.windows_ach ? `${settings.windows_ach} air changes an hour, while the room is in use and has no cooling.` : undefined} />

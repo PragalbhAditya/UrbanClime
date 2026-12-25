@@ -52,7 +52,7 @@ export const PLOT = {
 export const projectId = (page: Page) => new URL(page.url()).pathname.split("/")[4]!
 
 /** A made-up year for testing: a warm wave each day and season, and a simple sun. It isn't any real place's weather. */
-function madeUpYear(): string {
+export function madeUpYear(): string {
   const rows = Array.from({ length: 8760 }, (_, n) => {
     const at = new Date(Date.UTC(2025, 0, 1, n))
     const hour = at.getUTCHours()

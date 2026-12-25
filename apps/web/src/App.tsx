@@ -17,6 +17,7 @@ import { Profile } from "@/features/profile/profile"
 import { NewProject } from "@/features/projects/new-project"
 import { ProjectList } from "@/features/projects/project-list"
 import { ProjectPage } from "@/features/projects/project-page"
+import { ReportsPage } from "@/features/reports/reports-page"
 import { OrganizationLayout } from "@/layouts/organization-layout"
 import { makeQueryClient } from "@/services/queries"
 
@@ -47,6 +48,7 @@ export function App() {
             <Route path="projects/:projectId/interventions" element={<InterventionsPage />} />
             <Route path="projects/:projectId/compare" element={<ComparePage />} />
             <Route path="projects/:projectId/city" element={<CityPage />} />
+            <Route path="projects/:projectId/reports" element={<ReportsPage />} />
             <Route path="people" element={<People />} />
             <Route path="profile" element={<Profile />} />
           </Route>

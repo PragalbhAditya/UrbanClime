@@ -88,6 +88,7 @@ type SunState = {
   inside: boolean // the result shown is in rooms, so the building is opened up and the sun is put away
   focus: { object_id: string; points: XY[]; z: number }[] | null // what the camera looks at, instead of everything
   day: string // "2026-06-21", on the site's calendar
+  weather: string // the year of weather, kept from one study to the next
   minute: number // after midnight, on the site's clocks
   playing: boolean
   awaited: string | null // shown as soon as it is finished
@@ -99,7 +100,7 @@ type SunState = {
 
 /** What is being looked at. None of it is part of the design, so it is never saved or undone. */
 export const useSun = create<SunState>(() => ({
-  on: false, study: "sun", inside: false, focus: null, day: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 1, fitHour: false, hidden: [],
+  on: false, study: "sun", inside: false, focus: null, day: "", weather: "", minute: 12 * 60, playing: false, awaited: null, shown: null, opacity: 1, fitHour: false, hidden: [],
 })) // prettier-ignore
 
 /** Whether the 3D view shows the sun and its shadows. */

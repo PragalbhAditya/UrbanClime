@@ -98,6 +98,19 @@ test("a year of heat is calculated with the weather, hours and limits chosen", a
   expect(sent().settings.hours).not.toHaveProperty("office")
 })
 
+test("weather that was chosen for one study is kept for the next", async () => {
+  const { user, panel } = await open()
+  const study = (name: string) => user.selectOptions(panel.getByLabelText("Study"), name)
+  await study("Daylight in rooms")
+  await user.selectOptions(panel.getByLabelText("When"), "Working hours of a year")
+  await user.selectOptions(await panel.findByLabelText("Weather"), "NASA POWER, 2025")
+  for (const next of ["Heat in rooms", "Heat outdoors"]) {
+    await study(next)
+    expect(await panel.findByLabelText("Weather")).toHaveValue(WEATHER)
+    expect(panel.getByRole("button", { name: "Calculate" })).toBeEnabled()
+  }
+})
+
 test("rooms show their value for the hour chosen, one value for each room", async () => {
   const { user, panel } = await open({}, [job()])
   fireEvent.change(panel.getByLabelText("Date"), { target: { value: "2026-06-21" } })

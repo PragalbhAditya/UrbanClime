@@ -42,7 +42,7 @@ export function DaylightForm(props: RunProps) {
   const { places, place, setChosen } = usePlaces()
   const [mode, setMode] = useState<"moment" | "year">("moment")
   const [sky, setSky] = useState<"clear" | "overcast">("clear")
-  const [weather, setWeather] = useState("")
+  const weather = useSun((s) => s.weather)
   const [hours, setHours] = useState({ from: 8, to: 18 })
   const [cell, setCell] = useState("0.5")
   const [quality, setQuality] = useState<"quick" | "standard" | "fine">("standard")
@@ -84,7 +84,7 @@ export function DaylightForm(props: RunProps) {
         </>
       ) : (
         <>
-          <WeatherPicker project={props.project} value={weather} onChange={setWeather} />
+          <WeatherPicker project={props.project} value={weather} onChange={(weather) => useSun.setState({ weather })} />
           <div className="grid grid-cols-2 gap-3">
             <NumberField label="From, hour" value={hours.from} min={0} max={23} onCommit={(from) => setHours({ from: Math.round(from), to: Math.max(hours.to, Math.round(from) + 1) })} />
             <NumberField label="To, hour" value={hours.to} min={hours.from + 1} max={24} onCommit={(to) => setHours({ ...hours, to: Math.round(to) })} />

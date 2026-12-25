@@ -103,6 +103,15 @@ function Details({ project }: { project: Project }) {
           </Button>
         </div>
       </section>
+      <section className="grid gap-3" aria-labelledby="reports">
+        <h2 id="reports">Reports</h2>
+        <div className="bg-card flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border p-5">
+          <p className="mr-auto max-w-prose">A PDF of the site, the designs and what the studies found, with the methods and assumptions behind it.</p>
+          <Button asChild variant="outline">
+            <Link to={`/o/${project.organization_id}/projects/${project.id}/reports`}>Open reports</Link>
+          </Button>
+        </div>
+      </section>
       <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
         <Files project={project} canEdit={!archived && can("edit")} />
         <People project={project} canAssign={!archived && can("assign")} />

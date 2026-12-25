@@ -289,9 +289,14 @@ def missing(given: Given) -> list[str]:
         rows = defaultdict(list)
         for one, run in zip(given.designs, study["runs"], strict=True):
             rows[run["state"]].append(one.name)
+        title = report_words.STUDIES[study["study"]]["title"]
+        if study.get("again") and {"used", "other_conditions"} & rows.keys():
+            said.append(
+                f"{title} was calculated before the plot or its surroundings last changed, so it doesn't "
+                "include that change."
+            )
         for state, names in rows.items():
             if state in states:
-                title = report_words.STUDIES[study["study"]]["title"]
                 said.append(states[state].format(study=title, name=listed(names)))
     return said
 
@@ -510,7 +515,7 @@ def site(given: Given) -> dict[str, Any]:
             ),
             figure(
                 plan,
-                f"The site with {given.designs[0].name}. North is up. {_credit(found)}",
+                f"The site with {given.designs[0].name}. North is up. {_guessed(found)}{_credit(found)}",
                 "Plan of the plot, its surroundings and the design",
             ),
             heading("Surroundings"),
@@ -529,6 +534,9 @@ def _degrees(value: float, plus: str, minus: str) -> str:
 def _credit(found: dict[str, Any]) -> str:
     kinds = {f["source"] for f in found["features"] if f["origin"] == "openstreetmap"}
     return "Surroundings: © OpenStreetMap contributors." if kinds else ""
+
+
+WAY_WORDS = {"road": "roads at", "footpath": "footpaths at"}
 
 
 def _surroundings(given: Given) -> list[Block | None]:
@@ -576,8 +584,14 @@ def _detail(kind: str, rows: list[dict[str, Any]]) -> str:
             else ""
         )
     if kind in ("road", "footpath"):
-        return f"{sum(1 for f in rows if f['width_m'])} with a recorded width"
+        return f"{sum(1 for f in rows if f['width_m']) or 'None'} with a recorded width"
     return ""
+
+
+def _guessed(found: dict[str, Any]) -> str:
+    kinds = {f["kind"] for f in found["features"] if not f["width_m"]}
+    wide = [f"{word} {drawing.WAYS[kind]:g} m" for kind, word in WAY_WORDS.items() if kind in kinds]
+    return f"Drawn where no width is recorded: {listed(wide)}. " if wide else ""
 
 
 def _weather(given: Given) -> list[Block | None]:

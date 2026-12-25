@@ -259,6 +259,12 @@ export const queries = {
         ) as unknown as Promise<Name extends "dataset.json" ? Dataset : CellFile>,
       staleTime: Infinity,
     }),
+  reports: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "reports"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/reports", { params: { path: { project_id } } })),
+      refetchInterval: ({ state }) => (state.data?.items.some((job) => isActive(job.status)) ? 1000 : false),
+    }),
   designSurroundings: (project_id: string, design_id: string) =>
     queryOptions({
       queryKey: ["project", project_id, "design", design_id, "surroundings"],

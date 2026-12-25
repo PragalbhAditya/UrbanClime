@@ -127,6 +127,9 @@ def _lines(geometry: BaseGeometry) -> BaseGeometry:
     return geometry if geometry.geom_type.endswith("LineString") else LineString()
 
 
+WAYS = {"road": 4, "footpath": 1.5}  # metres wide, where nobody recorded a width
+
+
 def site_plan(
     site: dict[str, Any], scene: Scene, colours: dict[str, str], thickness: dict[str, float]
 ) -> Plan:
@@ -134,7 +137,7 @@ def site_plan(
     plot = shape(site["plot"]).buffer(0)
     west, south, east, north = plot.bounds
     size, alone = max(east - west, north - south), not site["features"]
-    around = 0.08 * size if alone else min(max(0.45 * size, 20), 120)
+    around = 0.08 * size if alone else min(max(0.45 * size, 45), 120)
     window = box(west - around, south - around, east + around, north + around)
     plan = Plan(window.bounds, WIDE, 280 if alone else 400, foot=22)
     plan.fill(window, "#f6f8f8")
@@ -144,11 +147,14 @@ def site_plan(
             region = shape(row["shape"])
             if row["kind"] == kind and region.geom_type.endswith("Polygon"):
                 plan.fill(shapely.make_valid(region).intersection(window), ways[kind], RULE, 0.3)
-    for row in site["features"]:
-        if row["kind"] in ("road", "footpath"):
-            width = row["width_m"] or (4 if row["kind"] == "road" else 1.5)
-            way = _lines(shape(row["shape"])).buffer(width / 2, cap_style="flat")
-            plan.fill(way.intersection(window), "#ffffff", RULE, 0.4)
+    paths = [
+        _lines(shape(row["shape"])).buffer((row["width_m"] or width) / 2)
+        for row in site["features"]
+        if (width := WAYS.get(row["kind"]))
+    ]
+    plan.fill(
+        shapely.union_all(paths).intersection(window), "#ffffff", RULE, 0.4
+    )  # one, so junctions are open
     for row in site["features"]:
         region = shape(row["shape"])
         if row["kind"] == "building" and region.geom_type.endswith("Polygon"):

@@ -15,7 +15,7 @@ type Ground = NonNullable<Schemas["OutdoorSettings"]["other_ground"]>
 
 export function OutdoorForm(props: RunProps) {
   const day = useSun((s) => s.day)
-  const [weather, setWeather] = useState("")
+  const weather = useSun((s) => s.weather)
   const [when, setWhen] = useState<"hottest" | "date">("hottest")
   const [cell, setCell] = useState("1")
   const [margin, setMargin] = useState("0")
@@ -38,7 +38,7 @@ export function OutdoorForm(props: RunProps) {
         <h2>Heat outdoors</h2>
         <p className="text-muted-foreground text-sm">Shows how hot it feels to stand on the plot through one day, with its sun, shade, walls, trees and ground.</p>
       </div>
-      <WeatherPicker project={props.project} value={weather} onChange={setWeather} />
+      <WeatherPicker project={props.project} value={weather} onChange={(weather) => useSun.setState({ weather })} />
       <SelectField label="Day" value={when} onChange={setWhen} options={[["hottest", "The hottest day in this weather"], ["date", "The date above"]]} />
       <div className="grid grid-cols-2 gap-3">
         <SelectField label="Detail" value={cell} onChange={setCell} options={[["0.5", "0.5 m cells"], ["1", "1 m cells"], ["2", "2 m cells"], ["5", "5 m cells"]]} />

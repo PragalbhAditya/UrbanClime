@@ -333,6 +333,57 @@ def test_what_is_missing_is_said(tmp_path):
         assert expected in text, expected
 
 
+def test_results_older_than_the_surroundings_are_marked(tmp_path):
+    studies = [
+        {"study": "energy", "again": True, "runs": [{"state": "used"}, {"state": "none"}]},
+        {"study": "solar", "again": True, "runs": [{"state": "none"}, {"state": "none"}]},
+        {"study": "outdoor", "again": False, "runs": [{"state": "used"}, {"state": "used"}]},
+    ]
+    _, text, _ = make(tmp_path, HOUSE, HOUSE, comparison={"studies": studies})
+    old = (
+        "was calculated before the plot or its surroundings last changed, so it doesn't include that change."
+    )
+    assert f"Heat in rooms {old}" in text
+    assert text.count("before the plot or its surroundings last changed") == 1
+
+
+def test_widths_nobody_recorded_are_declared(tmp_path):
+    def feature(kind, width, *points, **more):
+        shape = {"type": "LineString", "coordinates": points}
+        return {
+            "kind": kind,
+            "name": None,
+            "shape": shape,
+            "width_m": width,
+            "height_m": None,
+            "elevation_m": None,
+            "height_source": None,
+            "resolution_m": None,
+            "source": "OpenStreetMap",
+            "origin": "openstreetmap",
+            "acquired_at": "2026-12-24T10:00:00+00:00",
+            "licence": "ODbL",
+            **more,
+        }
+
+    plot = {"type": "Polygon", "coordinates": [[(-15, -15), (15, -15), (15, 15), (-15, 15), (-15, -15)]]}
+    site = {
+        "plot": plot,
+        "origin": "drawn",
+        "measurements": {"area_m2": 900, "perimeter_m": 120, "center": [85.1, 25.6]},
+        "features": [
+            feature("road", 9.0, (-60, 20), (60, 20), name="Station Road"),
+            feature("footpath", None, (20, -60), (20, 60)),
+        ],
+    }
+    _, text, _ = make(tmp_path, HOUSE, site=site)
+    assert "Drawn where no width is recorded: footpaths at 1.5 m." in text
+    assert "roads at" not in text  # the only road has a width of its own
+    site["features"].append(feature("road", None, (-20, -60), (-20, 60)))
+    _, text, _ = make(tmp_path, HOUSE, site=site)
+    assert "Drawn where no width is recorded: roads at 4 m and footpaths at 1.5 m." in text
+
+
 def test_the_time_is_that_of_the_project(tmp_path):
     """Half past one at night on the 26th in Patna is still the 25th in Greenwich."""
     _, text, _ = make(tmp_path, HOUSE)

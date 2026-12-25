@@ -11,10 +11,6 @@ import type { Schemas } from "@/services/api"
 import { queries } from "@/services/queries"
 import { useOrganization } from "@/services/session"
 
-const PLANNED = [
-  { name: "Reports", about: "Documents with the methods and assumptions behind every result.", phase: "Phase 12" },
-]
-
 export function Dashboard() {
   const { id, name, role } = useOrganization()
   const board = useQuery(queries.dashboard(id))
@@ -61,26 +57,20 @@ export function Dashboard() {
                   </Empty>
                 )}
               </section>
-              <section className="grid gap-3" aria-labelledby="recent-activity">
-                <h2 id="recent-activity">Recent activity</h2>
-                <Activity events={data.recent_activity} />
-              </section>
+              <div className="grid gap-8">
+                <section className="grid gap-3" aria-labelledby="recent-reports">
+                  <h2 id="recent-reports">Recent reports</h2>
+                  <Reports organization={id} reports={data.recent_reports} />
+                </section>
+                <section className="grid gap-3" aria-labelledby="recent-activity">
+                  <h2 id="recent-activity">Recent activity</h2>
+                  <Activity events={data.recent_activity} />
+                </section>
+              </div>
             </div>
           </>
         )}
       </Loaded>
-      <section className="grid gap-3" aria-labelledby="planned">
-        <h2 id="planned">Not available yet</h2>
-        <ul className="divide-y border-y">
-          {PLANNED.map((item) => (
-            <li key={item.name} className="flex flex-wrap items-baseline gap-x-4 py-3">
-              <span className="w-72 font-medium">{item.name}</span>
-              <span className="text-muted-foreground flex-1 basis-64">{item.about}</span>
-              <span className="text-muted-foreground">{item.phase}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
     </>
   )
 }
@@ -107,6 +97,20 @@ function Figures({ data }: { data: Schemas["DashboardOut"] }) {
   )
 }
 
+function Reports({ organization, reports }: { organization: string; reports: Schemas["RecentReportOut"][] }) {
+  if (reports.length === 0) return <Empty title="No reports yet">Make one from a project's page.</Empty>
+  return (
+    <ul className="grid gap-3">
+      {reports.map((report) => (
+        <li key={report.id} className="grid">
+          <Link to={`/o/${organization}/projects/${report.project_id}/reports`} className="text-primary font-medium break-words hover:underline">{report.title}</Link>
+          <span className="text-muted-foreground text-sm break-words">{report.project_name}, <time dateTime={report.finished_at} title={dateTime(report.finished_at)}>{timeAgo(report.finished_at)}</time></span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 type Detail = Record<string, string | undefined>
 const roleName = (role = "") => (ROLES[role as Schemas["Role"]]?.label ?? role).toLowerCase()
 
@@ -129,6 +133,7 @@ const SENTENCES: Record<string, (d: Detail) => string> = {
   "comparison.settings_changed": () => "changed the prices and limits of a project",
   "simulation.started": (d) => `started a simulation of ${d.name}`,
   "heat_map.started": (d) => `started the city heat study ${d.name}`,
+  "report.started": (d) => `made the report ${d.name}`,
   "library.material_added": (d) => `added the material ${d.name}`,
   "library.construction_added": (d) => `added ${d.name} to the library`,
   "project.edited": (d) => `edited ${d.name}`,
