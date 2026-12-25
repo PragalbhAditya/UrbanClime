@@ -518,21 +518,56 @@ def test_every_kind_of_object_has_a_surface_from_the_library():
     assert {"road", "lawn", "pool", "canopy", "boundary_wall"} <= set(library.SURFACES)
 
 
-def test_a_design_with_too_many_corners_or_crossings_is_refused():
-    from tests.test_advice import comb
+def comb(n, lying, shift=0.02):
+    """A lawn of 122 long thin strips. Two laid across each other meet about 60,000 times."""
+    points = [[-1, -1]]
+    for x in range(122):
+        points += [[x, -1], [x, 100], [x + 0.4, 100], [x + 0.4, -1]]
+    points = [[x + n * shift, y] for x, y in [*points, [121.4, -2], [-1, -2]]]
+    points = [[y, x] for x, y in points] if lying else points
+    return {**OBJECTS["lawn"], "id": f"comb-{n:04}", "points": points}
 
-    start = json.loads((Path(__file__).parent / "data/house.json").read_text())["scene"]
 
-    def reasons(objects):
-        return [p.message for p in problems(Scene.model_validate(start | {"objects": objects}))]
+def road(n, points):
+    return {**OBJECTS["road"], "id": f"road-{n:04}", "width_m": 0.2, "points": points}
 
-    assert reasons([comb(0, False), comb(1, True)]) == []
-    tangled = [comb(n, bool(n % 2)) for n in range(20)]
-    assert reasons(tangled) == ["The outlines on this site cross each other too often. Draw them simpler."]
-    beside = [comb(n, False) for n in range(120)]
-    for n, one in enumerate(beside):
-        one["points"] = [[x + 130 * (n - 60), y] for x, y in one["points"]]
-    assert reasons(beside) == ["The outlines on this site have 58920 corners. The limit is 50000."]
+
+def scribble(n, points=500):
+    return road(n, [[50 * math.cos(i * 2.4 + n), 50 * math.sin(i * 2.4 + n)] for i in range(points)])
+
+
+def winding(n):
+    return road(n, [[i, 20 * n + 5 * math.sin(i / 20)] for i in range(500)])
+
+
+def fallen(n):
+    """A canopy as long and thin as a needle, dropped among others."""
+    place = {"position": [n % 70 / 3, n // 70 / 3], "rotation_deg": n * 137.5 % 180}
+    return {**OBJECTS["canopy"], "id": f"needle-{n:04}", **place, "length_m": 100, "width_m": 0.3}
+
+
+SITES = {
+    "two combs": ([comb(0, False), comb(1, True)], None),
+    "forty combs": ([comb(n, bool(n % 2)) for n in range(40)], "too often"),
+    "combs almost in one place": ([comb(n, bool(n % 2), 0.0002) for n in range(40)], "too often"),
+    "a hundred winding roads": ([winding(n) for n in range(100)], None),
+    "a scribbled road": ([scribble(0)], "too often"),
+    "roads back and forth": ([road(n, [[0, 0], [50, n]] * 250) for n in range(100)], "too often"),
+    "needles": ([fallen(n) for n in range(5000)], "too often"),
+    "far too many corners": ([scribble(n) for n in range(5000)], "2500000 corners"),
+}
+
+
+@pytest.mark.parametrize("name", SITES)
+def test_sites_made_to_be_slow_are_answered_quickly(name):
+    import time
+
+    objects, reason = SITES[name]
+    parsed = Scene.model_validate(with_objects(*objects))
+    started = time.perf_counter()
+    found = [p.message for p in problems(parsed)]
+    assert time.perf_counter() - started < 1
+    assert ([] if reason is None else [True]) == [reason in message for message in found]
 
 
 def test_storeys_that_repeat_one_plan_are_not_tangled():

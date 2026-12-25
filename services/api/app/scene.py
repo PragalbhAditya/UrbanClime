@@ -29,7 +29,9 @@ MAX_WALLS = 20_000
 MAX_OPENINGS = 20_000
 MAX_CLOSE_PAIRS = 1_000_000
 MAX_CORNERS = 50_000
-MAX_CROSSINGS = 3_000_000  # pairs of edges whose boxes meet. At this many, merging takes about a second
+# Pairs of edges whose boxes meet. At this many, merging outlines takes about a second.
+MAX_CROSSINGS = 3_000_000
+MAX_ROAD_CROSSINGS = 50_000  # of roads and paths, which have to be given a width first
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{8,40}$")]
 Label = Annotated[
@@ -333,10 +335,12 @@ def problems(scene: Scene) -> list[Problem]:
     rooms = [room for building in scene.buildings for storey in building.storeys for room in storey.rooms]
     walls = [wall for room in rooms for wall in room.walls]
     openings = sum(len(wall.openings) for wall in walls)
+    corners = sum(len(thing.points) for thing in scene.objects if isinstance(thing, Area | Strip))
     for count, limit, what in (
         (len(rooms), MAX_ROOMS, "rooms"),
         (len(walls), MAX_WALLS, "walls"),
         (openings, MAX_OPENINGS, "windows and doors"),
+        (corners, MAX_CORNERS, "corners in lawns, roads and other ground"),
     ):
         if count > limit:
             return [Problem(object_id="", message=f"This design has {count} {what}. The limit is {limit}.")]
@@ -362,33 +366,51 @@ def problems(scene: Scene) -> list[Problem]:
     for thing in scene.objects:
         if reason := _misshapen(thing):
             say(thing, f"{thing.name or thing.kind}: {reason}")
-    if not found and (reason := _tangled(scene)):
+    if not found and _tangled(scene):
+        reason = "The outlines on this site cross each other too often. Draw them simpler."
         found.append(Problem(object_id="", message=reason))
     return found
 
 
-def _tangled(scene: Scene) -> str | None:
-    """Merging outlines takes longer the more often they cross, without end if nobody counts."""
-    drawn = [thing for thing in scene.objects if isinstance(thing, Area | Strip)]
-    corners = sum(len(thing.points) for thing in drawn)
-    if corners > MAX_CORNERS:
-        return f"The outlines on this site have {corners} corners. The limit is {MAX_CORNERS}."
-    rings = [footprint(thing).exterior for thing in drawn]
-    rings += [
-        on_site(b, outline(room)).exterior for b in scene.buildings for s in b.storeys for room in s.rooms
+def _tangled(scene: Scene) -> bool:
+    """Whether outlines cross so often that merging them would take long. Counted from the points as drawn,
+    because making a road's outline is already slow when the road crosses itself. Trees don't count: however
+    many circles there are, their outline stays simple."""
+    rooms = [(b, room) for b in scene.buildings for s in b.storeys for room in s.rooms]
+    rings = [np.array([to_site(b, w.start) for w in room.walls]) for b, room in rooms]
+    # Storeys often repeat one plan, so walls in exactly the same place count once.
+    walls = np.unique(np.vstack([_boxes(ring) for ring in rings]), axis=0) if rings else np.empty((0, 4))
+    areas = [_boxes(np.array(thing.points)) for thing in scene.objects if isinstance(thing, Area)]
+    blocks = [
+        _boxes(get_coordinates(footprint(thing))[:-1]) for thing in scene.objects if isinstance(thing, Block)
     ]
-    if not rings:
-        return None
-    ends = [get_coordinates(ring).round(3) for ring in rings]
-    edge = [np.hstack([np.minimum(e[:-1], e[1:]), np.maximum(e[:-1], e[1:])]) for e in ends]
-    # Storeys often repeat one plan. Edges in the same place count once.
-    boxes = box(*np.unique(np.vstack(edge), axis=0).T)
-    tree, close = STRtree(boxes), 0
-    for first in range(0, len(boxes), 100):
-        close += tree.query(boxes[first : first + 100]).shape[1]
-        if close > MAX_CROSSINGS:
-            return "The outlines on this site cross each other too often. Draw them simpler."
-    return None
+    roads = [
+        _boxes(np.array(thing.points), closed=False) + thing.width_m / 2 * np.array([-1, -1, 1, 1])
+        for thing in scene.objects
+        if isinstance(thing, Strip)
+    ]
+    if roads and _crossings(np.vstack(roads), MAX_ROAD_CROSSINGS) > MAX_ROAD_CROSSINGS:
+        return True
+    return _crossings(np.vstack([walls, *areas, *blocks, *roads]), MAX_CROSSINGS) > MAX_CROSSINGS
+
+
+def _boxes(points: np.ndarray, closed: bool = True) -> np.ndarray:
+    """The box around each edge: west, south, east, north."""
+    ends = np.roll(points, -1, axis=0) if closed else points[1:]
+    starts = points if closed else points[:-1]
+    return np.hstack([np.minimum(starts, ends), np.maximum(starts, ends)])
+
+
+def _crossings(boxes: np.ndarray, enough: int) -> int:
+    """How often edges come together, from their boxes. Each also meets itself and two neighbours."""
+    shapes = box(*boxes.T)
+    tree, found = STRtree(shapes), 0
+    for first in range(0, len(shapes), 100):
+        chunk = shapes[first : first + 100]
+        found += tree.query(chunk).shape[1] - 3 * len(chunk)
+        if found > enough:
+            break
+    return found
 
 
 def _misshapen(thing: Area | Strip | Tree | Block) -> str | None:

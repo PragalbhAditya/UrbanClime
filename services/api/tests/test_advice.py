@@ -14,7 +14,7 @@ from app.comparison import amounts, covers
 from app.models import Role
 from app.scene import Scene, footprint, problems
 from tests.test_comparison import ENERGY, NAMES, area, ask, finish, scene, tree, upstairs
-from tests.test_design import designs, put
+from tests.test_design import comb, designs, put
 from tests.test_simulations import studio, work, year  # noqa: F401 -- fixtures
 
 LIBRARY = {c.id: c for c in library.CONSTRUCTIONS}
@@ -322,19 +322,6 @@ def test_old_results_are_not_evidence(studio, db, year):  # noqa: F811
     assert put(asha, campus, design, same, base=2).status_code == 200
     one = next(s for s in asha.http.get(where(campus, design)).json()["items"] if s["key"] == "insulate_roof")
     assert not any("1,200 h" in e for e in one["evidence"])
-
-
-def comb(n, lying):
-    """A lawn of 122 long thin strips. Two laid across each other meet about 60,000 times."""
-    points = [[-1, -1]]
-    for x in range(122):
-        points += [[x, -1], [x, 100], [x + 0.4, 100], [x + 0.4, -1]]
-    points += [[121.4, -2], [-1, -2]]
-    return {
-        "id": f"comb-{n:04d}", "name": "", "shape": "area", "kind": "lawn",
-        "points": [[y, x + n / 50] if lying else [x + n / 50, y] for x, y in points],
-        "material_id": str(library.SURFACES["lawn"]),
-    }  # fmt: skip
 
 
 def test_a_tangled_garden_is_never_reshaped(monkeypatch):
