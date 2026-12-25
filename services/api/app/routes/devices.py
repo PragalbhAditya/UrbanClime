@@ -173,7 +173,7 @@ def _describe(db: Session, devices: Iterable[Device]) -> list[DeviceOut]:
         longitude, latitude = device.location["coordinates"]
         return DeviceOut(
             **{f: getattr(device, f) for f in DeviceOut.model_fields if hasattr(Device, f)},
-            latitude=latitude, longitude=longitude, zone=_zone(device),
+            latitude=latitude, longitude=longitude, zone=zone_of(device),
             state=monitoring.state(device.last_seen_at, device.retired_at, device.interval_s, now),  # type: ignore[arg-type]
             problems=[] if device.retired_at
             else monitoring.problems(device.status, impossible.get(device.id, 0), stuck),
@@ -291,7 +291,7 @@ def _range(start: AwareDatetime | None = None, end: AwareDatetime | None = None)
 Range = Annotated[tuple[datetime, datetime], Depends(_range)]
 
 
-def _zone(device: Device) -> str:
+def zone_of(device: Device) -> str:
     longitude, latitude = device.location["coordinates"]
     return get_tz(longitude, latitude) or "UTC"
 
@@ -315,7 +315,7 @@ def series(
     require_project(db, user, project_id, Action.VIEW)
     device = _device(db, project_id, device_id)
     start, end = between
-    zone, seconds = _zone(device), monitoring.bucket(end - start, device.interval_s)
+    zone, seconds = zone_of(device), monitoring.bucket(end - start, device.interval_s)
     # Counted from a midnight where the station is, so that a day is a day there.
     # ponytail: where clocks change for summer, days begin an hour off after the change.
     midnight = start.astimezone(ZoneInfo(zone)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -358,7 +358,7 @@ def export(
     start, end = between
     file = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)  # noqa: SIM115 -- closed after it is sent
     asked = {
-        "zone": _zone(device), "units": json.dumps({k: v.unit for k, v in monitoring.VARIABLES.items()}),
+        "zone": zone_of(device), "units": json.dumps({k: v.unit for k, v in monitoring.VARIABLES.items()}),
         "device": device.id, "start": start, "end": end,
     }  # fmt: skip
     driver = db.connection().connection.driver_connection
@@ -398,7 +398,7 @@ def compare(
     start, end = between
     if end - start > MAX_COMPARED:
         raise HTTPException(422, "Compare at most one year at a time.")
-    measured = _hourly(db, device, variable, start, end)
+    measured = hourly(db, device, variable, start, end)
     notes = []
     if job_id is None:
         source, credit, modelled = _nasa(db, device, variable, start, end, user)
@@ -419,7 +419,7 @@ def compare(
         notes.append(f"The model has no values for {hours} of the measurements.")
     pairs = [(measured[at], modelled[at]) for at in both]
     return ComparisonOut(
-        variable=variable, unit=monitoring.VARIABLES[variable].unit, zone=_zone(device), source=source,
+        variable=variable, unit=monitoring.VARIABLES[variable].unit, zone=zone_of(device), source=source,
         credit=credit, notes=notes,
         points=[
             {"at": at, "measured": round(a, 2), "modelled": round(b, 2)}  # type: ignore[misc]
@@ -429,7 +429,7 @@ def compare(
     )  # fmt: skip
 
 
-def _hourly(
+def hourly(
     db: Session, device: Device, variable: str, start: datetime, end: datetime
 ) -> dict[datetime, float]:
     """Averages over whole hours of UTC, for hours in which the station measured at least half the time."""
@@ -463,13 +463,14 @@ def _nasa(db: Session, device: Device, variable: str, start: datetime, end: date
     return f"NASA POWER Project's Hourly {version}, obtained {utcnow():%Y/%m/%d}", NASA_CREDIT, hours
 
 
-def _room(db: Session, device: Device, variable: str, job_id: uuid.UUID, room_id: str | None):
-    if device.placement != Placement.INDOORS:
-        raise HTTPException(409, "This station is outdoors. Compare it with NASA's weather.")
+def room_file(
+    db: Session, project_id: uuid.UUID, variable: str, job_id: uuid.UUID, room_id: str | None
+) -> tuple[SimulationJob, dict[str, Any], dict[str, Any]]:
+    """A finished year of heat in rooms, its file for this variable, and the room in it."""
     if variable not in ROOMS:
         raise HTTPException(409, f"Room simulations don't include {monitoring.VARIABLES[variable].title}.")
     job = db.scalar(
-        select(SimulationJob).where(SimulationJob.id == job_id, SimulationJob.project_id == device.project_id)
+        select(SimulationJob).where(SimulationJob.id == job_id, SimulationJob.project_id == project_id)
     )
     if job is None:
         raise HTTPException(404, "Simulation not found.")
@@ -480,6 +481,17 @@ def _room(db: Session, device: Device, variable: str, job_id: uuid.UUID, room_id
     )
     if job.engine != Engine.ENERGY or job.status != JobStatus.COMPLETED or output is None:
         raise HTTPException(409, "Choose a finished study of heat in rooms.")
+    file = json.loads(storage.get(output.storage_key).read())
+    room = next((r for r in file["rooms"] if r["id"] == room_id), None)
+    if room is None:
+        raise HTTPException(404, "This study has no such room.")
+    return job, file, room
+
+
+def _room(db: Session, device: Device, variable: str, job_id: uuid.UUID, room_id: str | None):
+    if device.placement != Placement.INDOORS:
+        raise HTTPException(409, "This station is outdoors. Compare it with NASA's weather.")
+    job, _, room = room_file(db, device.project_id, variable, job_id, room_id)
     weather = db.get_one(WeatherDataset, uuid.UUID(job.settings["weather_id"]))
     if weather.origin != "modelled":
         raise HTTPException(
@@ -487,10 +499,6 @@ def _room(db: Session, device: Device, variable: str, job_id: uuid.UUID, room_id
             "This study used a weather file, which may mix months of different years. "
             "Run it again with NASA's weather for the real year.",
         )
-    rooms = json.loads(storage.get(output.storage_key).read())["rooms"]
-    room = next((r for r in rooms if r["id"] == room_id), None)
-    if room is None:
-        raise HTTPException(404, "This study has no such room.")
     starts = read_epw(storage.get(weather.storage_key).read().decode()).real_hours()
     source = f"{job.engine_name} {job.engine_version}, {room['name']}, with {weather.name}"
     return source, "", dict(zip(starts, map(float, room["values"]), strict=True))

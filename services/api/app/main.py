@@ -21,6 +21,7 @@ from app.routes import (
     files,
     health,
     heat_maps,
+    interventions,
     organizations,
     projects,
     simulations,
@@ -121,6 +122,7 @@ for module in (
     comparison,
     suggestions,
     devices,
+    interventions,
     dashboard,
     admin,
 ):

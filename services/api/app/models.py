@@ -436,6 +436,59 @@ sensor_readings = Table(
 )
 
 
+class InterventionKind(StrEnum):
+    TREE_PLANTING = "tree_planting"
+    COOL_ROOF = "cool_roof"
+    GREEN_ROOF = "green_roof"
+    SHADE_STRUCTURE = "shade_structure"
+    REFLECTIVE_SURFACE = "reflective_surface"
+    PERMEABLE_PAVING = "permeable_paving"
+    GARDEN = "garden"
+    PARKING_SHADE = "parking_shade"
+
+
+class InterventionDevice(Base):
+    """A station in the study of an intervention: where it was made, or where nothing was changed."""
+
+    __tablename__ = "intervention_devices"
+    __table_args__ = (UniqueConstraint("intervention_id", "device_id"),)
+
+    intervention_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interventions.id", ondelete="CASCADE"))
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id", ondelete="RESTRICT"), index=True)
+    control: Mapped[bool]
+
+    device: Mapped[Device] = relationship()
+
+
+class Intervention(Base):
+    """Something really built or planted to cool a place, and what would show whether it does."""
+
+    __tablename__ = "interventions"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[InterventionKind] = mapped_column(text_enum(InterventionKind, "kind"))
+    location: Mapped[dict[str, Any]] = mapped_column(Geometry("Point"))
+    note: Mapped[str] = mapped_column(String(1000), server_default="")
+
+    before_from: Mapped[date]
+    works_from: Mapped[date]
+    works_to: Mapped[date]
+    after_to: Mapped[date | None]  # None: it is still being measured
+    variable: Mapped[str] = mapped_column(String(32))
+    measure: Mapped[str] = mapped_column(String(16))  # of each day. Chosen before the result is known
+
+    prediction: Mapped[dict[str, Any] | None]  # as asked for. Never mixed with what was measured
+    cost: Mapped[float | None]
+    yearly_saving: Mapped[float | None]
+    yearly_upkeep: Mapped[float | None]
+
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    stations: Mapped[list[InterventionDevice]] = relationship(cascade="all, delete-orphan")
+
+
 class Engine(StrEnum):
     SOLAR = "solar"
     DAYLIGHT = "daylight"

@@ -5739,6 +5739,342 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/interventions": {
+      "get": {
+        "tags": [
+          "interventions"
+        ],
+        "summary": "Index",
+        "operationId": "index_api_v1_projects__project_id__interventions_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_InterventionOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "interventions"
+        ],
+        "summary": "Add",
+        "operationId": "add_api_v1_projects__project_id__interventions_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterventionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterventionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/interventions/{intervention_id}": {
+      "put": {
+        "tags": [
+          "interventions"
+        ],
+        "summary": "Change",
+        "operationId": "change_api_v1_projects__project_id__interventions__intervention_id__put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "intervention_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Intervention Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterventionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterventionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "interventions"
+        ],
+        "summary": "Delete",
+        "description": "The stations and everything they measured stay.",
+        "operationId": "delete_api_v1_projects__project_id__interventions__intervention_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "intervention_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Intervention Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/interventions/{intervention_id}/result": {
+      "get": {
+        "tags": [
+          "interventions"
+        ],
+        "summary": "Result",
+        "description": "Worked out from the readings each time, so it is never older than they are.",
+        "operationId": "result_api_v1_projects__project_id__interventions__intervention_id__result_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "intervention_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Intervention Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{organization_id}/dashboard": {
       "get": {
         "tags": [
@@ -6486,6 +6822,37 @@
         ],
         "title": "Check"
       },
+      "ComparedDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "treated": {
+            "type": "number",
+            "title": "Treated"
+          },
+          "control": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "treated",
+          "control"
+        ],
+        "title": "ComparedDay"
+      },
       "ComparedDesignOut": {
         "properties": {
           "id": {
@@ -7005,6 +7372,109 @@
           "recent_activity"
         ],
         "title": "DashboardOut"
+      },
+      "DayShift": {
+        "properties": {
+          "measure": {
+            "type": "string",
+            "enum": [
+              "mean",
+              "hottest",
+              "coolest"
+            ],
+            "title": "Measure"
+          },
+          "treated_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treated Before"
+          },
+          "treated_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treated After"
+          },
+          "control_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control Before"
+          },
+          "control_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control After"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "measure",
+          "treated_before",
+          "treated_after",
+          "control_before",
+          "control_after",
+          "change",
+          "low",
+          "high"
+        ],
+        "title": "DayShift",
+        "description": "How the places with the intervention changed against those without. No control: how they changed."
       },
       "DaylightSettings": {
         "properties": {
@@ -7886,6 +8356,36 @@
         ],
         "title": "Engine"
       },
+      "EnteredPrediction": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "entered",
+            "title": "Source"
+          },
+          "change": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": -1000.0,
+            "title": "Change"
+          },
+          "basis": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Basis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "change",
+          "basis"
+        ],
+        "title": "EnteredPrediction"
+      },
       "FeatureIn": {
         "properties": {
           "kind": {
@@ -8258,6 +8758,80 @@
           "created_at"
         ],
         "title": "FileOut"
+      },
+      "FinanceOut": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "yearly_saving": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Saving"
+          },
+          "yearly_upkeep": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Upkeep"
+          },
+          "payback_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payback Years"
+          },
+          "cost_per_degree": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Degree"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "cost",
+          "yearly_saving",
+          "yearly_upkeep",
+          "payback_years",
+          "cost_per_degree"
+        ],
+        "title": "FinanceOut",
+        "description": "Worked out from the user's own numbers. Nothing here was measured but the change in degrees."
       },
       "Frame": {
         "type": "string",
@@ -8718,6 +9292,396 @@
           "problems"
         ],
         "title": "ImportOut"
+      },
+      "InterventionIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InterventionKind"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Note",
+            "default": ""
+          },
+          "before_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Before From"
+          },
+          "works_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Works From"
+          },
+          "works_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Works To"
+          },
+          "after_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After To"
+          },
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable",
+            "default": "air_temperature"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "mean",
+              "hottest",
+              "coolest"
+            ],
+            "title": "Measure",
+            "default": "mean"
+          },
+          "treated": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Treated"
+          },
+          "control": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Control",
+            "default": []
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EnteredPrediction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SimulatedPrediction"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "source",
+                  "mapping": {
+                    "entered": "#/components/schemas/EnteredPrediction",
+                    "simulations": "#/components/schemas/SimulatedPrediction"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "yearly_saving": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Saving"
+          },
+          "yearly_upkeep": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Upkeep"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "latitude",
+          "longitude",
+          "before_from",
+          "works_from",
+          "works_to",
+          "treated"
+        ],
+        "title": "InterventionIn"
+      },
+      "InterventionKind": {
+        "type": "string",
+        "enum": [
+          "tree_planting",
+          "cool_roof",
+          "green_roof",
+          "shade_structure",
+          "reflective_surface",
+          "permeable_paving",
+          "garden",
+          "parking_shade"
+        ],
+        "title": "InterventionKind"
+      },
+      "InterventionOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InterventionKind"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Note",
+            "default": ""
+          },
+          "before_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Before From"
+          },
+          "works_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Works From"
+          },
+          "works_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Works To"
+          },
+          "after_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After To"
+          },
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable",
+            "default": "air_temperature"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "mean",
+              "hottest",
+              "coolest"
+            ],
+            "title": "Measure",
+            "default": "mean"
+          },
+          "treated": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Treated"
+          },
+          "control": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Control",
+            "default": []
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EnteredPrediction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SimulatedPrediction"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "source",
+                  "mapping": {
+                    "entered": "#/components/schemas/EnteredPrediction",
+                    "simulations": "#/components/schemas/SimulatedPrediction"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "yearly_saving": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Saving"
+          },
+          "yearly_upkeep": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yearly Upkeep"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "latitude",
+          "longitude",
+          "before_from",
+          "works_from",
+          "works_to",
+          "treated",
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "InterventionOut"
       },
       "InvitationIn": {
         "properties": {
@@ -9389,6 +10353,31 @@
         ],
         "title": "MeasureOut"
       },
+      "MeasuredPeriod": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "days"
+        ],
+        "title": "MeasuredPeriod"
+      },
       "Measurements": {
         "properties": {
           "area_m2": {
@@ -9936,6 +10925,27 @@
         ],
         "title": "Page[FileOut]"
       },
+      "Page_InterventionOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InterventionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Page[InterventionOut]"
+      },
       "Page_InvitationOut_": {
         "properties": {
           "items": {
@@ -10165,6 +11175,30 @@
         ],
         "title": "PlaceOut"
       },
+      "PlaceboOut": {
+        "properties": {
+          "change": {
+            "type": "number",
+            "title": "Change"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change",
+          "low",
+          "high"
+        ],
+        "title": "PlaceboOut",
+        "description": "The same comparison between two halves of the time before, when nothing had been built."
+      },
       "Placement": {
         "type": "string",
         "enum": [
@@ -10239,6 +11273,31 @@
           "coordinates"
         ],
         "title": "Polygon"
+      },
+      "PredictedOut": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change",
+          "source"
+        ],
+        "title": "PredictedOut"
       },
       "Price": {
         "properties": {
@@ -11150,6 +12209,41 @@
         ],
         "title": "Side"
       },
+      "SimulatedPrediction": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "simulations",
+            "title": "Source"
+          },
+          "before_job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Before Job Id"
+          },
+          "after_job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "After Job Id"
+          },
+          "room_id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Room Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "before_job_id",
+          "after_job_id",
+          "room_id"
+        ],
+        "title": "SimulatedPrediction",
+        "description": "The difference between two studies of heat in rooms, for the same room and conditions."
+      },
       "SimulationIn": {
         "properties": {
           "design_id": {
@@ -11775,6 +12869,35 @@
         "title": "Strip",
         "description": "Something that follows a line, with square ends and rounded corners. Flat unless it has a height."
       },
+      "StudyStation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "control": {
+            "type": "boolean",
+            "title": "Control"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "control",
+          "days"
+        ],
+        "title": "StudyStation"
+      },
       "SuggestionOut": {
         "properties": {
           "key": {
@@ -12053,6 +13176,142 @@
         ],
         "title": "ValidationError"
       },
+      "VerificationOut": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "too_few_days",
+              "no_control",
+              "already_moving",
+              "unclear",
+              "clear"
+            ],
+            "title": "Verdict"
+          },
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "before": {
+            "$ref": "#/components/schemas/MeasuredPeriod"
+          },
+          "after": {
+            "$ref": "#/components/schemas/MeasuredPeriod"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/DayShift"
+            },
+            "type": "array",
+            "title": "Measures"
+          },
+          "placebo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceboOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/StudyStation"
+            },
+            "type": "array",
+            "title": "Stations"
+          },
+          "environment": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherShift"
+            },
+            "type": "array",
+            "title": "Environment"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PredictedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "limits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limits"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "variable",
+          "unit",
+          "zone",
+          "before",
+          "after",
+          "measures",
+          "placebo",
+          "days",
+          "stations",
+          "environment",
+          "predicted",
+          "finance",
+          "warnings",
+          "limits",
+          "method"
+        ],
+        "title": "VerificationOut"
+      },
       "Wall": {
         "properties": {
           "id": {
@@ -12211,6 +13470,41 @@
           "created_at"
         ],
         "title": "WeatherOut"
+      },
+      "WeatherShift": {
+        "properties": {
+          "variable": {
+            "type": "string",
+            "enum": [
+              "air_temperature",
+              "relative_humidity",
+              "surface_temperature",
+              "wind_speed",
+              "solar_irradiance"
+            ],
+            "title": "Variable"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "before": {
+            "type": "number",
+            "title": "Before"
+          },
+          "after": {
+            "type": "number",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variable",
+          "unit",
+          "before",
+          "after"
+        ],
+        "title": "WeatherShift"
       }
     }
   }

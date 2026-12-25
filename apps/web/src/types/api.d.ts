@@ -1230,6 +1230,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/interventions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Index */
+        get: operations["index_api_v1_projects__project_id__interventions_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_projects__project_id__interventions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/interventions/{intervention_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change */
+        put: operations["change_api_v1_projects__project_id__interventions__intervention_id__put"];
+        post?: never;
+        /**
+         * Delete
+         * @description The stations and everything they measured stay.
+         */
+        delete: operations["delete_api_v1_projects__project_id__interventions__intervention_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/interventions/{intervention_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Result
+         * @description Worked out from the readings each time, so it is never older than they are.
+         */
+        get: operations["result_api_v1_projects__project_id__interventions__intervention_id__result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}/dashboard": {
         parameters: {
             query?: never;
@@ -1492,6 +1551,18 @@ export interface components {
             /** Kept */
             kept: boolean | null;
         };
+        /** ComparedDay */
+        ComparedDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Treated */
+            treated: number;
+            /** Control */
+            control: number | null;
+        };
         /** ComparedDesignOut */
         ComparedDesignOut: {
             /**
@@ -1675,6 +1746,31 @@ export interface components {
             recent_projects: components["schemas"]["ProjectOut"][];
             /** Recent Activity */
             recent_activity: components["schemas"]["ActivityOut"][];
+        };
+        /**
+         * DayShift
+         * @description How the places with the intervention changed against those without. No control: how they changed.
+         */
+        DayShift: {
+            /**
+             * Measure
+             * @enum {string}
+             */
+            measure: "mean" | "hottest" | "coolest";
+            /** Treated Before */
+            treated_before: number | null;
+            /** Treated After */
+            treated_after: number | null;
+            /** Control Before */
+            control_before: number | null;
+            /** Control After */
+            control_after: number | null;
+            /** Change */
+            change: number | null;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
         };
         /**
          * DaylightSettings
@@ -2065,6 +2161,18 @@ export interface components {
          * @enum {string}
          */
         Engine: "solar" | "daylight" | "energy" | "outdoor" | "city";
+        /** EnteredPrediction */
+        EnteredPrediction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "entered";
+            /** Change */
+            change: number;
+            /** Basis */
+            basis: string;
+        };
         /** FeatureIn */
         FeatureIn: {
             kind: components["schemas"]["FeatureKind"];
@@ -2177,6 +2285,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * FinanceOut
+         * @description Worked out from the user's own numbers. Nothing here was measured but the change in degrees.
+         */
+        FinanceOut: {
+            /** Currency */
+            currency: string;
+            /** Cost */
+            cost: number | null;
+            /** Yearly Saving */
+            yearly_saving: number | null;
+            /** Yearly Upkeep */
+            yearly_upkeep: number | null;
+            /** Payback Years */
+            payback_years: number | null;
+            /** Cost Per Degree */
+            cost_per_degree: number | null;
         };
         /**
          * Frame
@@ -2339,6 +2465,144 @@ export interface components {
             skipped: number;
             /** Problems */
             problems: string[];
+        };
+        /** InterventionIn */
+        InterventionIn: {
+            /** Name */
+            name: string;
+            kind: components["schemas"]["InterventionKind"];
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Before From
+             * Format: date
+             */
+            before_from: string;
+            /**
+             * Works From
+             * Format: date
+             */
+            works_from: string;
+            /**
+             * Works To
+             * Format: date
+             */
+            works_to: string;
+            /** After To */
+            after_to?: string | null;
+            /**
+             * Variable
+             * @default air_temperature
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /**
+             * Measure
+             * @default mean
+             * @enum {string}
+             */
+            measure: "mean" | "hottest" | "coolest";
+            /** Treated */
+            treated: string[];
+            /**
+             * Control
+             * @default []
+             */
+            control: string[];
+            /** Prediction */
+            prediction?: (components["schemas"]["EnteredPrediction"] | components["schemas"]["SimulatedPrediction"]) | null;
+            /** Cost */
+            cost?: number | null;
+            /** Yearly Saving */
+            yearly_saving?: number | null;
+            /** Yearly Upkeep */
+            yearly_upkeep?: number | null;
+        };
+        /**
+         * InterventionKind
+         * @enum {string}
+         */
+        InterventionKind: "tree_planting" | "cool_roof" | "green_roof" | "shade_structure" | "reflective_surface" | "permeable_paving" | "garden" | "parking_shade";
+        /** InterventionOut */
+        InterventionOut: {
+            /** Name */
+            name: string;
+            kind: components["schemas"]["InterventionKind"];
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Before From
+             * Format: date
+             */
+            before_from: string;
+            /**
+             * Works From
+             * Format: date
+             */
+            works_from: string;
+            /**
+             * Works To
+             * Format: date
+             */
+            works_to: string;
+            /** After To */
+            after_to?: string | null;
+            /**
+             * Variable
+             * @default air_temperature
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /**
+             * Measure
+             * @default mean
+             * @enum {string}
+             */
+            measure: "mean" | "hottest" | "coolest";
+            /** Treated */
+            treated: string[];
+            /**
+             * Control
+             * @default []
+             */
+            control: string[];
+            /** Prediction */
+            prediction?: (components["schemas"]["EnteredPrediction"] | components["schemas"]["SimulatedPrediction"]) | null;
+            /** Cost */
+            cost?: number | null;
+            /** Yearly Saving */
+            yearly_saving?: number | null;
+            /** Yearly Upkeep */
+            yearly_upkeep?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** InvitationIn */
         InvitationIn: {
@@ -2579,6 +2843,21 @@ export interface components {
             /** Values */
             values: (number | null)[];
         };
+        /** MeasuredPeriod */
+        MeasuredPeriod: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Days */
+            days: number;
+        };
         /**
          * Measurements
          * @description Computed by PostGIS on the WGS 84 ellipsoid, never from raw degrees.
@@ -2811,6 +3090,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[InterventionOut] */
+        Page_InterventionOut_: {
+            /** Items */
+            items: components["schemas"]["InterventionOut"][];
+            /** Total */
+            total: number;
+        };
         /** Page[InvitationOut] */
         Page_InvitationOut_: {
             /** Items */
@@ -2888,6 +3174,18 @@ export interface components {
             box: number[] | null;
         };
         /**
+         * PlaceboOut
+         * @description The same comparison between two halves of the time before, when nothing had been built.
+         */
+        PlaceboOut: {
+            /** Change */
+            change: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+        };
+        /**
          * Placement
          * @enum {string}
          */
@@ -2916,6 +3214,13 @@ export interface components {
             type: "Polygon";
             /** Coordinates */
             coordinates: number[][][];
+        };
+        /** PredictedOut */
+        PredictedOut: {
+            /** Change */
+            change: number | null;
+            /** Source */
+            source: string;
         };
         /** Price */
         Price: {
@@ -3300,6 +3605,29 @@ export interface components {
             /** Bearing Deg */
             bearing_deg: number;
         };
+        /**
+         * SimulatedPrediction
+         * @description The difference between two studies of heat in rooms, for the same room and conditions.
+         */
+        SimulatedPrediction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "simulations";
+            /**
+             * Before Job Id
+             * Format: uuid
+             */
+            before_job_id: string;
+            /**
+             * After Job Id
+             * Format: uuid
+             */
+            after_job_id: string;
+            /** Room Id */
+            room_id: string;
+        };
         /** SimulationIn */
         SimulationIn: {
             /**
@@ -3535,6 +3863,20 @@ export interface components {
              */
             material_id: string;
         };
+        /** StudyStation */
+        StudyStation: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Control */
+            control: boolean;
+            /** Days */
+            days: number;
+        };
         /**
          * SuggestionOut
          * @description Advice, not a result. Only a simulation of the design it makes can tell what it brings.
@@ -3643,6 +3985,42 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VerificationOut */
+        VerificationOut: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "too_few_days" | "no_control" | "already_moving" | "unclear" | "clear";
+            /**
+             * Variable
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /** Unit */
+            unit: string;
+            /** Zone */
+            zone: string;
+            before: components["schemas"]["MeasuredPeriod"];
+            after: components["schemas"]["MeasuredPeriod"];
+            /** Measures */
+            measures: components["schemas"]["DayShift"][];
+            placebo: components["schemas"]["PlaceboOut"] | null;
+            /** Days */
+            days: components["schemas"]["ComparedDay"][];
+            /** Stations */
+            stations: components["schemas"]["StudyStation"][];
+            /** Environment */
+            environment: components["schemas"]["WeatherShift"][];
+            predicted: components["schemas"]["PredictedOut"] | null;
+            finance: components["schemas"]["FinanceOut"] | null;
+            /** Warnings */
+            warnings: string[];
+            /** Limits */
+            limits: string[];
+            /** Method */
+            method: string;
+        };
         /** Wall */
         Wall: {
             /** Id */
@@ -3715,6 +4093,20 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** WeatherShift */
+        WeatherShift: {
+            /**
+             * Variable
+             * @enum {string}
+             */
+            variable: "air_temperature" | "relative_humidity" | "surface_temperature" | "wind_speed" | "solar_irradiance";
+            /** Unit */
+            unit: string;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
         };
     };
     responses: never;
@@ -6693,6 +7085,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    index_api_v1_projects__project_id__interventions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_InterventionOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_projects__project_id__interventions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterventionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterventionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_projects__project_id__interventions__intervention_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                intervention_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterventionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterventionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_projects__project_id__interventions__intervention_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                intervention_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_api_v1_projects__project_id__interventions__intervention_id__result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                intervention_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationOut"];
                 };
             };
             /** @description Validation Error */

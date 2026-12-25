@@ -24,6 +24,7 @@ from app.models import (
     FeatureKind,
     FeatureOrigin,
     HeightSource,
+    InterventionKind,
     JobStatus,
     Placement,
     PlotOrigin,
@@ -805,6 +806,160 @@ class HeatMapIn(BaseModel):
         if self.earlier_years and self.earlier_years[1] >= self.years[0]:
             raise ValueError("The earlier period must end before the other one starts.")
         return self
+
+
+DayMeasure = Literal["mean", "hottest", "coolest"]
+
+
+class EnteredPrediction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["entered"]
+    change: Annotated[float, Field(ge=-1000, le=1000, allow_inf_nan=False)]
+    basis: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00]+$")
+    ]
+
+
+class SimulatedPrediction(BaseModel):
+    """The difference between two studies of heat in rooms, for the same room and conditions."""
+
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["simulations"]
+    before_job_id: uuid.UUID
+    after_job_id: uuid.UUID
+    room_id: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+
+
+Prediction = Annotated[EnteredPrediction | SimulatedPrediction, Field(discriminator="source")]
+Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
+
+
+class InterventionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    kind: InterventionKind
+    latitude: Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+    longitude: Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000, pattern=r"^[^\x00]*$")] = (
+        ""
+    )
+    before_from: date
+    works_from: date
+    works_to: date
+    after_to: date | None = None  # None: until today
+    variable: SensorVariable = "air_temperature"
+    measure: DayMeasure = "mean"
+    treated: Annotated[list[uuid.UUID], Field(min_length=1, max_length=5)]
+    control: Annotated[list[uuid.UUID], Field(max_length=5)] = []
+    prediction: Prediction | None = None
+    cost: Money | None = None
+    yearly_saving: Money | None = None
+    yearly_upkeep: Money | None = None
+
+    @model_validator(mode="after")
+    def in_order(self) -> Self:
+        if self.before_from >= self.works_from:
+            raise ValueError("Measuring must start before the works do.")
+        if self.works_to < self.works_from:
+            raise ValueError("The works can't end before they start.")
+        if self.after_to and self.after_to <= self.works_to:
+            raise ValueError("Measuring must go on after the works end.")
+        ends = self.after_to or self.works_to
+        if max(self.works_from - self.before_from, ends - self.works_to) > timedelta(days=400):
+            raise ValueError("Each period can have at most 400 days.")
+        both = [*self.treated, *self.control]
+        if len(set(both)) < len(both):
+            raise ValueError("A station can't be on both sides, or on one side twice.")
+        return self
+
+
+class InterventionOut(InterventionIn):
+    id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class MeasuredPeriod(BaseModel):
+    first: date
+    last: date
+    days: int  # whole days that every station measured
+
+
+class DayShift(BaseModel):
+    """How the places with the intervention changed against those without. No control: how they changed."""
+
+    measure: DayMeasure
+    treated_before: float | None
+    treated_after: float | None
+    control_before: float | None
+    control_after: float | None
+    change: float | None
+    low: float | None  # the 95% interval
+    high: float | None
+
+
+class PlaceboOut(BaseModel):
+    """The same comparison between two halves of the time before, when nothing had been built."""
+
+    change: float
+    low: float
+    high: float
+
+
+class ComparedDay(BaseModel):
+    date: dt.date
+    treated: float
+    control: float | None
+
+
+class StudyStation(BaseModel):
+    id: uuid.UUID
+    name: str
+    control: bool
+    days: int  # with enough hours
+
+
+class WeatherShift(BaseModel):
+    variable: SensorVariable
+    unit: str
+    before: float
+    after: float
+
+
+class PredictedOut(BaseModel):
+    change: float | None  # None: there are no measured days to work it out for
+    source: str
+
+
+class FinanceOut(BaseModel):
+    """Worked out from the user's own numbers. Nothing here was measured but the change in degrees."""
+
+    currency: str
+    cost: float | None
+    yearly_saving: float | None
+    yearly_upkeep: float | None
+    payback_years: float | None
+    cost_per_degree: float | None  # only when cooling was clearly measured
+
+
+class VerificationOut(BaseModel):
+    verdict: Literal["too_few_days", "no_control", "already_moving", "unclear", "clear"]
+    variable: SensorVariable
+    unit: str
+    zone: str
+    before: MeasuredPeriod
+    after: MeasuredPeriod
+    measures: list[DayShift]  # the one that was chosen beforehand comes first
+    placebo: PlaceboOut | None
+    days: list[ComparedDay]  # of the first measure
+    stations: list[StudyStation]
+    environment: list[WeatherShift]  # at the control stations
+    predicted: PredictedOut | None
+    finance: FinanceOut | None
+    warnings: list[str]
+    limits: list[str]
+    method: str
 
 
 class HeatMapOut(JobOut):

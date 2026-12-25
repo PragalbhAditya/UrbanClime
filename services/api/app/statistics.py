@@ -18,6 +18,15 @@ def p_value(t, freedom) -> np.ndarray:
     return np.clip(1 - 2 * scale / math.sqrt(math.pi) * area, 0, 1)
 
 
+def quantile(freedom: float, share: float = 0.95) -> float:
+    """How many standard errors to either side of an estimate hold the truth in this share of studies."""
+    low, high = 0.0, 1e4
+    for _ in range(60):
+        middle = (low + high) / 2
+        low, high = (middle, high) if p_value(middle, freedom) > 1 - share else (low, middle)
+    return high
+
+
 def welch(old: np.ndarray, new: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Change of the mean from old to new in each column, its standard error and p-value. Gaps are NaN."""
     counts = [np.isfinite(sample).sum(0) for sample in (old, new)]

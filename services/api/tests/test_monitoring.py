@@ -366,7 +366,8 @@ def test_the_export_holds_one_station(station):
 def test_the_export_says_when_in_both_clocks(station):
     at = datetime(NOW.year, NOW.month, NOW.day, 10, tzinfo=UTC) - timedelta(days=1)
     station.send((at, {"air_temperature": 30.0}))
-    answer = station.http.get(f"{station.base}/readings.csv")
+    start = (at - timedelta(hours=1)).isoformat()  # the last 24 hours no longer hold it after 10:00 UTC
+    answer = station.http.get(f"{station.base}/readings.csv", params={"start": start})
     assert (
         answer.headers["content-type"].startswith("text/csv")
         and "Courtyard" in answer.headers["content-disposition"]

@@ -23,7 +23,7 @@ from app.routes.organizations import describe
 from app.schemas import ActivityOut, DashboardOut, ProjectOut
 
 router = APIRouter(tags=["dashboard"])
-ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation", "heat_map", "device")
+ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation", "heat_map", "device", "intervention")
 
 
 @router.get("/organizations/{organization_id}/dashboard")
