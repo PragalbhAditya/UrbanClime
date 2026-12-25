@@ -436,7 +436,7 @@ def test_designs_made_to_be_slow_are_answered_quickly(name):
     parsed = make()
     started = time.perf_counter()
     found = problems(parsed)
-    assert time.perf_counter() - started < 2
+    assert time.perf_counter() - started < 5  # under 1 s on a laptop, 2.7 s on a busy GitHub runner
     assert ([] if reason is None else [True]) == [reason in p.message for p in found]
 
 
