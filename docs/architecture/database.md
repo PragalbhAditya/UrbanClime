@@ -14,7 +14,7 @@ schema never contains tables nothing writes to.
 | `organizations` | Tenant. Everything a customer owns belongs to one |
 | `memberships` | User + organization + role, unique per pair |
 | `invitations` | Hashed token, invited email, role, expiry |
-| `projects` | Belongs to one organization. Type, description, archive time |
+| `projects` | Belongs to one organization. Type, description, archive time, and the prices and limits its designs are compared with |
 | `project_members` | Assignment that gives designers, analysts and viewers access |
 | `project_files` | Metadata for an object in storage |
 | `audit_logs` | Who did what, to which record, when. Append-only by convention |
@@ -39,7 +39,7 @@ schema never contains tables nothing writes to.
 | Table | Purpose |
 |---|---|
 | `weather_datasets` | A year of hourly weather for a project: source, place, clock, summary, SHA-256. The EPW file is in storage |
-| `simulation_jobs` | One run of one engine on one design version: settings, input checksum, status, progress, engine version, assumptions, warnings, summary |
+| `simulation_jobs` | One run of one engine on one design version: settings, input checksum, checksum of the conditions that must be equal to compare results, status, progress, engine version, assumptions, warnings, summary |
 | `simulation_outputs` | Files a job read or wrote, each with its size and SHA-256. The files are in storage |
 
 ## Phase 9 (built)

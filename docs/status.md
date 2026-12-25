@@ -23,9 +23,15 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 8 | ENVI-met | Tested | Site file only, never opened in ENVI-met | Not started |
 | 9 | Monitoring stations | Tested | Tested with real readings from a public sensor | Comparison with NASA POWER and room studies tested. No station of our own has been calibrated |
 | 9 | Software for the ESP32 | n/a | Tested under MicroPython on a computer, never on a board | Not started |
-| 10 | Comparison and optimization | Not started | Not started | Not started |
+| 10 | Comparing designs, costs and limits | Tested | Tested | Amounts tested against hand counts. Results are those of the studies above |
+| 10 | Suggestions | Tested | Tested | Rules with our own thresholds. What a change brings is only known after simulating it |
+| 10 | Automatic optimisation (NSGA-II) | Not started | Not started | Not started |
 | 11 | City intelligence | Not started | Not started | Not started |
 | 12 | Reports and billing | Not started | Not started | n/a |
+
+Phase 10 gaps: nothing searches for better designs by itself, so the choice is between designs people made or took from a
+suggestion. Prices and limits have to be entered by hand, and no building rules are built in. Runs from before Phase 10 have no record of
+their conditions and must be run again to be compared. See [how designs are compared](scientific-methodology/comparing-designs.md).
 
 Phase 9 gaps: no ESP32 was available, so the station's software hasn't run on a real board. Nobody is told when a station falls silent; the
 page only shows it. Rainfall isn't supported, and stations use HTTPS, not MQTT. See [how measurements are treated](scientific-methodology/measurements.md).

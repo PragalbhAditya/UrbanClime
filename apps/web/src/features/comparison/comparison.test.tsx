@@ -160,6 +160,13 @@ test("which design to choose follows from the goals", async () => {
   expect(within(choice).queryByRole("checkbox", { name: "Floor area" })).toBeNull() // more isn't better or worse
 })
 
+test("one goal always stays", async () => {
+  start(page, replies(compared({ goals: ["hot_hours"] })))
+  const choice = await screen.findByRole("region", { name: "Which to choose" })
+  expect(within(choice).getByRole("checkbox", { name: "Time too hot in rooms people use" })).toBeDisabled()
+  expect(within(choice).getByRole("checkbox", { name: "Electricity for each m² of floor" })).toBeEnabled()
+})
+
 test("three designs are also shown on two goals at once", async () => {
   const answer = compared()
   answer.designs.push({ ...answer.designs[1]!, id: C, name: "Option C", beaten_by: null })

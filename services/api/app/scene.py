@@ -29,6 +29,7 @@ MAX_WALLS = 20_000
 MAX_OPENINGS = 20_000
 MAX_CLOSE_PAIRS = 1_000_000
 MAX_CORNERS = 50_000
+MAX_OBJECTS = 5000
 # Pairs of edges whose boxes meet. At this many, merging outlines takes about a second.
 MAX_CROSSINGS = 3_000_000
 MAX_ROAD_CROSSINGS = 50_000  # of roads and paths, which have to be given a width first
@@ -209,7 +210,7 @@ class Scene(Part):
     schema_version: Literal[1] = 1
     origin: Origin
     buildings: Annotated[list[Building], Field(max_length=200)] = []
-    objects: Annotated[list[SiteObject], Field(max_length=5000)] = []
+    objects: Annotated[list[SiteObject], Field(max_length=MAX_OBJECTS)] = []
 
 
 def to_site(building: Building, point: XY) -> XY:
@@ -341,6 +342,7 @@ def problems(scene: Scene) -> list[Problem]:
         (len(walls), MAX_WALLS, "walls"),
         (openings, MAX_OPENINGS, "windows and doors"),
         (corners, MAX_CORNERS, "corners in lawns, roads and other ground"),
+        (len(scene.objects), MAX_OBJECTS, "things on its site"),  # code can add more than a request may hold
     ):
         if count > limit:
             return [Problem(object_id="", message=f"This design has {count} {what}. The limit is {limit}.")]

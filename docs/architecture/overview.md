@@ -75,5 +75,7 @@ That is why daylight drives Radiance from our own exporter instead of through Ho
 | Every saved plot is a new revision | Simulations must be traceable to the exact outline | Never |
 | MapLibre with Terra Draw | Open source, no map account needed | |
 | A design is one JSON document, never a mesh | Every engine needs rooms and walls, not triangles | Files pass 5 MB |
+| Results are compared only under equal conditions, by checksum | Side by side, different weather looks like a better design | Never |
+| No overall score for a design | How goals weigh against each other is the user's decision | |
 | Stations send over HTTPS, not MQTT | No broker to run and secure, and it passes any firewall | Thousands of stations, or messages to stations |
 | Projects are archived, never hard-deleted | Results must stay traceable | A data-erasure policy is written |

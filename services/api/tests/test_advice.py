@@ -403,3 +403,33 @@ def test_names_read_like_a_sentence():
     assert _names(["Hall", "Study", "Hall"]) == "Hall and Study"
     assert _names(["Hall", "Study", "Bedroom"]) == "Hall, Study and Bedroom"
     assert _names(["Hall", "Study", "Bedroom", "Kitchen", "Office"]) == "Hall, Study, Bedroom and 2 more"
+
+
+def test_trees_keep_off_what_already_stands_in_the_garden():
+    lawn, path = area("lawn", -40, -40, 20, 20), area("paving", -40, -32, 20, 4)
+    made = advise(scene(objects=[lawn, path]))["plant_trees"].scene
+    planted = [Point(o.position) for o in made.objects if o.kind == "tree"]
+    paving = footprint(made.objects[1])
+    assert planted and all(p.distance(paving) >= 1 for p in planted)
+
+
+def test_a_full_design_gets_nothing_more():
+    # A saved design with more would never open again.
+    seat = {"name": "", "shape": "block", "kind": "seating", "rotation_deg": 0, "length_m": 1, "width_m": 0.5,
+            "height_m": 0.4, "clearance_m": 0, "material_id": str(library.SURFACES["seating"])}  # fmt: skip
+    seats = [
+        {**seat, "id": f"seat-{n:05}", "position": [100 + 2 * (n % 70), 2 * (n // 70)]} for n in range(4999)
+    ]
+    full = advise(scene(objects=[area("lawn", -40, -40, 20, 20), *seats]))
+    assert "plant_trees" not in full and "insulate_roof" in full
+    assert "plant_trees" in advise(scene(objects=[area("lawn", -40, -40, 20, 20), *seats[:-20]]))
+
+
+def test_one_moment_of_daylight_says_nothing_about_a_year(studio, db):  # noqa: F811
+    asha, campus, design = studio
+    settings = {"engine": "daylight", "mode": "moment", "date": "2026-06-21", "time": "12:00",
+                "room_ids": ["living-1"], "sky": "clear"}  # fmt: skip
+    room = {"room_id": "living-1", "name": "Living room", "area_m2": 20, "mean_lux": 300}
+    finish(db, ask(asha, campus, design, settings), {"frames": [{"rooms": [room]}]})
+    items = asha.http.get(where(campus, design)).json()["items"]
+    assert items and "wider_windows" not in [s["key"] for s in items]

@@ -250,3 +250,17 @@ def test_a_raised_building_casts_a_longer_shadow():
 
 def test_no_direct_sun_arrives_from_below_the_horizon():
     assert light([[50, 50, 5]], [], sun=(0, -1, -0.01)).tolist() == [0]
+
+
+def test_shade_is_told_apart_for_the_garden_and_the_parking():
+    def square(kind, x):
+        points = [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]]
+        return {"id": f"{kind}-0001", "name": "", "shape": "area", "kind": kind, "points": points,
+                "material_id": str(library.SURFACES["lawn"])}  # fmt: skip
+
+    points = np.array([[5, 5, 0], [25, 5, 0], [45, 5, 0], [65, 5, 0]], float)
+    of = solar.Scene.model_validate(scene(square("lawn", 0), square("garden", 20), square("parking", 40)))
+    places = solar._places(of, points)
+    assert places["garden"].tolist() == [True, True, False, False]
+    assert places["parking"].tolist() == [False, False, True, False]
+    assert solar._places(solar.Scene.model_validate(scene()), points) == {}

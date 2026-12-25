@@ -10,11 +10,13 @@ from shapely.geometry import box
 from app import library
 from app.comparison import MEASURES, Limits, Price, amounts, beaten_by, check, cost, covers
 from app.models import JobStatus, Role, SimulationJob, utcnow
+from app.routes import weather as weather_routes
 from app.scene import Scene
 from tests.test_design import SCENE, designs, new_design, put
 from tests.test_simulations import SOLAR, studio, work, year  # noqa: F401 -- fixtures
 from tests.test_simulations import url as simulations
 from tests.test_site import PLOT, save
+from tests.test_weather import power_answer
 
 NAMES = {c.id: c.name for c in library.CONSTRUCTIONS}
 BRICK, ROOF, FLOOR = (str(library.DEFAULTS[k]) for k in ("wall", "roof", "floor"))
@@ -510,3 +512,44 @@ def test_a_building_outside_the_plot_takes_none_of_it():
     assert of.outside_m2 == pytest.approx(whole.area - inside, abs=0.01)
     assert amounts(scene(), box(west - 9, south - 9, east + 9, north + 9), NAMES).outside_m2 == 0
     assert amounts(scene(), None, NAMES).outside_m2 is None
+
+
+def test_a_window_has_a_fin_on_both_sides():
+    def fins(data):
+        data["buildings"][0]["storeys"][0]["rooms"][0]["walls"][0]["openings"][0]["fin_m"] = 0.5
+
+    assert found(amounts(scene(fins), None, NAMES), "fin") == pytest.approx(2 * 0.5 * 1.2)
+
+
+def test_other_weather_is_another_condition(two, db, year, monkeypatch):  # noqa: F811
+    asha, campus, first, second = two
+    warmer = power_answer(hours=8808, T2M=lambda n: 5 + n / 1000)
+    monkeypatch.setattr(weather_routes, "power_year", lambda *_: warmer)
+    body = {"source": "nasa_power", "year": 2025}
+    other = asha.http.post(f"/api/v1/projects/{campus['id']}/weather", json=body).json()
+    assert other["id"] != year["id"]
+    finish(db, ask(asha, campus, first, {"engine": "energy", "weather_id": other["id"]}))
+    finish(db, ask(asha, campus, second, {"engine": "energy", "weather_id": year["id"]}))
+    runs = study(compare(asha, campus, first, second), "energy")["runs"]
+    assert [r["state"] for r in runs] == ["other_conditions", "used"]
+    assert runs[0]["differs"] == ["weather"]
+
+
+def test_who_may_run_studies_for_the_others(two, db, person, project, join, assign):  # noqa: F811
+    asha, campus, first, second = two
+    like = finish(db, ask(asha, campus, first, SOLAR))
+    runs = f"/api/v1/projects/{campus['id']}/comparison/runs"
+    body = {"like": str(like.id), "design_ids": [second["id"]]}
+    viewer = join(person(), asha.organization_id, Role.VIEWER)
+    assign(viewer, campus)
+    assert viewer.http.post(runs, json=body).status_code == 403
+    assert person().http.post(runs, json=body).status_code == 404
+
+    # Someone else can't read a study's settings by asking for the same one in a project of their own.
+    ravi = person()
+    his = project(ravi)
+    save(ravi, his)
+    design = new_design(ravi, his)
+    theirs = {"like": str(like.id), "design_ids": [design["id"]]}
+    refused = ravi.http.post(f"/api/v1/projects/{his['id']}/comparison/runs", json=theirs)
+    assert refused.status_code == 404
