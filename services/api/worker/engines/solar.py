@@ -9,9 +9,10 @@ import numpy as np
 import pandas as pd
 import pvlib
 import shapely
+from shapely import contains_xy, unary_union
 from shapely.geometry import Polygon
 
-from app.scene import Scene
+from app.scene import Scene, footprint
 from worker.engines import tables
 from worker.engines.shade import (
     MOST_CELLS,
@@ -91,6 +92,17 @@ def _grids(data, scene, thickness, plot) -> list[Surface]:
     return surfaces(scene, thickness, plot, cells, asked["ground_margin_m"])
 
 
+def _places(scene: Scene, points: np.ndarray) -> dict[str, np.ndarray]:
+    """Which points of the ground lie in the garden, and which on the parking."""
+    found = {}
+    for name, kinds in (("garden", {"lawn", "garden"}), ("parking", {"parking"})):
+        shape = unary_union([footprint(o) for o in scene.objects if o.kind in kinds])
+        inside = contains_xy(shape, points[:, :2])
+        if inside.any():
+            found[name] = inside
+    return found
+
+
 def validate(folder: Path) -> list[str]:
     data, scene, thickness, plot = _load(folder)
     asked = data["parameters"]
@@ -120,6 +132,7 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
     normals = np.concatenate([np.tile(g.normal, (len(p), 1)) for g, p in zip(grids, points, strict=True)])
     ground = next((slice(0, len(p)) for g, p in zip(grids, points, strict=True) if g.kind == "ground"), None)
     split = np.cumsum([len(p) for p in points])[:-1]
+    places = _places(scene, every[ground]) if ground is not None else {}
     step_h = asked["step_minutes"] / 60
 
     frames, hours = [], []
@@ -147,7 +160,14 @@ def run(folder: Path, out: Path, progress: Callable[[float], None]) -> dict:
             for kind in ("ground", "roof", "wall")
             if (found := [h for g, h in zip(grids, hours[-1], strict=True) if g.kind == kind])
         }
-        frames.append({"label": day, "possible_h": round(possible, 3), **by_kind, "ground_shade": shade})
+        by_place = {
+            f"{name}_shaded_percent": round(100 * (1 - float(total[ground][inside].mean()) / possible), 2)
+            for name, inside in places.items()
+            if possible
+        }
+        frames.append(
+            {"label": day, "possible_h": round(possible, 3), **by_kind, **by_place, "ground_shade": shade}
+        )
 
     result = {
         "variable": "direct_sun_hours", "unit": "h", "period": "day",

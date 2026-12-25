@@ -14,6 +14,7 @@ from app.config import settings
 from app.routes import (
     admin,
     auth,
+    comparison,
     dashboard,
     designs,
     devices,
@@ -23,6 +24,7 @@ from app.routes import (
     projects,
     simulations,
     sites,
+    suggestions,
     weather,
 )
 
@@ -114,6 +116,8 @@ for module in (
     designs,
     weather,
     simulations,
+    comparison,
+    suggestions,
     devices,
     dashboard,
     admin,

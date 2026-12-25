@@ -23,6 +23,7 @@ from app.models import (
     Project,
     SimulationJob,
     SimulationOutput,
+    User,
     utcnow,
 )
 from app.rate_limit import limit
@@ -114,6 +115,11 @@ def index(
 def create(project_id: uuid.UUID, body: SimulationIn, db: Db, user: CurrentUser) -> SimulationOut:
     project, _ = require_project(db, user, project_id, Action.SIMULATE)
     require_active(project)
+    return start(db, user, project, body)
+
+
+def start(db: Session, user: User, project: Project, body: SimulationIn) -> SimulationOut:
+    project_id = project.id
     design = find_design(db, project_id, body.design_id)
     _check_room(db, project, user.id)
     settings = body.settings.model_dump(mode="json", exclude={"engine"})
@@ -163,6 +169,7 @@ def retry(project_id: uuid.UUID, job_id: uuid.UUID, db: Db, user: CurrentUser) -
         settings=old.settings,
         input_key=old.input_key,
         input_sha256=old.input_sha256,
+        conditions_sha256=old.conditions_sha256,
         retry_of=old.id,
         created_by=user.id,
         outputs=[

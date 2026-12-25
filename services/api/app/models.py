@@ -186,6 +186,9 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(160))
     type: Mapped[ProjectType] = mapped_column(text_enum(ProjectType, "type"))
     description: Mapped[str] = mapped_column(Text, server_default="")
+    comparison: Mapped[dict[str, Any]] = mapped_column(
+        server_default=text("'{}'::jsonb")
+    )  # prices and limits
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.clock_timestamp(), onupdate=func.clock_timestamp()
@@ -485,6 +488,8 @@ class SimulationJob(Base):
     settings: Mapped[dict[str, Any]]  # what was asked for
     input_key: Mapped[str] = mapped_column(String(200))
     input_sha256: Mapped[str] = mapped_column(String(64))
+    # Equal when everything but the design was equal. None for runs from before this was recorded
+    conditions_sha256: Mapped[str | None] = mapped_column(String(64))
     progress: Mapped[float] = mapped_column(server_default="0")
     engine_name: Mapped[str] = mapped_column(String(120), server_default="")
     engine_version: Mapped[str] = mapped_column(String(200), server_default="")

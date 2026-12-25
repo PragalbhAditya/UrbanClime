@@ -7,12 +7,14 @@ import uuid
 from typing import Any
 
 from rq import Queue, Worker
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import storage
 from app.models import DesignRevision, Engine, Project, SimulationJob, SimulationOutput, WeatherDataset
 from app.rate_limit import redis
 from app.routes.designs import in_metres, load_library
+from app.routes.sites import current_site
 from app.scene import Scene, used_constructions
 
 TIME_LIMIT_S = {Engine.SOLAR: 900, Engine.DAYLIGHT: 3600, Engine.ENERGY: 1800, Engine.OUTDOOR: 900}
@@ -55,6 +57,37 @@ def freeze(
     }
 
 
+def conditions(
+    db: Session,
+    project_id: uuid.UUID,
+    engine: Engine,
+    settings: dict[str, Any],
+    weather: WeatherDataset | None,
+) -> str:
+    """A checksum of everything but the design itself: results are only compared when theirs are equal.
+    The version of the engine isn't in it, because only the worker knows that."""
+    site = current_site(db, project_id)
+    around = None
+    if settings.get("include_surroundings"):
+        around = db.scalar(
+            text(
+                "SELECT md5(string_agg(part, '' ORDER BY part)) FROM (SELECT md5(ROW(kind, "
+                "ST_AsEWKT(geometry), height_m, width_m, elevation_m)::text) AS part "
+                "FROM site_features WHERE project_id = :project) AS parts"
+            ),
+            {"project": project_id},
+        )
+    asked = {
+        # Rooms belong to a design, and weather is known by its content.
+        **{k: v for k, v in settings.items() if k not in ("room_ids", "weather_id")},
+        "engine": engine.value,
+        "weather": weather.sha256 if weather else None,
+        "plot": site.boundary if site else None,
+        "surroundings": around,
+    }
+    return hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()
+
+
 def create(
     db: Session,
     project: Project,
@@ -77,6 +110,7 @@ def create(
         settings=settings,
         input_key=key,
         input_sha256=digest,
+        conditions_sha256=conditions(db, project.id, engine, settings, weather),
         created_by=user_id,
     )
     job.outputs = [

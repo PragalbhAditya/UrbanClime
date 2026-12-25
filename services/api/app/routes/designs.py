@@ -12,7 +12,7 @@ from app.audit import record
 from app.auth.permissions import Action, require_membership, require_project
 from app.auth.sessions import CurrentUser
 from app.db import Db
-from app.models import Construction, Design, DesignRevision, Material, Project, SiteFeature, utcnow
+from app.models import Construction, Design, DesignRevision, Material, Project, SiteFeature, User, utcnow
 from app.rate_limit import limit
 from app.routes.projects import require_active
 from app.routes.sites import current_site
@@ -192,9 +192,6 @@ def list_designs(project_id: uuid.UUID, db: Db, user: CurrentUser) -> Page[Desig
 def create(project_id: uuid.UUID, body: DesignIn, db: Db, user: CurrentUser) -> DesignDetailOut:
     project, _ = require_project(db, user, project_id, Action.EDIT)
     require_active(project)
-    count = db.scalar(select(func.count()).select_from(Design).where(Design.project_id == project_id)) or 0
-    if count >= MAX_DESIGNS:
-        raise HTTPException(409, f"A project can have up to {MAX_DESIGNS} designs.")
     source = None
     if body.copy_of:
         source = latest_revision(db, find_design(db, project_id, body.copy_of).id)
@@ -208,15 +205,30 @@ def create(project_id: uuid.UUID, body: DesignIn, db: Db, user: CurrentUser) -> 
             {"g": json.dumps(site.boundary)},
         ).one()
         scene = Scene(origin=Origin(longitude=round(x, 9), latitude=round(y, 9))).model_dump(mode="json")
+    return add(db, user, project, body.name, scene, source)
+
+
+def add(
+    db: Session,
+    user: User,
+    project: Project,
+    name: str,
+    scene: dict[str, Any],
+    source: DesignRevision | None,
+    note: str = "",
+) -> DesignDetailOut:
+    mine = Design.project_id == project.id
+    if (db.scalar(select(func.count()).select_from(Design).where(mine)) or 0) >= MAX_DESIGNS:
+        raise HTTPException(409, f"A project can have up to {MAX_DESIGNS} designs.")
     design = Design(
-        project_id=project_id,
-        name=body.name,
+        project_id=project.id,
+        name=name,
         copied_from=source.id if source else None,
         created_by=user.id,
     )
     db.add(design)
     db.flush()
-    revision = DesignRevision(design_id=design.id, revision=1, scene=scene, created_by=user.id)
+    revision = DesignRevision(design_id=design.id, revision=1, scene=scene, note=note, created_by=user.id)
     db.add(revision)
     project.updated_at = utcnow()
     record(db, user, "design.created", project.organization_id, project.id, name=design.name)

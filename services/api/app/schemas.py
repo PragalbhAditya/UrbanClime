@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from app import library, monitoring, scene
+from app import comparison, library, monitoring, scene
 from app.auth.permissions import Action
 from app.geometry import Measurements, Polygon, Shape
 from app.models import (
@@ -749,3 +749,90 @@ class SimulationOut(BaseModel):
 
 class SimulationsOut(Page[SimulationOut]):
     engines: dict[Engine, bool]  # whether a worker for it is running
+
+
+# Comparing designs
+
+StudyName = Literal["energy", "daylight", "outdoor", "solar"]
+RunState = Literal["used", "running", "other_conditions", "older_version", "none"]
+
+
+class RunsIn(BaseModel):
+    like: uuid.UUID  # the simulation whose settings to use
+    design_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=6)]
+
+    @field_validator("design_ids")
+    @classmethod
+    def once(cls, ids: list[uuid.UUID]) -> list[uuid.UUID]:
+        if len(set(ids)) != len(ids):
+            raise ValueError("Choose each design once.")
+        return ids
+
+
+class ComparedDesignOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    revision: int
+    amounts: comparison.Amounts
+    cost: comparison.Cost
+    limits: list[comparison.Check]
+    # The designs that do at least as well on every goal and better on one. None: a result is missing
+    beaten_by: list[uuid.UUID] | None
+
+
+class ComparedRunOut(BaseModel):
+    design_id: uuid.UUID
+    state: RunState
+    job_id: uuid.UUID | None
+    revision: int | None  # of the design it was run for
+    finished_at: datetime | None
+    differs: list[str]  # how its conditions differ from the ones compared
+
+
+class ComparedStudyOut(BaseModel):
+    study: StudyName
+    title: str
+    runs: list[ComparedRunOut]  # one for each design, in the same order
+    like: uuid.UUID | None  # a run whose conditions the others share
+    again: bool  # the plot or its surroundings changed since, so a new run needs all of them again
+    settings: dict[str, Any]
+    engine_name: str
+    engine_version: str
+    validation: Validation
+
+
+class MeasureOut(BaseModel):
+    key: str
+    label: str
+    unit: str
+    better: Literal["less", "more"] | None
+    study: str | None
+    values: list[float | None]  # one for each design. None: not known
+
+
+class DesignsComparedOut(BaseModel):
+    designs: list[ComparedDesignOut]
+    studies: list[ComparedStudyOut]
+    measures: list[MeasureOut]
+    goals: list[str]
+    settings: comparison.ComparisonSettings
+
+
+class SuggestionOut(BaseModel):
+    """Advice, not a result. Only a simulation of the design it makes can tell what it brings."""
+
+    key: str
+    title: str
+    why: str
+    expect: str
+    trade_off: str
+    confidence: Literal["well_known", "depends"]
+    evidence: list[str]
+    objects: list[str]  # IDs of the parts of the design it is about
+    can_make: bool  # whether a design with this change can be made
+    cost_change: float | None  # in the project's currency. None: a price is missing
+
+
+class SuggestionsOut(BaseModel):
+    revision: int  # of the design they are about
+    items: list[SuggestionOut]
