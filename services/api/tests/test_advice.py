@@ -2,10 +2,11 @@
 number for the benefit, because only a simulation can."""
 
 import copy
+import json
 import re
 
 import pytest
-from shapely.geometry import box
+from shapely.geometry import Point, box
 
 from app import library
 from app.advice import Case, suggest
@@ -321,3 +322,88 @@ def test_old_results_are_not_evidence(studio, db, year):  # noqa: F811
     assert put(asha, campus, design, same, base=2).status_code == 200
     one = next(s for s in asha.http.get(where(campus, design)).json()["items"] if s["key"] == "insulate_roof")
     assert not any("1,200 h" in e for e in one["evidence"])
+
+
+def comb(n, lying):
+    """A lawn of 122 long thin strips. Two laid across each other meet about 60,000 times."""
+    points = [[-1, -1]]
+    for x in range(122):
+        points += [[x, -1], [x, 100], [x + 0.4, 100], [x + 0.4, -1]]
+    points += [[121.4, -2], [-1, -2]]
+    return {
+        "id": f"comb-{n:04d}", "name": "", "shape": "area", "kind": "lawn",
+        "points": [[y, x + n / 50] if lying else [x + n / 50, y] for x, y in points],
+        "material_id": str(library.SURFACES["lawn"]),
+    }  # fmt: skip
+
+
+def test_a_tangled_garden_is_never_reshaped(monkeypatch):
+    # Growing or shrinking an outline like this one takes seconds.
+    from shapely.geometry.base import BaseGeometry
+
+    grown, buffer = [], BaseGeometry.buffer
+    monkeypatch.setattr(BaseGeometry, "buffer", lambda s, *a, **k: grown.append(s) or buffer(s, *a, **k))
+
+    def tangle(data):
+        data["objects"] = [comb(0, False), comb(1, True)]
+
+    advise(scene(tangle))
+    assert not [s for s in grown if len(s.wkb) > 10_000]
+
+
+def test_a_design_is_copied_only_for_a_building_that_fits_when_turned(monkeypatch):
+    from app import advice
+
+    def street(data):
+        first = data["buildings"][0]
+        for n in range(1, 20):
+            text = json.dumps(first)
+            for part in {w["id"] for s in first["storeys"] for r in s["rooms"] for w in r["walls"]}:
+                text = text.replace(f'"{part}"', f'"{part}-{n}"')
+            for s in first["storeys"]:
+                text = text.replace(f'"{s["id"]}"', f'"{s["id"]}-{n}"')
+                for r in s["rooms"]:
+                    text = text.replace(f'"{r["id"]}"', f'"{r["id"]}-{n}"')
+                    for w in r["walls"]:
+                        for o in w["openings"]:
+                            text = text.replace(f'"{o["id"]}"', f'"{o["id"]}-{n}"')
+            another = json.loads(text) | {"id": f"{first['id']}-{n}"}
+            another["position"] = [first["position"][0] + 100 * n, first["position"][1]]
+            data["buildings"].append(another)
+        for building in data["buildings"]:
+            building["rotation_deg"] = 90
+
+    crowded, copies, copy = scene(street), [], Scene.model_copy
+    monkeypatch.setattr(Scene, "model_copy", lambda s, **k: copies.append(1) or copy(s, **k))
+    tiny = box(-1, -1, 1, 1)  # so none of them fits
+    case = Case(crowded, tiny, LIBRARY, MATERIALS, library.SURFACES, {})
+    assert advice.turn_building(case) is None
+    assert not copies
+
+
+def test_suggestions_and_comparisons_cant_be_asked_for_without_end(studio):  # noqa: F811
+    asha, campus, design = studio
+    from app.rate_limit import redis
+
+    compared = f"/api/v1/projects/{campus['id']}/comparison?design={design['id']}"
+    for name, address in (("suggest", where(campus, design)), ("compare-designs", compared)):
+        assert asha.http.get(address).status_code == 200
+        redis.set(f"limit:{name}:{asha.id}", 10_000, ex=60)
+        assert asha.http.get(address).status_code == 429
+    assert asha.http.post(where(campus, design, "insulate_roof")).status_code == 429
+
+
+def test_new_trees_keep_off_the_plot_line_where_a_lawn_only_touches_it():
+    # The overlap of this lawn and this plot is a polygon and, elsewhere, a mere line.
+    def lawn(data):
+        corners = [[-40, 20], [40, 20], [40, 60], [20, 60], [20, 40], [-40, 40]]
+        data["objects"] = [area("lawn", 0, 0, 1, 1) | {"points": corners}]
+
+    plot = box(-60, 0, 60, 60).difference(box(-60, 20, 0, 60)).difference(box(-1, 40, 60, 60))
+    plot = plot.union(box(-60, 40, 0, 60))
+    made = advise(scene(lawn), plot=plot)["plant_trees"].scene
+    places = [Point(o.position) for o in made.objects if o.kind == "tree"]
+    ground = footprint(made.objects[0]).intersection(plot)
+    assert ground.geom_type == "GeometryCollection"
+    assert places
+    assert all(plot.covers(p) and p.distance(plot.boundary) >= 1 for p in places)

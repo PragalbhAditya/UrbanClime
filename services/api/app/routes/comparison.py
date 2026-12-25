@@ -96,6 +96,7 @@ def compare(
     goal: Annotated[list[str] | None, Query(max_length=10)] = None,
 ) -> DesignsComparedOut:
     project, _ = require_project(db, user, project_id, Action.VIEW)
+    limit(f"compare-designs:{user.id}", 60, 60)
     if len(set(design)) != len(design):
         raise HTTPException(422, "Choose each design once.")
     can_be_goals = {m.key: m for m in MEASURES if m.better}

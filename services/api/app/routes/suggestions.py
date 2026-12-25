@@ -9,7 +9,8 @@ from app.auth.permissions import Action, require_project
 from app.auth.sessions import CurrentUser
 from app.comparison import ComparisonSettings, amounts, cost, plot_shape
 from app.db import Db
-from app.models import Design, DesignRevision, JobStatus, Project, SimulationJob
+from app.models import Design, DesignRevision, JobStatus, Project, SimulationJob, User
+from app.rate_limit import limit
 from app.routes.designs import add, check_scene, find_design, in_metres, latest_revision, load_library
 from app.routes.projects import require_active
 from app.scene import Scene
@@ -18,7 +19,8 @@ from app.schemas import DesignDetailOut, SuggestionOut, SuggestionsOut
 router = APIRouter(prefix="/projects/{project_id}/designs/{design_id}/suggestions", tags=["suggestions"])
 
 
-def _case(db: Session, project: Project, design: Design) -> tuple[Case, DesignRevision]:
+def _case(db: Session, project: Project, design: Design, user: User) -> tuple[Case, DesignRevision]:
+    limit(f"suggest:{user.id}", 60, 60)  # it can take a second for a very large design
     revision = latest_revision(db, design.id)
     scene = Scene.model_validate(revision.scene)
     known = load_library(db, project.organization_id)
@@ -43,7 +45,7 @@ def _case(db: Session, project: Project, design: Design) -> tuple[Case, DesignRe
 @router.get("")
 def read(project_id: uuid.UUID, design_id: uuid.UUID, db: Db, user: CurrentUser) -> SuggestionsOut:
     project, _ = require_project(db, user, project_id, Action.VIEW)
-    case, revision = _case(db, project, find_design(db, project_id, design_id))
+    case, revision = _case(db, project, find_design(db, project_id, design_id), user)
     prices = ComparisonSettings.model_validate(project.comparison).prices
     names = {c.id: c.name for c in case.constructions.values()}
 
@@ -76,7 +78,7 @@ def make(project_id: uuid.UUID, design_id: uuid.UUID, key: str, db: Db, user: Cu
     project, _ = require_project(db, user, project_id, Action.EDIT)
     require_active(project)
     design = find_design(db, project_id, design_id)
-    case, revision = _case(db, project, design)
+    case, revision = _case(db, project, design, user)
     chosen = next((s for s in suggest(case) if s.key == key), None)
     if chosen is None:
         raise HTTPException(404, "This suggestion doesn't fit the design any more.")

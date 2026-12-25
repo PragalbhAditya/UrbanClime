@@ -1,6 +1,7 @@
 import copy
 import json
 import math
+import re
 import uuid
 from pathlib import Path
 
@@ -515,3 +516,32 @@ def test_every_kind_of_object_has_a_surface_from_the_library():
     known = {m.id for m in library.MATERIALS}
     assert set(library.SURFACES.values()) <= known
     assert {"road", "lawn", "pool", "canopy", "boundary_wall"} <= set(library.SURFACES)
+
+
+def test_a_design_with_too_many_corners_or_crossings_is_refused():
+    from tests.test_advice import comb
+
+    start = json.loads((Path(__file__).parent / "data/house.json").read_text())["scene"]
+
+    def reasons(objects):
+        return [p.message for p in problems(Scene.model_validate(start | {"objects": objects}))]
+
+    assert reasons([comb(0, False), comb(1, True)]) == []
+    tangled = [comb(n, bool(n % 2)) for n in range(20)]
+    assert reasons(tangled) == ["The outlines on this site cross each other too often. Draw them simpler."]
+    beside = [comb(n, False) for n in range(120)]
+    for n, one in enumerate(beside):
+        one["points"] = [[x + 130 * (n - 60), y] for x, y in one["points"]]
+    assert reasons(beside) == ["The outlines on this site have 58920 corners. The limit is 50000."]
+
+
+def test_storeys_that_repeat_one_plan_are_not_tangled():
+    data = json.loads((Path(__file__).parent / "data/house.json").read_text())["scene"]
+    building = data["buildings"][0]
+    ground, building["storeys"] = json.dumps(building["storeys"][0]), []
+    for level in range(150):
+        text = ground
+        for part in set(re.findall(r'"id": "([^"]+)"', ground)):
+            text = text.replace(f'"{part}"', f'"{part}-{level}"')
+        building["storeys"].append(json.loads(text) | {"level": level})
+    assert problems(Scene.model_validate(data)) == []

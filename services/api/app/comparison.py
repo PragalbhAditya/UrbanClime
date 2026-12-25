@@ -12,11 +12,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from shapely import get_coordinates
-from shapely.affinity import affine_transform
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from app.scene import Building, Room, RoomUse, Scene, edges, footprint, outline, stretches, to_site
+from app.scene import Building, Room, RoomUse, Scene, edges, footprint, on_site, outline, stretches
 
 LIVED_IN = {
     RoomUse.BEDROOM, RoomUse.LIVING, RoomUse.KITCHEN, RoomUse.STUDY, RoomUse.OFFICE, RoomUse.CLASSROOM,
@@ -61,12 +60,6 @@ class Amounts(BaseModel):
     smallest_room: Place | None  # of those people spend time in, as are the next
     narrowest_room: Place | None
     narrowest_door: Place | None
-
-
-def on_site(building: Building, shape: Any) -> Any:
-    """A shape in the building's own axes, moved to where it stands."""
-    (ox, oy), (ax, ay), (bx, by) = (to_site(building, p) for p in ((0, 0), (1, 0), (0, 1)))
-    return affine_transform(shape, [ax - ox, bx - ox, ay - oy, by - oy, ox, oy])
 
 
 def covers(building: Building) -> Any:

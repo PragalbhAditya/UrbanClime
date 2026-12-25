@@ -14,12 +14,12 @@ from collections import defaultdict
 from collections.abc import Iterator
 from enum import StrEnum
 from itertools import pairwise
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from shapely import STRtree, box, linestrings
-from shapely.affinity import rotate, translate
+from shapely import STRtree, box, get_coordinates, linestrings
+from shapely.affinity import affine_transform, rotate, translate
 from shapely.geometry import LineString, Point, Polygon
 from shapely.validation import explain_validity
 
@@ -28,6 +28,8 @@ MAX_ROOMS = 3000
 MAX_WALLS = 20_000
 MAX_OPENINGS = 20_000
 MAX_CLOSE_PAIRS = 1_000_000
+MAX_CORNERS = 50_000
+MAX_CROSSINGS = 3_000_000  # pairs of edges whose boxes meet. At this many, merging takes about a second
 
 Id = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{8,40}$")]
 Label = Annotated[
@@ -218,6 +220,12 @@ def to_site(building: Building, point: XY) -> XY:
     )
 
 
+def on_site(building: Building, shape: Any) -> Any:
+    """A shape in the building's own axes, moved to where it stands."""
+    (ox, oy), (ax, ay), (bx, by) = (to_site(building, p) for p in ((0, 0), (1, 0), (0, 1)))
+    return affine_transform(shape, [ax - ox, bx - ox, ay - oy, by - oy, ox, oy])
+
+
 def facing_deg(building: Building, start: XY, end: XY) -> float:
     """The compass direction a wall's outer side faces, clockwise from true north."""
     (ax, ay), (bx, by) = to_site(building, start), to_site(building, end)
@@ -354,7 +362,33 @@ def problems(scene: Scene) -> list[Problem]:
     for thing in scene.objects:
         if reason := _misshapen(thing):
             say(thing, f"{thing.name or thing.kind}: {reason}")
+    if not found and (reason := _tangled(scene)):
+        found.append(Problem(object_id="", message=reason))
     return found
+
+
+def _tangled(scene: Scene) -> str | None:
+    """Merging outlines takes longer the more often they cross, without end if nobody counts."""
+    drawn = [thing for thing in scene.objects if isinstance(thing, Area | Strip)]
+    corners = sum(len(thing.points) for thing in drawn)
+    if corners > MAX_CORNERS:
+        return f"The outlines on this site have {corners} corners. The limit is {MAX_CORNERS}."
+    rings = [footprint(thing).exterior for thing in drawn]
+    rings += [
+        on_site(b, outline(room)).exterior for b in scene.buildings for s in b.storeys for room in s.rooms
+    ]
+    if not rings:
+        return None
+    ends = [get_coordinates(ring).round(3) for ring in rings]
+    edge = [np.hstack([np.minimum(e[:-1], e[1:]), np.maximum(e[:-1], e[1:])]) for e in ends]
+    # Storeys often repeat one plan. Edges in the same place count once.
+    boxes = box(*np.unique(np.vstack(edge), axis=0).T)
+    tree, close = STRtree(boxes), 0
+    for first in range(0, len(boxes), 100):
+        close += tree.query(boxes[first : first + 100]).shape[1]
+        if close > MAX_CROSSINGS:
+            return "The outlines on this site cross each other too often. Draw them simpler."
+    return None
 
 
 def _misshapen(thing: Area | Strip | Tree | Block) -> str | None:

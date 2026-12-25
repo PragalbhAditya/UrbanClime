@@ -11,8 +11,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import numpy as np
-from shapely import contains_xy, get_coordinates
-from shapely.geometry import Point
+from shapely import STRtree, contains_xy, dwithin, get_coordinates, get_parts, points, prepare
+from shapely.geometry import MultiPoint
 from shapely.ops import unary_union
 
 from app import library
@@ -277,25 +277,31 @@ def better_glass(case: Case) -> Suggestion | None:
 
 
 def turn_building(case: Case) -> Suggestion | None:
-    glass = list(_windows(case.scene))
+    glass: dict[str, list[Glass]] = {}
+    for one in _windows(case.scene):
+        glass.setdefault(one.building.id, []).append(one)
+    others = [covers(b) for b in case.scene.buildings]
+    others += [footprint(o) for o in case.scene.objects if o.kind not in GREEN | {"paving"}]
+    tree = STRtree(others)
     for index, building in enumerate(case.scene.buildings):
-        mine = [g for g in glass if g.building is building]
+        mine = glass.get(building.id, [])
         sideways = sum(g.area for g in mine if 45 < _from_sun_side(g.facing, 0) < 135)
         total = sum(g.area for g in mine)
         if sideways <= total / 2:
             continue
-        new = case.scene.model_copy(deep=True)
-        moved, before = new.buildings[index], covers(building)
+        moved, before = building.model_copy(), covers(building)
         cx, cy = before.centroid.coords[0]
         x, y = building.position
         moved.position = (round(cx - (y - cy), 4), round(cy + (x - cx), 4))
         moved.rotation_deg = (building.rotation_deg + 90 + 180) % 360 - 180
         after = covers(moved)
-        others = [covers(b) for b in case.scene.buildings if b is not building]
-        others += [footprint(o) for o in case.scene.objects if o.kind not in GREEN | {"paving"}]
-        blocked = any(after.intersection(o).area > before.intersection(o).area + 0.1 for o in others)
-        if blocked or (case.plot is not None and after.difference(case.plot).area > 0.01):
+        if case.plot is not None and after.difference(case.plot).area > 0.01:
             continue
+        near = [others[i] for i in tree.query(after) if i != index]
+        if any(after.intersection(o).area > before.intersection(o).area + 0.1 for o in near):
+            continue
+        new = case.scene.model_copy(deep=True)
+        new.buildings[index] = moved
         return Suggestion(
             key="turn_building",
             short="turned a quarter",
@@ -326,14 +332,22 @@ def plant_trees(case: Case) -> Suggestion | None:
     open_ground = green.difference(buildings)
     if case.plot is not None:
         open_ground = open_ground.intersection(case.plot)
+    # Where outlines only touch, what is left holds lines too. Those have no edge to stay away from.
+    open_ground = unary_union([part for part in get_parts(open_ground) if part.area])
     trees = [o for o in scene.objects if isinstance(o, Tree)]
     crowns = unary_union([footprint(t) for t in trees])
     if open_ground.area < 1 or crowns.intersection(open_ground).area >= 0.3 * open_ground.area:
         return None
-    in_the_way = [footprint(o).buffer(1) for o in scene.objects if o.kind not in GREEN and o.kind != "tree"]
-    in_the_way += [Point(t.position).buffer(APART_M) for t in trees]
-    room = open_ground.buffer(-1).difference(unary_union([buildings.buffer(FROM_WALL_M), *in_the_way]))
-    places = _spread(room)
+    things = [footprint(o) for o in scene.objects if o.kind not in GREEN and o.kind != "tree"]
+    places = _spread(
+        open_ground,
+        away_from=[
+            (open_ground.boundary, 1),
+            (buildings, FROM_WALL_M),
+            (unary_union(things), 1),
+            (MultiPoint([t.position for t in trees]), APART_M),
+        ],
+    )
     if not places:
         return None
     new = scene.model_copy(deep=True)
@@ -367,25 +381,28 @@ def plant_trees(case: Case) -> Suggestion | None:
     )
 
 
-def _spread(room: Any) -> list[tuple[float, float]]:
+def _spread(ground: Any, away_from: list[tuple[Any, float]]) -> list[tuple[float, float]]:
     """Places inside this ground, as far from one another as they can be."""
-    if room.is_empty:
-        return []
-    x0, y0, x1, y1 = room.bounds
+    x0, y0, x1, y1 = ground.bounds
     step = max(0.5, math.sqrt((x1 - x0) * (y1 - y0) / 10_000))
     x, y = np.meshgrid(np.arange(x0 + step / 2, x1, step), np.arange(y0 + step / 2, y1, step))
-    points = np.column_stack([x.ravel(), y.ravel()])
-    points = points[contains_xy(room, points)]
+    spots = np.column_stack([x.ravel(), y.ravel()])
+    prepare(ground)
+    spots = spots[contains_xy(ground, spots)]
+    # Growing a tangled outline takes seconds. Measuring from the places to it doesn't.
+    for thing, metres in away_from:
+        prepare(thing)
+        spots = spots[~dwithin(thing, points(spots), metres)]
     found: list[tuple[float, float]] = []
-    distance = np.full(len(points), np.inf)
-    while len(points) and len(found) < MOST_TREES:
+    distance = np.full(len(spots), np.inf)
+    while len(spots) and len(found) < MOST_TREES:
         # The first is the one nearest to the middle.
-        next_one = int(distance.argmax()) if found else int(np.hypot(*(points - points.mean(0)).T).argmin())
+        next_one = int(distance.argmax()) if found else int(np.hypot(*(spots - spots.mean(0)).T).argmin())
         if found and distance[next_one] < APART_M:
             break
-        px, py = points[next_one]
+        px, py = spots[next_one]
         found.append((round(float(px), 3), round(float(py), 3)))
-        distance = np.minimum(distance, np.hypot(*(points - points[next_one]).T))
+        distance = np.minimum(distance, np.hypot(*(spots - spots[next_one]).T))
     return found
 
 
