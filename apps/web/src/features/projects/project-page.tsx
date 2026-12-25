@@ -85,6 +85,15 @@ function Details({ project }: { project: Project }) {
       <Plot project={project} canEdit={!archived && can("edit")} />
       <Designs project={project} canEdit={!archived && can("edit")} />
       <Stations project={project} />
+      <section className="grid gap-3" aria-labelledby="city">
+        <h2 id="city">City heat</h2>
+        <div className="bg-card flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border p-5">
+          <p className="mr-auto max-w-prose">How hot the ground gets around the project and across its city, from satellite images.</p>
+          <Button asChild variant="outline">
+            <Link to={`/o/${project.organization_id}/projects/${project.id}/city`}>Open city heat</Link>
+          </Button>
+        </div>
+      </section>
       <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
         <Files project={project} canEdit={!archived && can("edit")} />
         <People project={project} canAssign={!archived && can("assign")} />

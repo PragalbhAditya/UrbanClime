@@ -10,6 +10,12 @@ server {
     # Slightly above the API's 50 MB file limit, to leave room for the form around the file.
     client_max_body_size 52m;
 
+    # Scripts and study files shrink to about a quarter. Answers with personal details are left as they are.
+    gzip on;
+    gzip_proxied any;
+    gzip_min_length 2k;
+    gzip_types text/css application/javascript text/javascript application/geo+json;
+
     # Keep these at server level: an add_header inside a location would drop all of them there.
     add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/ ${MAP_IMAGERY_ORIGIN}; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options nosniff always;

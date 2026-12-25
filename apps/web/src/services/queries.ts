@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient, queryOptions, useMutation } fro
 import { toast } from "sonner"
 import type { RoomFile, SurfaceFile } from "@/features/studio/results"
 import type { Variable } from "@/features/monitoring/stations"
+import type { CellFile, Dataset } from "@/features/city/city"
 import type { Polygon } from "@/lib/geojson"
 import { ApiError, call, http, type Schemas } from "@/services/api"
 
@@ -228,6 +229,21 @@ export const queries = {
             params: { path: { project_id, job_id, name } },
           }),
         ) as unknown as Promise<SurfaceFile | RoomFile>,
+      staleTime: Infinity,
+    }),
+  heatMaps: (project_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "heat-maps"],
+      queryFn: () => call(http.GET("/api/v1/projects/{project_id}/heat-maps", { params: { path: { project_id } } })),
+      refetchInterval: ({ state }) => (state.data?.items.some((job) => isActive(job.status)) ? 2000 : false),
+    }),
+  heatMapFile: <Name extends "dataset.json" | "cells.geojson">(project_id: string, job_id: string, name: Name) =>
+    queryOptions({
+      queryKey: ["project", project_id, "heat-map", job_id, name],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/projects/{project_id}/heat-maps/{job_id}/outputs/{name}", { params: { path: { project_id, job_id, name } } }),
+        ) as unknown as Promise<Name extends "dataset.json" ? Dataset : CellFile>,
       staleTime: Infinity,
     }),
   designSurroundings: (project_id: string, design_id: string) =>

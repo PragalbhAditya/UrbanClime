@@ -404,7 +404,13 @@ def test_place_search(person, browser, outside):
     asha = person()
     found = asha.http.get("/api/v1/geo/search", params={"q": "gandhi maidan"}).json()
     assert found["items"] == [
-        {"name": "Gandhi Maidan", "detail": "Patna, Bihar, India", "longitude": 85.145, "latitude": 25.617, "box": None}
+        {
+            "name": "Gandhi Maidan",
+            "detail": "Patna, Bihar, India",
+            "longitude": 85.145,
+            "latitude": 25.617,
+            "box": None,
+        }
     ]
     assert browser().get("/api/v1/geo/search", params={"q": "patna"}).status_code == 401
     assert asha.http.get("/api/v1/geo/search", params={"q": " "}).status_code == 422
