@@ -831,6 +831,7 @@ class SimulatedPrediction(BaseModel):
 
 
 Prediction = Annotated[EnteredPrediction | SimulatedPrediction, Field(discriminator="source")]
+StudyDate = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 1, 1))]
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
 
 
@@ -844,10 +845,10 @@ class InterventionIn(BaseModel):
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000, pattern=r"^[^\x00]*$")] = (
         ""
     )
-    before_from: date
-    works_from: date
-    works_to: date
-    after_to: date | None = None  # None: until today
+    before_from: StudyDate
+    works_from: StudyDate
+    works_to: StudyDate
+    after_to: StudyDate | None = None  # None: until today
     variable: SensorVariable = "air_temperature"
     measure: DayMeasure = "mean"
     treated: Annotated[list[uuid.UUID], Field(min_length=1, max_length=5)]
@@ -865,9 +866,9 @@ class InterventionIn(BaseModel):
             raise ValueError("The works can't end before they start.")
         if self.after_to and self.after_to <= self.works_to:
             raise ValueError("Measuring must go on after the works end.")
-        ends = self.after_to or self.works_to
-        if max(self.works_from - self.before_from, ends - self.works_to) > timedelta(days=400):
-            raise ValueError("Each period can have at most 400 days.")
+        steps = [self.before_from, self.works_from, self.works_to, self.after_to or self.works_to]
+        if any(b - a > timedelta(days=400) for a, b in zip(steps, steps[1:], strict=False)):
+            raise ValueError("The time before, the works and the time after can have at most 400 days each.")
         both = [*self.treated, *self.control]
         if len(set(both)) < len(both):
             raise ValueError("A station can't be on both sides, or on one side twice.")
@@ -897,6 +898,7 @@ class DayShift(BaseModel):
     change: float | None
     low: float | None  # the 95% interval
     high: float | None
+    drift: float | None  # how far two untouched places move apart by themselves, if that is known
 
 
 class PlaceboOut(BaseModel):
@@ -944,7 +946,7 @@ class FinanceOut(BaseModel):
 
 
 class VerificationOut(BaseModel):
-    verdict: Literal["too_few_days", "no_control", "already_moving", "unclear", "clear"]
+    verdict: Literal["too_few_days", "no_control", "already_moving", "unclear", "small", "clear"]
     variable: SensorVariable
     unit: str
     zone: str

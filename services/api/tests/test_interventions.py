@@ -155,6 +155,25 @@ def test_no_change_is_called_unclear_and_says_what_could_have_been_missed(study)
     assert main["low"] < 0 < main["high"]
 
 
+def test_a_change_no_larger_than_places_drift_by_themselves_is_not_called_clear(study):
+    """Between airports where nothing was built, the difference moves by up to 0.7 °C all the same."""
+    found = study.result(
+        [study.station("Yard", -0.5, noise=0.05, seed=1)], [study.station("Street", noise=0.05, seed=2)]
+    )
+    assert found["measures"][0]["high"] < 0  # it does stand out from day to day
+    assert found["verdict"] == "small"
+    assert found["measures"][0]["drift"] == 0.7
+
+
+def test_a_drift_that_was_never_looked_up_is_admitted(study, db):
+    pair = [study.station("Yard", -1.5)], [study.station("Street")]
+    db.execute(update(sensor_readings).values(variable="surface_temperature"))
+    db.commit()
+    found = study.result(*pair, variable="surface_temperature")
+    assert found["verdict"] == "clear" and found["measures"][0]["drift"] is None
+    assert any("surface temperature" in w and "drift" in w for w in found["warnings"])
+
+
 def test_without_a_control_the_change_is_never_called_an_effect(study):
     found = study.result([study.station("Yard", -1.5)])
     assert found["verdict"] == "no_control"
@@ -292,6 +311,7 @@ def test_a_prediction_can_come_from_two_simulations_of_the_same_room(study, two_
     assert found["predicted"]["change"] == -2.5
     assert "EnergyPlus" in found["predicted"]["source"] and "Hall" in found["predicted"]["source"]
     assert found["measures"][0]["change"] == pytest.approx(-1, abs=0.3)  # what was measured
+    assert found["measures"][0]["drift"] is None  # airports say nothing about rooms
 
     def refused(**changes):
         response = study.http.post(study.base, json=study.body(*pair, **{"prediction": two_years, **changes}))
@@ -345,6 +365,9 @@ def test_interventions_are_listed_changed_and_deleted(study, db):
         ({"works_to": "2026-03-30"}, "end before they start"),
         ({"after_to": "2026-04-03"}, "after the works"),
         ({"before_from": "2024-01-01"}, "400 days"),
+        ({"works_to": "2028-04-03", "after_to": "2028-05-01"}, "400 days"),
+        ({"before_from": "0001-01-01", "works_from": "0001-02-01"}, "greater than or equal"),
+        ({"works_to": "9999-12-31", "after_to": None}, "less than or equal"),
         ({"treated": []}, "at least 1"),
         ({"kind": "wishful_thinking"}, "Input should be"),
         ({"prediction": {"source": "entered", "change": -2, "basis": " "}}, "at least 1"),

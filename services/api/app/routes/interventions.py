@@ -205,6 +205,8 @@ def result(project_id: uuid.UUID, intervention_id: uuid.UUID, db: Db, user: Curr
         chosen = values[side][:, counted & when]
         return _rounded(chosen.mean()) if chosen.size else None
 
+    outdoors = devices[0].placement == Placement.OUTDOORS
+    drift = verification.DRIFT.get(row.variable, {}) if outdoors else {}
     measures, shifts = [], {}
     for name in sorted(verification.MEASURES, key=lambda m: m != row.measure):
         values = found[name]
@@ -221,6 +223,7 @@ def result(project_id: uuid.UUID, intervention_id: uuid.UUID, db: Db, user: Curr
                 control_after=average(values, ~treated, after),
                 change=_rounded(plain), low=_rounded(shift.low if shift else None),
                 high=_rounded(shift.high if shift else None),
+                drift=drift.get(name),
             )
         )  # fmt: skip
 
@@ -237,8 +240,9 @@ def result(project_id: uuid.UUID, intervention_id: uuid.UUID, db: Db, user: Curr
         "too_few_days" if not enough
         else "no_control" if not controlled
         else "already_moving" if placebo and placebo.clear
-        else "clear" if shift and shift.clear
-        else "unclear"
+        else "unclear" if not shift or not shift.clear
+        else "small" if abs(shift.change) < drift.get(row.measure, 0)
+        else "clear"
     )  # fmt: skip
 
     measured = [d for d, whole in zip(dates, counted & after, strict=True) if whole]
@@ -360,6 +364,13 @@ def _warnings(
         )
     ).all()  # fmt: skip
     found = []
+    indoors = stations[0].device.placement == Placement.INDOORS
+    if indoors or row.variable not in verification.DRIFT:
+        found.append(
+            f"How far two untouched {'rooms' if indoors else 'places'} drift apart in "
+            f"{monitoring.VARIABLES[row.variable].title} hasn't been looked up, so a small change "
+            "here may be nothing but that."
+        )
     for station in stations:
         device = station.device
         if device.id in corrected:
