@@ -13,6 +13,7 @@ Browser (React) ──HTTPS──> nginx ──/api──> FastAPI ──> Postg
 Browser ──signed link, minutes only──> S3-compatible storage
 Stations ──HTTPS, key in a header──> nginx ──/api/v1/readings──> FastAPI
 Simulation workers, one per engine ──files in, files out──> storage + job records
+On a server: Caddy in front, for HTTPS. A backup service copies the database and the storage every night.
 ```
 
 ## Rules that hold in every phase
@@ -75,7 +76,10 @@ That is why daylight drives Radiance from our own exporter instead of through Ho
 | Opaque session cookie, not JWT | Immediate revocation, nothing readable by scripts | Third parties need API access |
 | Synchronous SQLAlchemy | Storage and mail clients are synchronous too | Request threads become a bottleneck |
 | Official `postgres:18` plus the PostGIS package | The official PostGIS image has no arm64 build | It gains one |
-| SeaweedFS for local storage | Any S3 service works through configuration | Choosing production hosting |
+| SeaweedFS for storage | Any S3 service works through configuration | One server isn't enough |
+| One server with Docker Compose | The same files run everywhere, and one person can look after it | One server isn't enough, or an hour's outage costs too much |
+| Reports are set by Typst (Apache-2.0) | A small program without a browser, and the same input gives the same file | |
+| No online payment | Needs the owner's account with a provider. Plans and hand-written records work without | There is one |
 | Every saved plot is a new revision | Simulations must be traceable to the exact outline | Never |
 | MapLibre with Terra Draw | Open source, no map account needed | |
 | A design is one JSON document, never a mesh | Every engine needs rooms and walls, not triangles | Files pass 5 MB |

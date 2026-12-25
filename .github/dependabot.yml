@@ -1,0 +1,22 @@
+# Proposes updates once a week, one pull request for each part, so that security fixes aren't missed.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directories: [/services/api, /services/solweig]
+    schedule: {interval: weekly}
+    groups: {all: {patterns: ["*"]}}
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: {interval: weekly}
+    groups: {all: {patterns: ["*"]}}
+  - package-ecosystem: docker
+    directories: [/infrastructure/docker, /infrastructure/docker/db]
+    schedule: {interval: weekly}
+    groups: {all: {patterns: ["*"]}}
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: {interval: weekly}
+    groups: {all: {patterns: ["*"]}}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}

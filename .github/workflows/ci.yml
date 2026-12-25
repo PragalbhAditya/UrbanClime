@@ -38,6 +38,14 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # The stack as a server runs it: https, private downloads, error mails, and a backup that is really restored
+  production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --frozen --project services/api python infrastructure/check_production.py
+
   e2e:
     runs-on: ubuntu-latest
     steps:

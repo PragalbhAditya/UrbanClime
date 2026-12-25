@@ -1,13 +1,14 @@
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV = Path(__file__).resolve().parents[3] / ".env" if len(Path(__file__).resolve().parents) > 3 else None
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore")
+    model_config = SettingsConfigDict(env_file=ROOT_ENV, extra="ignore", hide_input_in_errors=True)
 
     environment: Literal["development", "production"] = "production"
     web_origin: str
@@ -28,6 +29,7 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = True
     mail_from: str
+    error_emails_to: str = ""  # who hears when something breaks, separated by commas
 
     # Open data services. Each can be replaced by your own server without changing code.
     external_user_agent: str = "climate-design-app/0.1"
@@ -51,6 +53,17 @@ class Settings(BaseSettings):
     signups_per_hour: int = 20  # from one address
     max_upload_bytes: int = 50 * 1024 * 1024
     download_link_seconds: int = 300
+
+    @model_validator(mode="after")
+    def safe_in_production(self) -> Self:
+        if self.environment == "production":
+            for name in ("web_origin", "s3_public_url"):
+                if not getattr(self, name).startswith("https://"):
+                    raise ValueError(f"{name.upper()} has to start with https:// in production.")
+            for name in ("database_url", "s3_access_key", "s3_secret_key"):
+                if "urbanclime-dev" in getattr(self, name):
+                    raise ValueError(f"{name.upper()} still holds a password from .env.example.")
+        return self
 
 
 settings = Settings()  # type: ignore[call-arg]  # values come from the environment

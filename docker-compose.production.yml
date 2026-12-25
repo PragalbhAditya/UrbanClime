@@ -1,0 +1,113 @@
+# UrbanClime on a server, on top of docker-compose.yml. See docs/deployment.md.
+# .env sets COMPOSE_FILE to both files, so every command stays "docker compose ...".
+
+x-settings: &settings
+  ENVIRONMENT: production
+  WEB_ORIGIN: https://${DOMAIN:?copy .env.production.example to .env first}
+  S3_PUBLIC_URL: https://files.${DOMAIN}
+  SMTP_HOST: ${SMTP_HOST:?}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+  MAIL_FROM: ${MAIL_FROM:?}
+  ERROR_EMAILS_TO: ${ERROR_EMAILS_TO:?}
+
+x-kept: &kept  # comes back after a crash or a restart of the server, and its log can't fill the disk
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}
+
+x-worker: &worker
+  <<: *kept
+  environment: *settings
+
+services:
+  # The only door to the outside
+  https:
+    <<: *kept
+    image: caddy:2.11-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      S3_BUCKET: ${S3_BUCKET:-urbanclime}
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - https-data:/data
+    read_only: true
+    tmpfs: [/config]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [web]
+
+  web:
+    <<: *kept
+    ports: !reset []
+    environment:
+      TRUSTED_PROXY: 0.0.0.0/0  # only the https service can reach it, and that sets the visitor's address itself
+
+  db: {<<: *kept, ports: !reset []}
+  redis: {<<: *kept, ports: !reset []}
+  cache: {<<: *kept, ports: !reset []}
+  storage: {<<: *kept, ports: !reset []}
+  mail: {profiles: [local-mail]}  # it only shows mail. A server sends real mail through SMTP_HOST
+
+  api:
+    <<: *kept
+    environment: *settings
+    depends_on: !override
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      cache: {condition: service_healthy}
+      storage: {condition: service_healthy}
+
+  worker-solar: *worker
+  worker-daylight: *worker
+  worker-energy: *worker
+  worker-outdoor: *worker
+  worker-city: *worker
+  worker-report: *worker
+
+  backup:
+    <<: *kept
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backup.Dockerfile
+    environment:
+      PGHOST: db
+      PGUSER: urbanclime
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: urbanclime
+      S3_ENDPOINT_URL: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET: ${S3_BUCKET:-urbanclime}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      BACKUP_AT: ${BACKUP_AT:-20:30}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM}
+      ERROR_EMAILS_TO: ${ERROR_EMAILS_TO}
+    env_file: [{path: .env.backup, required: false}]  # where to keep a second copy: see docs/deployment.md
+    volumes: ["${BACKUP_FOLDER:-./backups}:/backups"]
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db: {condition: service_healthy}
+      storage: {condition: service_healthy}
+      api: {condition: service_healthy}
+    healthcheck:  # unhealthy when no copy has worked for 26 hours, counted from the start on the first day
+      test: test -n "$$(find /tmp/started /backups/last-success -mmin -1560)"
+      interval: 10m
+      start_period: 1m
+      start_interval: 2s
+
+volumes:
+  https-data:

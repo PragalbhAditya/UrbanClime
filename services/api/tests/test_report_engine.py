@@ -298,7 +298,11 @@ def test_better_worse_and_the_same(tmp_path):
         ([[], ["0"]], "Option A is at least as good as every other design on each"),
         ([[], []], "no design is best on everything"),
         ([None, None], "can't be ranked yet"),
-        ([[], [], ["0"]], "Option A and Option B each do better on something"),
+        (
+            [[], [], ["0"]],
+            "Option A and Option B each do better on something. For each of the others, one of these is at "
+            "least as good on every goal and better on some.",
+        ),
     ],
 )
 def test_which_design_is_best(tmp_path, beaten, expected):

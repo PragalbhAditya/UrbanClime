@@ -8,6 +8,7 @@ from rq import Queue, Worker
 from rq.job import Job
 from sqlalchemy import select, update
 
+from app import alerts
 from app.config import settings
 from app.db import SessionLocal
 from app.db import engine as database
@@ -57,5 +58,6 @@ class EngineWorker(Worker):
 
 
 if __name__ == "__main__":
+    alerts.watch(wait=True)
     connection = Redis.from_url(settings.redis_url)
     EngineWorker([Queue(Engine(sys.argv[1]).value, connection=connection)], connection=connection).work()

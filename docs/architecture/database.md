@@ -61,11 +61,15 @@ schema never contains tables nothing writes to.
 What the stations show isn't stored. It is worked out from the readings each time, so it is never older than they are. A city heat study is a row in `simulation_jobs` without a design, and its
 rasters are `simulation_outputs` in storage, so the planned `raster_datasets` wasn't needed.
 
-## Planned
+## Phase 12 (built)
 
-| Phase | Tables |
+| Table | Purpose |
 |---|---|
-| 12 | `reports`, `subscriptions`, `billing_records` |
+| `plans` | What the platform offers: price, and how many people, projects, simulations a month and megabytes it includes. Empty means no limit. At most one is for everyone without a plan |
+| `subscriptions` | An organization's plan, its last day, and the plan it asks for |
+| `billing_records` | An invoice or a payment that was made elsewhere. Never changed or erased, only marked void with a reason |
+
+A report is a row in `simulation_jobs` too, with its PDF and data as `simulation_outputs`, so the planned `reports` table wasn't needed.
 
 The spec lists buildings, floors, rooms, walls, openings, trees, roads, parking, gardens and pools as
 separate entities. They will be typed objects inside a design revision, each with its own ID and

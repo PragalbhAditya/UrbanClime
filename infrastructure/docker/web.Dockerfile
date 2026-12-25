@@ -7,6 +7,6 @@ COPY apps/web ./
 RUN pnpm build
 
 FROM nginx:1.30-alpine
-ENV MAP_IMAGERY_ORIGIN="" NGINX_ENVSUBST_FILTER="^MAP_"
+ENV MAP_IMAGERY_ORIGIN="" TRUSTED_PROXY=127.0.0.1 NGINX_ENVSUBST_FILTER="^(MAP|TRUSTED)_"
 COPY infrastructure/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/dist /usr/share/nginx/html

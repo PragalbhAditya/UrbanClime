@@ -5,6 +5,11 @@ server {
     listen 80;
     access_log /var/log/nginx/access.log private;
     server_tokens off;
+
+    # Behind another proxy, the visitor's address comes from that proxy, and only from there.
+    set_real_ip_from ${TRUSTED_PROXY};
+    real_ip_header X-Forwarded-For;
+
     root /usr/share/nginx/html;
 
     # Slightly above the API's 50 MB file limit, to leave room for the form around the file.

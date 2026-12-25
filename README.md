@@ -6,7 +6,8 @@ Working now: accounts, organizations with roles, projects, file storage, a site 
 bringing in their surroundings, a 3D studio for designing buildings and the site around them, sun and shadow studies, and
 daylight in rooms for one moment or a whole year, heat in rooms through a year, heat outdoors through a day, stations that
 measure on site, a page that compares designs simulated under the same conditions and suggests what to try next, maps of
-how hot the ground of a city gets, and checks of whether trees, roofs or shades that were really built cooled the place.
+how hot the ground of a city gets, checks of whether trees, roofs or shades that were really built cooled the place,
+reports as a PDF with the data behind them, and plans with limits for customers.
 [docs/status.md](docs/status.md) shows what works and
 [docs/product-spec.md](docs/product-spec.md) holds the full specification.
 
@@ -47,6 +48,7 @@ uv sync --project ../solweig                  # once: installs SOLWEIG, which is
 ENGINE_SOLWEIG=$PWD/../solweig uv run python -m worker outdoor      # in a fifth: runs outdoor simulations
 
 uv run python -m worker city                  # in a sixth: runs city heat studies, with open data from the internet
+uv run python -m worker report                # in a seventh: writes reports
 
 cd apps/web                                   # in another terminal
 pnpm install
@@ -80,12 +82,14 @@ pnpm e2e                      # against the full stack on port 8080
 | Make someone a platform administrator | `uv run python -m app.cli grant-platform-admin person@example.com` |
 | Stop, keeping data | `docker compose down` |
 
-## Before putting this online
+## Put it on a server
 
-Set `ENVIRONMENT=production`, an `https://` `WEB_ORIGIN`, new passwords and keys, and a real SMTP server.
-HTTPS termination and database backups are not set up yet. If another proxy sits in front of nginx, set up
-nginx's `real_ip` module for it. Otherwise all visitors share one address and one set of rate limits.
-Replace the free [map services](docs/architecture/overview.md#open-data) with your own.
+[docs/deployment.md](docs/deployment.md) has the steps: HTTPS, email, backups that are tested every night, how to restore one, plans for customers.
+To try all of that on your own computer, with ports 80 and 443 free:
+
+```sh
+uv run --project services/api python infrastructure/check_production.py
+```
 
 ## Documentation
 
@@ -97,4 +101,6 @@ Replace the free [map services](docs/architecture/overview.md#open-data) with yo
 [hours of direct sun](docs/scientific-methodology/direct-sun.md),
 [daylight](docs/scientific-methodology/daylight.md), [heat in rooms](docs/scientific-methodology/indoor-heat.md),
 [heat outdoors](docs/scientific-methodology/outdoor-heat.md), [weather](docs/scientific-methodology/weather.md),
-[measurements](docs/scientific-methodology/measurements.md), [comparing designs](docs/scientific-methodology/comparing-designs.md), [the station's software](firmware/station/README.md)
+[measurements](docs/scientific-methodology/measurements.md), [comparing designs](docs/scientific-methodology/comparing-designs.md),
+[heat across a city](docs/scientific-methodology/city-heat.md), [interventions](docs/scientific-methodology/interventions.md),
+[reports](docs/scientific-methodology/reports.md), [the station's software](firmware/station/README.md)

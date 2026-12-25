@@ -28,7 +28,14 @@ Levels: **Not started**, **In progress**, **Implemented**, **Tested** (automated
 | 10 | Automatic optimisation (NSGA-II) | Not started | Not started | Not started |
 | 11 | Heat across a city | Tested | Tested with real images of Patna | Pattern agrees with NASA's MODIS (MOD21, r = 0.86). The level is less certain. No thermometers on the ground |
 | 11 | Checking interventions | Tested | Tested with made-up readings | False alarms measured with simulated days and between airports. No real intervention checked yet |
-| 12 | Reports and billing | Not started | Not started | n/a |
+| 12 | Reports (PDF and data) | Tested | Tested | Repeats the studies above and says how far each was checked |
+| 12 | Plans, limits, records of payments | Tested | Tested | n/a |
+| 12 | Online payment | Not started | Not started, needs an account with a payment provider | n/a |
+| 12 | HTTPS, backups, error mails | n/a | Tested on one computer, including a restore after losing everything. Never on a public server | n/a |
+
+Phase 12 gaps: nobody can pay online, and what is listed isn't a tax invoice. UrbanClime hasn't run on a public server yet. There is no
+privacy policy and there are no terms of use. Errors in a visitor's browser aren't reported. Drawings in reports are plans and side views, without
+perspective. See [reports](scientific-methodology/reports.md) and [putting it on a server](deployment.md).
 
 Phase 11 gaps: a city study shows surfaces, not air, on clear mornings at one time of day. Its residents are modelled and its land cover is of 2021. It isn't
 an assessment of risk to health. The area is chosen by searching or clicking and by its size, not by drawing. The terms of the service that Landsat is read from couldn't be read and
@@ -72,5 +79,4 @@ guessing. Ground heights come from a 30 m terrain model, too coarse for the slop
 drawn on the map are not a land survey. The satellite layer is off until a provider licensed for commercial use
 is configured. KML, Shapefile and CAD plots can't be imported yet, only GeoJSON.
 
-Phase 1 gaps: platform administration has an API but no screen, long lists of files and people aren't split
-into pages, and real email delivery, HTTPS hosting and database backups aren't set up.
+Phase 1 gaps: long lists of files and people aren't split into pages.

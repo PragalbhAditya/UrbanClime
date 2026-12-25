@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
+from app import alerts
 from app.config import settings
 from app.routes import (
     auth,
@@ -33,6 +34,7 @@ from app.routes import (
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx2").setLevel(logging.WARNING)  # it logs what people search for
+alerts.watch()
 log = logging.getLogger("urbanclime.http")
 
 development = settings.environment == "development"

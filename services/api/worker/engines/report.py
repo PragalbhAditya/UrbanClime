@@ -404,7 +404,8 @@ def verdict(given: Given) -> str:
         text = "no design is best on everything. Each is better on something, so the choice depends on "
         return f"{aims}{text}what matters most."
     return (
-        f"{aims}{listed(standing)} each do better on something. The other designs are beaten on every count."
+        f"{aims}{listed(standing)} each do better on something. For each of the others, one of these is at "
+        "least as good on every goal and better on some."
     )
 
 

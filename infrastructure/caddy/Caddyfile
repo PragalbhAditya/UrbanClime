@@ -1,0 +1,26 @@
+# HTTPS for both addresses. Caddy gets and renews the certificates by itself.
+(strict) {
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+{$DOMAIN} {
+	import strict
+	reverse_proxy web:80
+}
+
+# Only downloads through links the app has signed. The rest of the storage isn't reachable from outside.
+files.{$DOMAIN} {
+	import strict
+	header X-Content-Type-Options nosniff
+	@signed {
+		method GET
+		path /{$S3_BUCKET}/*
+		query X-Amz-Signature=*
+	}
+	handle @signed {
+		reverse_proxy storage:8333
+	}
+	handle {
+		respond 404
+	}
+}
