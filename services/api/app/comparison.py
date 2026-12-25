@@ -283,9 +283,34 @@ MEASURES = [
     Measure("wall_sun_h", "Direct sun on outside walls", "h a day", None, "solar"),
     Measure("roof_sun_h", "Direct sun on roofs", "h a day", None, "solar"),
     Measure("build_cost", "Construction cost", "money", "less"),
-    Measure("upkeep_cost", "Upkeep, where you gave a price", "money a year", "less"),
+    Measure("upkeep_cost", "Upkeep, where a price is given", "money a year", "less"),
     Measure("running_cost", "Electricity bill", "money a year", "less", "energy"),
 ]
+# What a study is asked, in words
+SETTINGS = {
+    "weather_id": "weather",
+    "hours": "hours rooms are used",
+    "closed": "days closed",
+    "hvac_hours": "hours of heating and cooling",
+    "cooling_cop": "efficiency of cooling",
+    "heating_cop": "efficiency of heating",
+    "windows_ach": "opening of windows",
+    "too_hot_c": "what counts as too hot",
+    "terrain": "terrain",
+    "ground_reflectance": "light reflected by the ground",
+    "include_surroundings": "whether surroundings are included",
+    "dates": "dates",
+    "date": "date",
+    "step_minutes": "time step",
+    "cell_m": "spacing of points",
+    "ground_margin_m": "ground around the plot",
+    "other_ground": "ground where nothing is drawn",
+    "plane_m": "height of the points",
+    "quality": "quality",
+    "reflectance": "light reflected by surfaces",
+    "occupied_from": "start of the working day",
+    "occupied_to": "end of the working day",
+}
 USUAL_GOALS = ["electricity_kwh_m2", "hot_hours", "enough_daylight", "strong_heat_h", "build_cost"]
 Values = dict[str, float | None]
 

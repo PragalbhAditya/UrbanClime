@@ -314,6 +314,7 @@ class DashboardOut(BaseModel):
     stations_online: int
     pending_invitations: int | None  # None when your role can't see invitations
     recent_projects: list[ProjectOut]
+    recent_reports: list["RecentReportOut"]
     recent_activity: list[ActivityOut]
 
 
@@ -970,6 +971,49 @@ class HeatMapOut(JobOut):
 
 class HeatMapsOut(Page[HeatMapOut]):
     working: bool  # whether a worker for them is running
+
+
+# Reports
+
+ReportPart = Literal["site", "architecture", "climate", "comparison"]
+
+
+class ReportIn(BaseModel):
+    """What to write about. The first design is the main one."""
+
+    title: Name
+    prepared_for: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=120, pattern=r"^[^\x00-\x1f\x7f]*$")
+    ] = ""
+    introduction: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^[^\x00]*$")
+    ] = ""
+    design_ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=6)]
+    parts: Annotated[list[ReportPart], Field(min_length=1, max_length=4)] = [
+        "site", "architecture", "climate", "comparison",
+    ]  # fmt: skip
+
+    @model_validator(mode="after")
+    def each_once(self) -> Self:
+        if len(set(self.design_ids)) != len(self.design_ids) or len(set(self.parts)) != len(self.parts):
+            raise ValueError("Choose each design and each part once.")
+        return self
+
+
+class ReportOut(JobOut):
+    title: str
+
+
+class ReportsOut(Page[ReportOut]):
+    working: bool  # whether the worker that writes them is running
+
+
+class RecentReportOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    project_name: str
+    title: str
+    finished_at: datetime
 
 
 # Comparing designs

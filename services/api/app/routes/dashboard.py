@@ -20,10 +20,21 @@ from app.models import (
     utcnow,
 )
 from app.routes.organizations import describe
-from app.schemas import ActivityOut, DashboardOut, ProjectOut
+from app.routes.simulations import ELSEWHERE
+from app.schemas import ActivityOut, DashboardOut, ProjectOut, RecentReportOut
 
 router = APIRouter(tags=["dashboard"])
-ABOUT_PROJECTS = ("project", "file", "design", "library", "simulation", "heat_map", "device", "intervention")
+ABOUT_PROJECTS = (
+    "project",
+    "file",
+    "design",
+    "library",
+    "simulation",
+    "heat_map",
+    "device",
+    "intervention",
+    "report",
+)
 
 
 @router.get("/organizations/{organization_id}/dashboard")
@@ -42,7 +53,7 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
         select(func.count()).where(
             SimulationJob.project_id.in_(select(visible.c.id)),
             SimulationJob.status == JobStatus.COMPLETED,
-            SimulationJob.engine != Engine.CITY,  # satellite images aren't a simulation
+            SimulationJob.engine.not_in(ELSEWHERE),
         )
     )
     silent_after = func.make_interval(0, 0, 0, 0, 0, 0, 3 * Device.interval_s + 60)
@@ -79,6 +90,13 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
         .order_by(Project.updated_at.desc(), Project.id.desc())
         .limit(5)
     )
+    reports = db.execute(
+        select(SimulationJob, visible.c.name)
+        .join(visible, visible.c.id == SimulationJob.project_id)
+        .where(SimulationJob.engine == Engine.REPORT, SimulationJob.status == JobStatus.COMPLETED)
+        .order_by(SimulationJob.finished_at.desc(), SimulationJob.id.desc())
+        .limit(5)
+    ).all()
     events = db.scalars(
         activity.options(joinedload(AuditLog.user))
         .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
@@ -95,6 +113,17 @@ def dashboard(organization_id: uuid.UUID, db: Db, user: CurrentUser) -> Dashboar
         stations_online=online,
         pending_invitations=pending,
         recent_projects=[ProjectOut.model_validate(p) for p in recent],
+        recent_reports=[
+            RecentReportOut(
+                id=job.id,
+                project_id=job.project_id,
+                project_name=name,
+                title=job.settings["title"],
+                finished_at=job.finished_at,
+            )
+            for job, name in reports
+            if job.finished_at
+        ],
         recent_activity=[
             ActivityOut(
                 id=e.id,

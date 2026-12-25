@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 POLL_S = 0.5
 TIME_LIMIT_S = {engine.value: seconds for engine, seconds in LIMITS.items()}
 TYPES = {".json": "application/json", ".csv": "text/csv", ".png": "image/png", ".jpg": "image/jpeg"}
+TYPES |= {".pdf": "application/pdf", ".zip": "application/zip"}
 
 
 class Failed(Exception):
@@ -96,6 +97,8 @@ def run(job_id: str) -> None:
             (given / "input.json").write_bytes(content)
             if weather := json.loads(content).get("weather"):
                 (given / "weather.epw").write_bytes(_checked(weather["key"], weather["sha256"]))
+            for name, file in json.loads(content).get("files", {}).items():
+                (given / name).write_bytes(_checked(file["key"], file["sha256"]))
             _watch(id, job.engine.value, given, out)
             _keep(id, out)
         log.info("job=%s completed", id)

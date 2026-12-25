@@ -52,13 +52,13 @@ def create(project_id: uuid.UUID, body: HeatMapIn, db: Db, user: CurrentUser) ->
 @router.get("/{job_id}")
 def read(project_id: uuid.UUID, job_id: uuid.UUID, db: Db, user: CurrentUser) -> HeatMapOut:
     require_project(db, user, project_id, Action.VIEW)
-    return _describe(find_job(db, project_id, job_id, of_city=True))
+    return _describe(find_job(db, project_id, job_id, Engine.CITY))
 
 
 @router.post("/{job_id}/cancel")
 def cancel(project_id: uuid.UUID, job_id: uuid.UUID, db: Db, user: CurrentUser) -> HeatMapOut:
     require_project(db, user, project_id, Action.SIMULATE)
-    return _describe(stop(db, find_job(db, project_id, job_id, of_city=True)))
+    return _describe(stop(db, find_job(db, project_id, job_id, Engine.CITY)))
 
 
 @router.post("/{job_id}/retry", status_code=201)
@@ -66,7 +66,7 @@ def retry(project_id: uuid.UUID, job_id: uuid.UUID, db: Db, user: CurrentUser) -
     project, _ = require_project(db, user, project_id, Action.SIMULATE)
     require_active(project)
     limit(f"heat-map:{user.id}", MOST_AN_HOUR, 3600)
-    return _describe(repeat(db, project, find_job(db, project_id, job_id, of_city=True), user))
+    return _describe(repeat(db, project, find_job(db, project_id, job_id, Engine.CITY), user))
 
 
 @router.get("/{job_id}/outputs/{name}", response_class=StreamingResponse)
@@ -74,4 +74,4 @@ def output(
     project_id: uuid.UUID, job_id: uuid.UUID, name: OutputName, db: Db, user: CurrentUser
 ) -> StreamingResponse:
     require_project(db, user, project_id, Action.VIEW)
-    return send(find_job(db, project_id, job_id, of_city=True), name)
+    return send(find_job(db, project_id, job_id, Engine.CITY), name)

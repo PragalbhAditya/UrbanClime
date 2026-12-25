@@ -340,6 +340,7 @@ def test_people_can_see_whether_an_engine_is_running(studio, monkeypatch):
         "energy": False,
         "outdoor": False,
         "city": False,
+        "report": False,
     }
     monkeypatch.setattr("app.jobs.Worker.count", lambda **k: 1)
     assert set(asha.http.get(url(campus)).json()["engines"].values()) == {True}

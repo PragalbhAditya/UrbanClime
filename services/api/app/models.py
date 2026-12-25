@@ -494,7 +494,8 @@ class Engine(StrEnum):
     DAYLIGHT = "daylight"
     ENERGY = "energy"
     OUTDOOR = "outdoor"
-    CITY = "city"  # the only one that needs no design
+    CITY = "city"  # satellite images of an area, without a design
+    REPORT = "report"  # not a simulation: it writes down what the others found
 
 
 class JobStatus(StrEnum):
@@ -534,7 +535,7 @@ class SimulationJob(Base):
     __tablename__ = "simulation_jobs"
     __table_args__ = (
         Index("ix_simulation_jobs_project_id_created_at", "project_id", "created_at"),
-        CheckConstraint("(engine = 'CITY') = (design_revision_id IS NULL)", name="design"),
+        CheckConstraint("(engine IN ('CITY', 'REPORT')) = (design_revision_id IS NULL)", name="design"),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))

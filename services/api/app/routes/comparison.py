@@ -13,6 +13,7 @@ from app.auth.sessions import CurrentUser
 from app.comparison import (
     MEASURES,
     READ,
+    SETTINGS,
     USUAL_GOALS,
     ComparisonSettings,
     amounts,
@@ -29,6 +30,7 @@ from app.models import (
     DesignRevision,
     Engine,
     JobStatus,
+    Project,
     SimulationJob,
     Validation,
     WeatherDataset,
@@ -61,30 +63,6 @@ STUDIES: dict[StudyName, tuple[Engine, str]] = {
     "outdoor": (Engine.OUTDOOR, "Heat outdoors"),
     "solar": (Engine.SOLAR, "Sun and shadows"),
 }
-SETTINGS = {
-    "weather_id": "weather",
-    "hours": "hours rooms are used",
-    "closed": "days closed",
-    "hvac_hours": "hours of heating and cooling",
-    "cooling_cop": "efficiency of cooling",
-    "heating_cop": "efficiency of heating",
-    "windows_ach": "opening of windows",
-    "too_hot_c": "what counts as too hot",
-    "terrain": "terrain",
-    "ground_reflectance": "light reflected by the ground",
-    "include_surroundings": "whether surroundings are included",
-    "dates": "dates",
-    "date": "date",
-    "step_minutes": "time step",
-    "cell_m": "spacing of points",
-    "ground_margin_m": "ground around the plot",
-    "other_ground": "ground where nothing is drawn",
-    "plane_m": "height of the points",
-    "quality": "quality",
-    "reflectance": "light reflected by surfaces",
-    "occupied_from": "start of the working day",
-    "occupied_to": "end of the working day",
-}
 
 
 @router.get("")
@@ -99,10 +77,16 @@ def compare(
     limit(f"compare-designs:{user.id}", 60, 60)
     if len(set(design)) != len(design):
         raise HTTPException(422, "Choose each design once.")
+    return compared(db, project, [find_design(db, project_id, id) for id in design], goal)
+
+
+def compared(
+    db: Session, project: Project, found: list[Design], goal: list[str] | None = None
+) -> DesignsComparedOut:
+    project_id = project.id
     can_be_goals = {m.key: m for m in MEASURES if m.better}
     if any(key not in can_be_goals for key in goal or []):
         raise HTTPException(422, "One of these goals isn't known, or more of it isn't always better.")
-    found = [find_design(db, project_id, id) for id in design]
     revisions = [latest_revision(db, d.id) for d in found]
     scenes = [Scene.model_validate(r.scene) for r in revisions]
     settings = ComparisonSettings.model_validate(project.comparison)

@@ -38,6 +38,7 @@ ignore = ["B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+"worker/engines/report_words.py" = ["E501"]  # sentences
 
 [[tool.mypy.overrides]]
 module = ["pvlib.*", "pyradiance.*", "rasterio.*"]
@@ -55,6 +56,7 @@ dev = [
     "boto3-stubs>=1.45.8",
     "mypy>=2.5.0",
     "pandas-stubs>=3.1.2.261202",
+    "pypdf>=7.4.2",
     "pyproj>=3.8.0",
     "pytest>=9.2.0",
     "pytest-xdist>=3.9.0",
@@ -66,6 +68,11 @@ energy = [  # EnergyPlus itself is a program, not a package: see infrastructure/
     "pvlib>=0.16.2",
 ]
 outdoor = []  # SOLWEIG is a program of its own: see services/solweig
+report = [
+    "pillow>=13.0.0",
+    "pvlib>=0.16.2",
+    "typst>=0.15.2",
+]
 solar = [
     "pvlib>=0.16.2",
 ]

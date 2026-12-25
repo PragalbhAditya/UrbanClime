@@ -35,6 +35,8 @@ from app.schemas import JobOut, OutputOut, SimulationIn, SimulationOut, Simulati
 router = APIRouter(prefix="/projects/{project_id}/simulations", tags=["simulations"])
 log = logging.getLogger("urbanclime.simulations")
 MAX_ACTIVE = 10  # waiting or running, per organization
+# These jobs have no design. They live at their own address and are never found at another.
+ELSEWHERE = {Engine.CITY: "Study", Engine.REPORT: "Report"}
 TYPES = {
     "json": "application/json",
     "geojson": "application/geo+json",
@@ -77,12 +79,12 @@ def _describe(db: Session, found: list[SimulationJob]) -> list[SimulationOut]:
 
 
 def find_job(
-    db: Session, project_id: uuid.UUID, job_id: uuid.UUID, *, of_city: bool = False
+    db: Session, project_id: uuid.UUID, job_id: uuid.UUID, kind: Engine | None = None
 ) -> SimulationJob:
-    """Studies of a city have no design. They live at their own address and are never found at the other."""
+    """`kind` is for the jobs that aren't simulations of a design."""
     job = db.scalar(JOB.where(SimulationJob.id == job_id, SimulationJob.project_id == project_id))
-    if job is None or (job.engine == Engine.CITY) != of_city:
-        raise HTTPException(404, "Study not found." if of_city else "Simulation not found.")
+    if job is None or (job.engine if job.engine in ELSEWHERE else None) != kind:
+        raise HTTPException(404, f"{ELSEWHERE.get(kind, 'Simulation')} not found.")  # type: ignore[arg-type]
     return job
 
 
@@ -111,7 +113,7 @@ def queue(db: Session, job: SimulationJob) -> SimulationJob:
         job.status, job.error, job.finished_at = JobStatus.FAILED, "It could not be queued.", utcnow()
         db.commit()
         raise HTTPException(503, "The simulation queue isn't reachable. Try again in a minute.") from problem
-    return find_job(db, job.project_id, job.id, of_city=job.engine == Engine.CITY)
+    return find_job(db, job.project_id, job.id, job.engine if job.engine in ELSEWHERE else None)
 
 
 def stop(db: Session, job: SimulationJob) -> SimulationJob:
@@ -170,7 +172,7 @@ def index(
     project_id: uuid.UUID, db: Db, user: CurrentUser, design_id: uuid.UUID | None = None
 ) -> SimulationsOut:
     require_project(db, user, project_id, Action.VIEW)
-    mine = [SimulationJob.project_id == project_id, SimulationJob.engine != Engine.CITY]
+    mine = [SimulationJob.project_id == project_id, SimulationJob.engine.not_in(ELSEWHERE)]
     if design_id:
         revisions = select(DesignRevision.id).where(DesignRevision.design_id == design_id)
         mine.append(SimulationJob.design_revision_id.in_(revisions))

@@ -3,6 +3,7 @@
 import csv
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TextIO
 
 
 def _safe(cell: object) -> object:
@@ -14,6 +15,10 @@ def _safe(cell: object) -> object:
 
 def write(path: Path, header: Iterable[object], rows: Iterable[Iterable[object]]) -> None:
     with path.open("w", newline="", encoding="utf-8") as file:
-        out = csv.writer(file)
-        out.writerow([_safe(cell) for cell in header])
-        out.writerows([_safe(cell) for cell in row] for row in rows)
+        write_to(file, header, rows)
+
+
+def write_to(file: TextIO, header: Iterable[object], rows: Iterable[Iterable[object]]) -> None:
+    out = csv.writer(file)
+    out.writerow([_safe(cell) for cell in header])
+    out.writerows([_safe(cell) for cell in row] for row in rows)

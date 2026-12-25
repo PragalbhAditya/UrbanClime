@@ -24,6 +24,7 @@ TIME_LIMIT_S = {
     Engine.ENERGY: 1800,
     Engine.OUTDOOR: 900,
     Engine.CITY: 1200,
+    Engine.REPORT: 300,
 }
 
 
@@ -127,6 +128,13 @@ def create_study(
         },
     }
     return _save(db, project, Engine.CITY, settings, user_id, given)
+
+
+def create_report(
+    db: Session, project: Project, settings: dict[str, Any], user_id: uuid.UUID, given: dict[str, Any]
+) -> SimulationJob:
+    """`given` holds all there is to know, and names the result files to draw from, with their checksums."""
+    return _save(db, project, Engine.REPORT, settings, user_id, given)
 
 
 def _save(
