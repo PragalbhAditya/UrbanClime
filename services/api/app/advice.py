@@ -139,8 +139,10 @@ def _heat(case: Case, rooms: list[str]) -> list[str]:
 
 def _names(rooms: list[str]) -> str:
     unique = list(dict.fromkeys(rooms))
-    more = f" and {len(unique) - 3} more" if len(unique) > 3 else ""
-    return ", ".join(unique[:3]) + more
+    if len(unique) > 3:
+        unique[3:] = [f"{len(unique) - 3} more"]
+    *others, last = unique
+    return f"{', '.join(others)} and {last}" if others else last
 
 
 # The rules

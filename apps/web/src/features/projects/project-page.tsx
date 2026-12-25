@@ -151,7 +151,10 @@ function Designs({ project, canEdit }: { project: Project; canEdit: boolean }) {
         {({ items, total }) => (
           <>
             <div className="flex items-center justify-between gap-3">
-              <h2 id="designs">Designs</h2>
+              <h2 id="designs" className="mr-auto">Designs</h2>
+              {items.some((d) => !d.archived_at) && (
+                <Button asChild variant="outline"><Link to={`/o/${project.organization_id}/projects/${project.id}/compare`}>Compare designs</Link></Button>
+              )}
               {canEdit && site.data && (
                 <Button variant={total ? "outline" : "default"} disabled={create.isPending} onClick={() => create.mutate({ name: nextName(total) })}>
                   New design

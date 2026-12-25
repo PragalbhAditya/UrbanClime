@@ -52,7 +52,8 @@ class Amounts(BaseModel):
     floor_m2: float  # inside the centre lines of the walls, all storeys
     footprint_m2: float  # basements left out
     plot_m2: float | None
-    coverage_percent: float | None
+    coverage_percent: float | None  # only what stands on the plot
+    outside_m2: float | None  # the ground buildings take outside it
     floor_area_ratio: float | None
     green_m2: float
     green_percent: float | None
@@ -130,6 +131,7 @@ def amounts(scene: Scene, plot: Any | None, names: dict[UUID, str]) -> Amounts:
     green = unary_union([footprint(o) for o in scene.objects if o.kind in GREEN]).difference(buildings)
     if plot is not None:
         green = green.intersection(plot)
+    outside = buildings.difference(plot).area if plot is not None else None
     floor = sum(outline(r).area for r in rooms)
 
     def least(found: list[tuple[Room, float]]) -> Place | None:
@@ -151,7 +153,8 @@ def amounts(scene: Scene, plot: Any | None, names: dict[UUID, str]) -> Amounts:
         floor_m2=round(floor, 2),
         footprint_m2=round(buildings.area, 2),
         plot_m2=round(plot.area, 1) if plot is not None else None,
-        coverage_percent=of_plot(buildings.area, 2, 100),
+        coverage_percent=of_plot(buildings.area - (outside or 0), 2, 100),
+        outside_m2=None if outside is None else round(outside, 2),
         floor_area_ratio=of_plot(floor, 3),
         green_m2=round(green.area, 2),
         green_percent=of_plot(green.area, 2, 100),

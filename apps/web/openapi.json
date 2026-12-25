@@ -4103,6 +4103,391 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/comparison": {
+      "get": {
+        "tags": [
+          "comparison"
+        ],
+        "summary": "Compare",
+        "operationId": "compare_api_v1_projects__project_id__comparison_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "design",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 6,
+              "title": "Design"
+            }
+          },
+          {
+            "name": "goal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignsComparedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/comparison/settings": {
+      "put": {
+        "tags": [
+          "comparison"
+        ],
+        "summary": "Change Settings",
+        "operationId": "change_settings_api_v1_projects__project_id__comparison_settings_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/comparison/runs": {
+      "post": {
+        "tags": [
+          "comparison"
+        ],
+        "summary": "Run The Same",
+        "description": "The study of one design, again for others, with exactly the same settings.",
+        "operationId": "run_the_same_api_v1_projects__project_id__comparison_runs_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SimulationOut"
+                  },
+                  "title": "Response Run The Same Api V1 Projects  Project Id  Comparison Runs Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/designs/{design_id}/suggestions": {
+      "get": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Read",
+        "operationId": "read_api_v1_projects__project_id__designs__design_id__suggestions_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "design_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Design Id"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/designs/{design_id}/suggestions/{key}": {
+      "post": {
+        "tags": [
+          "suggestions"
+        ],
+        "summary": "Make",
+        "description": "A new design with the change made. The one it is about stays as it was.",
+        "operationId": "make_api_v1_projects__project_id__designs__design_id__suggestions__key__post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "design_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Design Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "uc_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/readings": {
       "post": {
         "tags": [
@@ -5182,6 +5567,135 @@
         ],
         "title": "AgreementOut"
       },
+      "Amounts": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "floor_m2": {
+            "type": "number",
+            "title": "Floor M2"
+          },
+          "footprint_m2": {
+            "type": "number",
+            "title": "Footprint M2"
+          },
+          "plot_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plot M2"
+          },
+          "coverage_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Percent"
+          },
+          "outside_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outside M2"
+          },
+          "floor_area_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Area Ratio"
+          },
+          "green_m2": {
+            "type": "number",
+            "title": "Green M2"
+          },
+          "green_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Green Percent"
+          },
+          "trees": {
+            "type": "integer",
+            "title": "Trees"
+          },
+          "smallest_room": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "narrowest_room": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "narrowest_door": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "floor_m2",
+          "footprint_m2",
+          "plot_m2",
+          "coverage_percent",
+          "outside_m2",
+          "floor_area_ratio",
+          "green_m2",
+          "green_percent",
+          "trees",
+          "smallest_room",
+          "narrowest_room",
+          "narrowest_door"
+        ],
+        "title": "Amounts"
+      },
       "Area": {
         "properties": {
           "id": {
@@ -5516,6 +6030,114 @@
         ],
         "title": "ChangePasswordIn"
       },
+      "Check": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "where": {
+            "type": "string",
+            "title": "Where",
+            "default": ""
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "limit",
+          "value",
+          "kept"
+        ],
+        "title": "Check"
+      },
+      "ComparedDesignOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/Amounts"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/Cost"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Limits"
+          },
+          "beaten_by": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beaten By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "amounts",
+          "cost",
+          "limits",
+          "beaten_by"
+        ],
+        "title": "ComparedDesignOut"
+      },
       "ComparedPoint": {
         "properties": {
           "at": {
@@ -5539,6 +6161,148 @@
           "modelled"
         ],
         "title": "ComparedPoint"
+      },
+      "ComparedRunOut": {
+        "properties": {
+          "design_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Design Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "used",
+              "running",
+              "other_conditions",
+              "older_version",
+              "none"
+            ],
+            "title": "State"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "differs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Differs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "design_id",
+          "state",
+          "job_id",
+          "revision",
+          "finished_at",
+          "differs"
+        ],
+        "title": "ComparedRunOut"
+      },
+      "ComparedStudyOut": {
+        "properties": {
+          "study": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "daylight",
+              "outdoor",
+              "solar"
+            ],
+            "title": "Study"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedRunOut"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "like": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Like"
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings"
+          },
+          "engine_name": {
+            "type": "string",
+            "title": "Engine Name"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Validation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "study",
+          "title",
+          "runs",
+          "like",
+          "again",
+          "settings",
+          "engine_name",
+          "engine_version",
+          "validation"
+        ],
+        "title": "ComparedStudyOut"
       },
       "ComparisonOut": {
         "properties": {
@@ -5606,6 +6370,48 @@
           "notes"
         ],
         "title": "ComparisonOut"
+      },
+      "ComparisonSettings": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "electricity_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Electricity Price"
+          },
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Price"
+            },
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "type": "object",
+            "maxProperties": 500,
+            "title": "Prices",
+            "default": {}
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits",
+            "default": {}
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ComparisonSettings"
       },
       "Construction": {
         "properties": {
@@ -5680,6 +6486,46 @@
           "color"
         ],
         "title": "Construction"
+      },
+      "Cost": {
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upkeep"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build",
+          "missing",
+          "upkeep"
+        ],
+        "title": "Cost"
       },
       "DashboardOut": {
         "properties": {
@@ -6105,6 +6951,50 @@
         },
         "type": "object",
         "title": "DesignPatch"
+      },
+      "DesignsComparedOut": {
+        "properties": {
+          "designs": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedDesignOut"
+            },
+            "type": "array",
+            "title": "Designs"
+          },
+          "studies": {
+            "items": {
+              "$ref": "#/components/schemas/ComparedStudyOut"
+            },
+            "type": "array",
+            "title": "Studies"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/MeasureOut"
+            },
+            "type": "array",
+            "title": "Measures"
+          },
+          "goals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Goals"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ComparisonSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "designs",
+          "studies",
+          "measures",
+          "goals",
+          "settings"
+        ],
+        "title": "DesignsComparedOut"
       },
       "DeviceIn": {
         "properties": {
@@ -7184,6 +8074,38 @@
         ],
         "title": "InvitationOut"
       },
+      "Item": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "m\u00b2",
+              "each"
+            ],
+            "title": "Unit"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "amount"
+        ],
+        "title": "Item"
+      },
       "JobStatus": {
         "type": "string",
         "enum": [
@@ -7324,6 +8246,105 @@
           "hours"
         ],
         "title": "LibraryOut"
+      },
+      "Limits": {
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "coverage_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Percent"
+          },
+          "floor_area_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Area Ratio"
+          },
+          "green_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Green Percent"
+          },
+          "room_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room M2"
+          },
+          "room_width_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Width M"
+          },
+          "door_width_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Door Width M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Limits",
+        "description": "What a design must keep to. Entered by the user, who has to know the rules that apply there."
       },
       "LineString": {
         "properties": {
@@ -7603,6 +8624,72 @@
           "organizations"
         ],
         "title": "MeOut"
+      },
+      "MeasureOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "better": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "less",
+                  "more"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better"
+          },
+          "study": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "better",
+          "study",
+          "values"
+        ],
+        "title": "MeasureOut"
       },
       "Measurements": {
         "properties": {
@@ -8319,6 +9406,24 @@
         ],
         "title": "Page[WeatherOut]"
       },
+      "Place": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "Place"
+      },
       "PlaceOut": {
         "properties": {
           "name": {
@@ -8421,6 +9526,39 @@
           "coordinates"
         ],
         "title": "Polygon"
+      },
+      "Price": {
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build"
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upkeep"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Price"
       },
       "ProfileIn": {
         "properties": {
@@ -9045,6 +10183,31 @@
           "other"
         ],
         "title": "RoomUse"
+      },
+      "RunsIn": {
+        "properties": {
+          "like": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Like"
+          },
+          "design_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Design Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "like",
+          "design_ids"
+        ],
+        "title": "RunsIn"
       },
       "Scene": {
         "properties": {
@@ -9898,6 +11061,103 @@
         ],
         "title": "Strip",
         "description": "Something that follows a line, with square ends and rounded corners. Flat unless it has a height."
+      },
+      "SuggestionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "expect": {
+            "type": "string",
+            "title": "Expect"
+          },
+          "trade_off": {
+            "type": "string",
+            "title": "Trade Off"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "well_known",
+              "depends"
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "objects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objects"
+          },
+          "can_make": {
+            "type": "boolean",
+            "title": "Can Make"
+          },
+          "cost_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "why",
+          "expect",
+          "trade_off",
+          "confidence",
+          "evidence",
+          "objects",
+          "can_make",
+          "cost_change"
+        ],
+        "title": "SuggestionOut",
+        "description": "Advice, not a result. Only a simulation of the design it makes can tell what it brings."
+      },
+      "SuggestionsOut": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "items"
+        ],
+        "title": "SuggestionsOut"
       },
       "SurroundingsOut": {
         "properties": {

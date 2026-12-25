@@ -394,3 +394,12 @@ def test_new_trees_keep_off_the_plot_line_where_a_lawn_only_touches_it():
     assert ground.geom_type == "GeometryCollection"
     assert places
     assert all(plot.covers(p) and p.distance(plot.boundary) >= 1 for p in places)
+
+
+def test_names_read_like_a_sentence():
+    from app.advice import _names
+
+    assert _names(["Hall"]) == "Hall"
+    assert _names(["Hall", "Study", "Hall"]) == "Hall and Study"
+    assert _names(["Hall", "Study", "Bedroom"]) == "Hall, Study and Bedroom"
+    assert _names(["Hall", "Study", "Bedroom", "Kitchen", "Office"]) == "Hall, Study, Bedroom and 2 more"

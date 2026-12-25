@@ -126,6 +126,7 @@ const SENTENCES: Record<string, (d: Detail) => string> = {
   "design.saved": (d) => `saved the design ${d.name}`,
   "design.archived": (d) => `archived the design ${d.name}`,
   "design.restored": (d) => `restored the design ${d.name}`,
+  "comparison.settings_changed": () => "changed the prices and limits of a project",
   "simulation.started": (d) => `started a simulation of ${d.name}`,
   "library.material_added": (d) => `added the material ${d.name}`,
   "library.construction_added": (d) => `added ${d.name} to the library`,

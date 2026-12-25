@@ -50,8 +50,8 @@ const design = (scene: unknown, revision = 1) => ({
 const EMPTY = { ...house.scene, buildings: [] }
 const surfaces = Object.fromEntries(SITE_KINDS.map(({ kind }) => [kind, "0199a000-0000-7000-8000-00000000aaaa"]))
 
-function open(scene: unknown, replies: Parameters<typeof start>[1] = {}, permissions?: Schemas["Action"][]) {
-  return start(`/o/${ORG}/projects/${PROJECT}/designs/${DESIGN}`, {
+function open(scene: unknown, replies: Parameters<typeof start>[1] = {}, permissions?: Schemas["Action"][], search = "") {
+  return start(`/o/${ORG}/projects/${PROJECT}/designs/${DESIGN}${search}`, {
     "GET /auth/me": { body: me() },
     [`GET /projects/${PROJECT}`]: { body: project(permissions) },
     [`GET ${BASE}`]: { body: design(scene) },
@@ -95,6 +95,11 @@ test("a tree is added and sized without drawing, and saved", async () => {
   await waitFor(() => expect(calls.some((c) => c.key === `PUT ${BASE}`)).toBe(true))
   const { scene } = calls.find((c) => c.key === `PUT ${BASE}`)!.body as Schemas["SceneIn"]
   expect(scene.objects).toMatchObject([{ kind: "tree", height_m: 2.1, light_through: 0.2 }])
+})
+
+test("a link can point at parts of a design", async () => {
+  open(house.scene, {}, undefined, `?select=no-longer-there,${wall.openings[0]!.id},${ids.id}`)
+  expect(await screen.findByRole("region", { name: "2 things selected" })).toBeVisible()
 })
 
 test("undo and redo work from buttons and keys, but not while typing", async () => {

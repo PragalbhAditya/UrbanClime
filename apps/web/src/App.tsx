@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router"
 import { Toaster } from "@/components/ui/sonner"
 import { Home, NotFound, RequireSession, SignedOutOnly } from "@/features/auth/guards"
 import { AcceptInvitation, ForgotPassword, Register, ResetPassword, SignIn, VerifyEmail } from "@/features/auth/pages"
+import { ComparePage } from "@/features/comparison/compare-page"
 import { Dashboard } from "@/features/dashboard/dashboard"
 import { MapPage } from "@/features/gis/map-page"
 import { StationsPage } from "@/features/monitoring/stations-page"
@@ -41,6 +42,7 @@ export function App() {
             <Route path="projects/new" element={<NewProject />} />
             <Route path="projects/:projectId" element={<ProjectPage />} />
             <Route path="projects/:projectId/stations" element={<StationsPage />} />
+            <Route path="projects/:projectId/compare" element={<ComparePage />} />
             <Route path="people" element={<People />} />
             <Route path="profile" element={<Profile />} />
           </Route>

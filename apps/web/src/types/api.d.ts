@@ -889,6 +889,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare */
+        get: operations["compare_api_v1_projects__project_id__comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/comparison/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Settings */
+        put: operations["change_settings_api_v1_projects__project_id__comparison_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/comparison/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run The Same
+         * @description The study of one design, again for others, with exactly the same settings.
+         */
+        post: operations["run_the_same_api_v1_projects__project_id__comparison_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs/{design_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_projects__project_id__designs__design_id__suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/designs/{design_id}/suggestions/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make
+         * @description A new design with the change made. The one it is about stays as it was.
+         */
+        post: operations["make_api_v1_projects__project_id__designs__design_id__suggestions__key__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/readings": {
         parameters: {
             query?: never;
@@ -1136,6 +1227,32 @@ export interface components {
             /** R2 */
             r2: number | null;
         };
+        /** Amounts */
+        Amounts: {
+            /** Items */
+            items: components["schemas"]["Item"][];
+            /** Floor M2 */
+            floor_m2: number;
+            /** Footprint M2 */
+            footprint_m2: number;
+            /** Plot M2 */
+            plot_m2: number | null;
+            /** Coverage Percent */
+            coverage_percent: number | null;
+            /** Outside M2 */
+            outside_m2: number | null;
+            /** Floor Area Ratio */
+            floor_area_ratio: number | null;
+            /** Green M2 */
+            green_m2: number;
+            /** Green Percent */
+            green_percent: number | null;
+            /** Trees */
+            trees: number;
+            smallest_room: components["schemas"]["Place"] | null;
+            narrowest_room: components["schemas"]["Place"] | null;
+            narrowest_door: components["schemas"]["Place"] | null;
+        };
         /**
          * Area
          * @description Flat ground inside an outline. Where two areas or strips overlap, the later one lies on top.
@@ -1274,6 +1391,42 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** Check */
+        Check: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Limit */
+            limit: number;
+            /** Value */
+            value: number | null;
+            /**
+             * Where
+             * @default
+             */
+            where: string;
+            /** Kept */
+            kept: boolean | null;
+        };
+        /** ComparedDesignOut */
+        ComparedDesignOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+            amounts: components["schemas"]["Amounts"];
+            cost: components["schemas"]["Cost"];
+            /** Limits */
+            limits: components["schemas"]["Check"][];
+            /** Beaten By */
+            beaten_by: string[] | null;
+        };
         /** ComparedPoint */
         ComparedPoint: {
             /**
@@ -1285,6 +1438,52 @@ export interface components {
             measured: number;
             /** Modelled */
             modelled: number;
+        };
+        /** ComparedRunOut */
+        ComparedRunOut: {
+            /**
+             * Design Id
+             * Format: uuid
+             */
+            design_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "used" | "running" | "other_conditions" | "older_version" | "none";
+            /** Job Id */
+            job_id: string | null;
+            /** Revision */
+            revision: number | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Differs */
+            differs: string[];
+        };
+        /** ComparedStudyOut */
+        ComparedStudyOut: {
+            /**
+             * Study
+             * @enum {string}
+             */
+            study: "energy" | "daylight" | "outdoor" | "solar";
+            /** Title */
+            title: string;
+            /** Runs */
+            runs: components["schemas"]["ComparedRunOut"][];
+            /** Like */
+            like: string | null;
+            /** Again */
+            again: boolean;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Engine Name */
+            engine_name: string;
+            /** Engine Version */
+            engine_version: string;
+            validation: components["schemas"]["Validation"];
         };
         /** ComparisonOut */
         ComparisonOut: {
@@ -1306,6 +1505,25 @@ export interface components {
             agreement: components["schemas"]["AgreementOut"] | null;
             /** Notes */
             notes: string[];
+        };
+        /** ComparisonSettings */
+        ComparisonSettings: {
+            /**
+             * Currency
+             * @default INR
+             */
+            currency: string;
+            /** Electricity Price */
+            electricity_price?: number | null;
+            /**
+             * Prices
+             * @default {}
+             */
+            prices: {
+                [key: string]: components["schemas"]["Price"];
+            };
+            /** @default {} */
+            limits: components["schemas"]["Limits"];
         };
         /** Construction */
         Construction: {
@@ -1341,6 +1559,15 @@ export interface components {
              * @default true
              */
             built_in: boolean;
+        };
+        /** Cost */
+        Cost: {
+            /** Build */
+            build: number | null;
+            /** Missing */
+            missing: string[];
+            /** Upkeep */
+            upkeep: number | null;
         };
         /** DashboardOut */
         DashboardOut: {
@@ -1527,6 +1754,18 @@ export interface components {
             name?: string | null;
             /** Archived */
             archived?: boolean | null;
+        };
+        /** DesignsComparedOut */
+        DesignsComparedOut: {
+            /** Designs */
+            designs: components["schemas"]["ComparedDesignOut"][];
+            /** Studies */
+            studies: components["schemas"]["ComparedStudyOut"][];
+            /** Measures */
+            measures: components["schemas"]["MeasureOut"][];
+            /** Goals */
+            goals: string[];
+            settings: components["schemas"]["ComparisonSettings"];
         };
         /** DeviceIn */
         DeviceIn: {
@@ -1950,6 +2189,20 @@ export interface components {
              */
             expires_at: string;
         };
+        /** Item */
+        Item: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "m²" | "each";
+            /** Amount */
+            amount: number;
+        };
         /**
          * JobStatus
          * @enum {string}
@@ -2010,6 +2263,26 @@ export interface components {
             hours: {
                 [key: string]: components["schemas"]["RoomHours"];
             };
+        };
+        /**
+         * Limits
+         * @description What a design must keep to. Entered by the user, who has to know the rules that apply there.
+         */
+        Limits: {
+            /** Budget */
+            budget?: number | null;
+            /** Coverage Percent */
+            coverage_percent?: number | null;
+            /** Floor Area Ratio */
+            floor_area_ratio?: number | null;
+            /** Green Percent */
+            green_percent?: number | null;
+            /** Room M2 */
+            room_m2?: number | null;
+            /** Room Width M */
+            room_width_m?: number | null;
+            /** Door Width M */
+            door_width_m?: number | null;
         };
         /** LineString */
         LineString: {
@@ -2109,6 +2382,21 @@ export interface components {
             is_platform_admin: boolean;
             /** Organizations */
             organizations: components["schemas"]["OrganizationOut"][];
+        };
+        /** MeasureOut */
+        MeasureOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string;
+            /** Better */
+            better: ("less" | "more") | null;
+            /** Study */
+            study: string | null;
+            /** Values */
+            values: (number | null)[];
         };
         /**
          * Measurements
@@ -2398,6 +2686,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Place */
+        Place: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+        };
         /** PlaceOut */
         PlaceOut: {
             /** Name */
@@ -2438,6 +2733,13 @@ export interface components {
             type: "Polygon";
             /** Coordinates */
             coordinates: number[][][];
+        };
+        /** Price */
+        Price: {
+            /** Build */
+            build?: number | null;
+            /** Upkeep */
+            upkeep?: number | null;
         };
         /** ProfileIn */
         ProfileIn: {
@@ -2711,6 +3013,16 @@ export interface components {
          * @enum {string}
          */
         RoomUse: "bedroom" | "living" | "kitchen" | "bathroom" | "study" | "office" | "classroom" | "conference" | "laboratory" | "corridor" | "utility" | "stairs" | "lift" | "other";
+        /** RunsIn */
+        RunsIn: {
+            /**
+             * Like
+             * Format: uuid
+             */
+            like: string;
+            /** Design Ids */
+            design_ids: string[];
+        };
         /** Scene */
         Scene: {
             /**
@@ -3039,6 +3351,42 @@ export interface components {
              * Format: uuid
              */
             material_id: string;
+        };
+        /**
+         * SuggestionOut
+         * @description Advice, not a result. Only a simulation of the design it makes can tell what it brings.
+         */
+        SuggestionOut: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+            /** Expect */
+            expect: string;
+            /** Trade Off */
+            trade_off: string;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "well_known" | "depends";
+            /** Evidence */
+            evidence: string[];
+            /** Objects */
+            objects: string[];
+            /** Can Make */
+            can_make: boolean;
+            /** Cost Change */
+            cost_change: number | null;
+        };
+        /** SuggestionsOut */
+        SuggestionsOut: {
+            /** Revision */
+            revision: number;
+            /** Items */
+            items: components["schemas"]["SuggestionOut"][];
         };
         /**
          * SurroundingsOut
@@ -5417,6 +5765,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_v1_projects__project_id__comparison_get: {
+        parameters: {
+            query: {
+                design: string[];
+                goal?: string[] | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignsComparedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_settings_api_v1_projects__project_id__comparison_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_the_same_api_v1_projects__project_id__comparison_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_projects__project_id__designs__design_id__suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_api_v1_projects__project_id__designs__design_id__suggestions__key__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                design_id: string;
+                key: string;
+            };
+            cookie?: {
+                uc_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignDetailOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -8,7 +8,7 @@ import pytest
 from shapely.geometry import box
 
 from app import library
-from app.comparison import MEASURES, Limits, Price, amounts, beaten_by, check, cost
+from app.comparison import MEASURES, Limits, Price, amounts, beaten_by, check, cost, covers
 from app.models import JobStatus, Role, SimulationJob, utcnow
 from app.scene import Scene
 from tests.test_design import SCENE, designs, new_design, put
@@ -497,3 +497,16 @@ def test_a_repeated_run_keeps_its_conditions(studio, work, db):  # noqa: F811
     first = work(job).conditions_sha256
     again = asha.http.post(simulations(campus, job, "/retry")).json()
     assert first and db.get(SimulationJob, again["id"]).conditions_sha256 == first
+
+
+def test_a_building_outside_the_plot_takes_none_of_it():
+    whole = covers(scene().buildings[0])
+    west, south, east, north = whole.bounds
+    half = box(west - 50, south - 50, whole.centroid.x, north + 50)
+    of = amounts(scene(), half, NAMES)
+    inside = whole.intersection(half).area
+    assert 0 < inside < whole.area
+    assert of.coverage_percent == pytest.approx(100 * inside / half.area, abs=0.01)
+    assert of.outside_m2 == pytest.approx(whole.area - inside, abs=0.01)
+    assert amounts(scene(), box(west - 9, south - 9, east + 9, north + 9), NAMES).outside_m2 == 0
+    assert amounts(scene(), None, NAMES).outside_m2 is None

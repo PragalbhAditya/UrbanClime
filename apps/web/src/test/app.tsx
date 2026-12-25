@@ -46,12 +46,13 @@ export const NOTHING = { items: [], total: 0 }
 
 /** Starts the whole app with a pretend server. Keys look like "GET /projects/1". Unlisted calls fail loudly. */
 export function start(path: string, replies: Record<string, Handler>) {
-  const calls: { key: string; body: unknown }[] = []
+  const calls: { key: string; body: unknown; search: URLSearchParams }[] = []
   vi.stubGlobal("fetch", async (request: Request) => {
-    const key = `${request.method} ${new URL(request.url).pathname.replace("/api/v1", "")}`
+    const { pathname, searchParams: search } = new URL(request.url)
+    const key = `${request.method} ${pathname.replace("/api/v1", "")}`
     const json = request.headers.get("content-type")?.includes("json")
     const body: unknown = json ? await request.json() : undefined
-    calls.push({ key, body })
+    calls.push({ key, body, search })
     const handler = replies[key]
     if (!handler) throw new Error(`the test has no reply for ${key}`)
     const { status = 200, body: reply } = typeof handler === "function" ? handler(body) : handler

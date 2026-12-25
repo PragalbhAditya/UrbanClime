@@ -169,6 +169,24 @@ export const queries = {
       queryKey: ["project", project_id, "simulations"],
       queryFn: () => call(http.GET("/api/v1/projects/{project_id}/simulations", { params: { path: { project_id } } })),
     }),
+  /** Designs beside one another. No goals: the API takes the usual ones that are known for all of them. */
+  designComparison: (project_id: string, design: string[], goal: string[]) =>
+    queryOptions({
+      queryKey: ["project", project_id, "design-comparison", design, goal],
+      queryFn: () =>
+        call(
+          http.GET("/api/v1/projects/{project_id}/comparison", {
+            params: { path: { project_id }, query: { design, goal: goal.length > 0 ? goal : undefined } },
+          }),
+        ),
+      refetchInterval: ({ state }) => (state.data?.studies.some((s) => s.runs.some((r) => r.state === "running")) ? 3000 : false),
+    }),
+  suggestions: (project_id: string, design_id: string) =>
+    queryOptions({
+      queryKey: ["project", project_id, "design", design_id, "suggestions"],
+      queryFn: () =>
+        call(http.GET("/api/v1/projects/{project_id}/designs/{design_id}/suggestions", { params: { path: { project_id, design_id } } })),
+    }),
   stations: (project_id: string) =>
     queryOptions({
       queryKey: ["project", project_id, "stations"],

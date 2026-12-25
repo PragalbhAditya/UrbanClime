@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import { useState, type KeyboardEvent, type PointerEvent } from "react"
+import { useWidth } from "@/lib/use-width"
 import { evenStops } from "@/features/studio/results"
 import { ahead } from "@/lib/sun"
 import { neat } from "./stations"
@@ -43,14 +44,8 @@ export function ticksFor(start: number, end: number, zone: string): [number, str
 export function TimeChart({ label, unit, zone, start, end, step_s, lines }: {
   label: string; unit: string; zone: string; start: number; end: number; step_s: number; lines: TimeLine[]
 }) { // prettier-ignore
-  const box = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(640)
+  const [box, width] = useWidth<HTMLDivElement>(640)
   const [at, setAt] = useState<number | null>(null)
-  useEffect(() => {
-    const watch = new ResizeObserver(([entry]) => entry && setWidth(Math.max(280, entry.contentRect.width)))
-    watch.observe(box.current!)
-    return () => watch.disconnect()
-  }, [])
 
   const times = [...new Set(lines.flatMap((l) => l.points.map((p) => p.at)))].sort((a, b) => a - b)
   const values = lines.flatMap((l) => l.points.flatMap((p) => [p.low ?? p.value, p.high ?? p.value]))

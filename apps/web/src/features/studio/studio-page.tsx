@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ChevronLeft, History, Maximize, Redo2, Save, Sun, Undo2 } from "lucide-react"
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
-import { Link, useParams } from "react-router"
+import { Link, useParams, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { ErrorMessage, Loaded } from "@/components/feedback"
 import { Button } from "@/components/ui/button"
@@ -46,12 +46,15 @@ function LoadLibrary({ project, design }: { project: Project; design: Design }) 
 function Studio({ project, design, library }: { project: Project; design: Design; library: Schemas["LibraryOut"] }) {
   const canEdit = project.archived_at === null && design.archived_at === null && project.permissions.includes("edit")
   const [opened] = useState(design)
+  const [search] = useSearchParams()
+  const [pointedAt] = useState(() => (search.get("select") ?? "").split(",").filter((id) => find(design.scene, id) ?? findObject(design.scene, id)))
   const [ready, setReady] = useState(false)
   useEffect(() => {
     useStudio.getState().open(opened.scene, opened.revision)
+    if (pointedAt.length > 0) useStudio.setState((s) => ({ selected: pointedAt, storeyId: find(opened.scene, pointedAt[0])?.storey?.id ?? s.storeyId }))
     useSun.setState(useSun.getInitialState(), true)
     setReady(true) // eslint-disable-line react-hooks/set-state-in-effect -- the store must hold this design before anything reads it
-  }, [opened])
+  }, [opened, pointedAt])
 
   const { scene, saved, past, future, tool, view, cutaway, section, revision, storeyId, set, undo, redo } = useStudio()
   const around = useQuery(queries.designSurroundings(project.id, design.id))
